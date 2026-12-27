@@ -42,6 +42,7 @@ from data_access.queries import (
     get_school_detail,
     get_settlement_by_level,
     get_vendor_norm_rows,
+    get_db_mtime,
     resolve_db_path,
     search_schools,
 )
@@ -52,7 +53,7 @@ from ui.components import (
     render_impact_cards,
     render_kpi_grid,
     render_regional_bars,
-    build_explorer_excel_bytes,
+    get_explorer_excel_cached,
     build_page_numbers,
     render_explorer_table_card,
     render_school_detail_card,
@@ -335,28 +336,7 @@ with tab2:
     with st.container(border=True, key="t2_filter_card"):
         h_left, h_right = st.columns([1.45, 1.0], gap="medium")
         with h_left:
-            _preview_res = search_schools(
-                office=st.session_state["exp_office"],
-                level_code=st.session_state["exp_level"],
-                meal_mode=st.session_state["exp_mode"],
-                match_status=st.session_state["exp_match"],
-                query=_q_prev,
-                limit=PAGE_SIZE,
-                offset=(max(1, int(st.session_state["exp_page"])) - 1) * PAGE_SIZE,
-                db_path=DB_PATH,
-            )
-            _total_badge = _preview_res["total_count"]
-            render_html(
-                f"""
-                <div style="padding-top:2px;">
-                  <div class="scm-t2-card-title-row">
-                    <span class="scm-t2-card-title">탐색 필터</span>
-                    <span class="scm-t2-count-badge">{_total_badge:,}개교</span>
-                  </div>
-                  <div class="scm-t2-card-sub">시도 · 학교급 · 급식방식 · 매칭 상태로 즉시 필터링</div>
-                </div>
-                """
-            )
+            _badge_slot = st.empty()
         with h_right:
             q_text = st.text_input(
                 "학교명 · 지역 · 코드 검색",
@@ -429,12 +409,8 @@ with tab2:
         st.session_state["exp_page"] = 1
 
     sel_office = st.session_state["exp_office"]
-    total_found = _preview_res["total_count"]
-    total_pages = max(1, (total_found + PAGE_SIZE - 1) // PAGE_SIZE)
-    cur_page = min(max(1, int(st.session_state["exp_page"])), total_pages)
-    if cur_page != int(st.session_state["exp_page"]):
-        st.session_state["exp_page"] = cur_page
-
+    _db_mtime = get_db_mtime(DB_PATH)
+    _req_page = max(1, int(st.session_state["exp_page"]))
     res = search_schools(
         office=sel_office,
         level_code=sel_level,
@@ -442,9 +418,36 @@ with tab2:
         match_status=sel_match,
         query=q_text,
         limit=PAGE_SIZE,
-        offset=(cur_page - 1) * PAGE_SIZE,
+        offset=(_req_page - 1) * PAGE_SIZE,
         db_path=DB_PATH,
     )
+    total_found = res["total_count"]
+    total_pages = max(1, (total_found + PAGE_SIZE - 1) // PAGE_SIZE)
+    cur_page = min(_req_page, total_pages)
+    if cur_page != _req_page:
+        st.session_state["exp_page"] = cur_page
+        res = search_schools(
+            office=sel_office,
+            level_code=sel_level,
+            meal_mode=sel_mode,
+            match_status=sel_match,
+            query=q_text,
+            limit=PAGE_SIZE,
+            offset=(cur_page - 1) * PAGE_SIZE,
+            db_path=DB_PATH,
+        )
+    with _badge_slot.container():
+        render_html(
+            f"""
+            <div style="padding-top:2px;">
+              <div class="scm-t2-card-title-row">
+                <span class="scm-t2-card-title">탐색 필터</span>
+                <span class="scm-t2-count-badge">{total_found:,}개교</span>
+              </div>
+              <div class="scm-t2-card-sub">시도 · 학교급 · 급식방식 · 매칭 상태로 즉시 필터링</div>
+            </div>
+            """
+        )
     matched_list = res["rows"]
     budget_p99 = int(res.get("budget_p99") or 1)
     start_idx = ((cur_page - 1) * PAGE_SIZE) + 1 if res["total_count"] > 0 else 0
@@ -469,17 +472,15 @@ with tab2:
                 hb_dl, hb_rs = st.columns([1.0, 1.0], gap="small")
                 with hb_dl:
                     if res["total_count"] > 0:
-                        _all_exp = search_schools(
-                            office=sel_office,
-                            level_code=sel_level,
-                            meal_mode=sel_mode,
-                            match_status=sel_match,
-                            query=q_text,
-                            limit=20000,
-                            offset=0,
-                            db_path=DB_PATH,
+                        _xl_bytes, _xl_name, _xl_mime = get_explorer_excel_cached(
+                            _db_mtime,
+                            sel_office,
+                            sel_level,
+                            sel_mode,
+                            sel_match,
+                            q_text,
+                            DB_PATH,
                         )
-                        _xl_bytes, _xl_name, _xl_mime = build_explorer_excel_bytes(_all_exp["rows"])
                     else:
                         _xl_bytes, _xl_name, _xl_mime = b"", "school_meal_explorer.xlsx", "application/octet-stream"
                     st.download_button(

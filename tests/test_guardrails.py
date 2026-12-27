@@ -795,3 +795,47 @@ def test_v230_tab2_table_helpers_and_excel() -> None:
     assert len(data) > 0
     assert fname.endswith((".xlsx", ".csv"))
     assert "spreadsheetml" in mime or "csv" in mime
+
+
+def test_v231_perf_caching_and_write_only_excel(tmp_path) -> None:
+    """Verify v2.3.1 write_only openpyxl export, db_mtime helper, and v2.3.1 footer."""
+    import io
+    from pathlib import Path
+    from openpyxl import load_workbook
+    from data_access.queries import get_db_mtime
+    from ui.components import build_explorer_excel_bytes
+
+    assert get_db_mtime(str(tmp_path / "does_not_exist.db")) == 0.0
+    dummy = tmp_path / "dummy.db"
+    dummy.write_bytes(b"sqlite")
+    assert get_db_mtime(str(dummy)) > 0.0
+
+    sample_rows = [
+        {
+            "atpt_code": "Q10",
+            "region_patched": "전라남도 신안군",
+            "sd_schul_code": "8722030",
+            "school_name": "가거도초등학교",
+            "school_level_code": "02",
+            "meal_mode": "직영",
+            "is_meal_target": 1,
+            "student_count": 6,
+            "staff_count": 1,
+            "total_amt_clean": 71048,
+            "match_status": "MATCHED",
+        }
+    ]
+    data, fname, mime = build_explorer_excel_bytes(sample_rows)
+    assert fname == "school_meal_explorer.xlsx"
+    assert "spreadsheetml" in mime
+    wb = load_workbook(io.BytesIO(data), read_only=True)
+    ws = wb["전국학교탐색"]
+    rows = list(ws.iter_rows(values_only=True))
+    wb.close()
+    assert len(rows) == 2
+    assert rows[0][0] == "NEIS 코드"
+    assert rows[1][1] == "가거도초등학교"
+    assert rows[1][3] == "전남 (신안군)"
+
+    comp_src = (Path(__file__).resolve().parent.parent / "ui" / "components.py").read_text(encoding="utf-8")
+    assert "<strong>v2.3.1</strong>" in comp_src

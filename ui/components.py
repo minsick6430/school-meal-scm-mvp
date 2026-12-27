@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.0</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.1</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -489,42 +489,101 @@ def build_page_numbers(current: int, total: int) -> list[int | str]:
     return [1, "...", cur - 1, cur, cur + 1, "...", tot]
 
 
-def build_explorer_excel_bytes(rows: Sequence[dict[str, Any]]) -> tuple[bytes, str, str]:
-    """Export filtered rows as .xlsx via pandas+openpyxl, with safe UTF-8-SIG CSV fallback."""
-    import io
-    records = [
-        {
-            "NEIS 코드": r.get("sd_schul_code") or "",
-            "학교명": r.get("school_name") or "",
-            "학교급코드": r.get("school_level_code") or "",
-            "시도교육청": f"{r.get('office_short') or '-'} ({r.get('sigungu_label') or '-'})",
-            "급식방식": r.get("meal_mode") or ("비급식" if int(r.get("is_meal_target") or 0) == 0 else "-"),
-            "학생수": r.get("student_count"),
-            "조리원": r.get("staff_count"),
-            "식단가": "",
-            "2025 결산액(천원)": r.get("total_amt_clean"),
-            "매칭 상태": r.get("match_status") or "",
-        }
-        for r in rows
-    ]
-    try:
-        import pandas as pd  # type: ignore
-        import openpyxl  # noqa: F401
+_EXCEL_HEADERS = [
+    "NEIS 코드",
+    "학교명",
+    "학교급코드",
+    "시도교육청",
+    "급식방식",
+    "학생수",
+    "조리원",
+    "식단가",
+    "2025 결산액(천원)",
+    "매칭 상태",
+]
 
+
+def _row_to_excel_tuple(r: dict[str, Any]) -> tuple[Any, ...]:
+    off_short = r.get("office_short")
+    sg_label = r.get("sigungu_label")
+    if off_short is None or sg_label is None:
+        from data_access.queries import EDU_OFFICE_NAMES, extract_sigungu_label
+        off_code = str(r.get("atpt_code") or "")
+        if off_short is None:
+            _, off_short = EDU_OFFICE_NAMES.get(off_code, (str(r.get("ju_org_nm") or ""), off_code))
+        if sg_label is None:
+            sg_label = extract_sigungu_label(r.get("region_patched"))
+    return (
+        r.get("sd_schul_code") or "",
+        r.get("school_name") or "",
+        r.get("school_level_code") or "",
+        f"{off_short or '-'} ({sg_label or '-'})",
+        r.get("meal_mode") or ("비급식" if int(r.get("is_meal_target") or 0) == 0 else "-"),
+        r.get("student_count"),
+        r.get("staff_count"),
+        "",
+        r.get("total_amt_clean"),
+        r.get("match_status") or "",
+    )
+
+
+def build_explorer_excel_bytes(rows: Sequence[dict[str, Any]]) -> tuple[bytes, str, str]:
+    """Export filtered rows as .xlsx via openpyxl write_only=True, with safe UTF-8-SIG CSV fallback."""
+    import io
+
+    try:
+        from openpyxl import Workbook  # type: ignore
+
+        wb = Workbook(write_only=True)
+        ws = wb.create_sheet(title="전국학교탐색")
+        ws.append(_EXCEL_HEADERS)
+        for r in rows:
+            ws.append(_row_to_excel_tuple(r))
         buf = io.BytesIO()
-        df = pd.DataFrame(records)
-        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-            df.to_excel(writer, index=False, sheet_name="전국학교탐색")
-        return buf.getvalue(), "school_meal_explorer.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        wb.save(buf)
+        return (
+            buf.getvalue(),
+            "school_meal_explorer.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
     except Exception:
         import csv
 
         sbuf = io.StringIO()
-        if records:
-            w = csv.DictWriter(sbuf, fieldnames=list(records[0].keys()))
-            w.writeheader()
-            w.writerows(records)
+        w = csv.writer(sbuf)
+        w.writerow(_EXCEL_HEADERS)
+        for r in rows:
+            w.writerow(_row_to_excel_tuple(r))
         return sbuf.getvalue().encode("utf-8-sig"), "school_meal_explorer.csv", "text/csv"
+
+
+def _build_explorer_excel_for_filter(
+    db_mtime: float,
+    sido: str,
+    level: str,
+    meal_type: str,
+    match_status: str,
+    query: str,
+    db_path: str | None = None,
+) -> tuple[bytes, str, str]:
+    from data_access.queries import _load_filtered_schools_cached
+
+    raw_rows, _ = _load_filtered_schools_cached(
+        db_mtime, sido, level, meal_type, match_status, query, db_path
+    )
+    if not raw_rows:
+        return b"", "school_meal_explorer.xlsx", "application/octet-stream"
+    return build_explorer_excel_bytes(raw_rows)
+
+
+try:
+    import streamlit as _st_xl  # type: ignore
+
+    get_explorer_excel_cached = _st_xl.cache_data(max_entries=16, show_spinner=False)(
+        _build_explorer_excel_for_filter
+    )
+except Exception:
+    get_explorer_excel_cached = _build_explorer_excel_for_filter
 
 
 def render_explorer_table_card(

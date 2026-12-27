@@ -17,6 +17,8 @@ Key v2.1.0 Fixes & Additions:
 """
 from __future__ import annotations
 
+import functools
+import inspect
 import json
 import os
 from pathlib import Path
@@ -32,13 +34,51 @@ F = TypeVar("F", bound=Callable[..., Any])
 try:
     import streamlit as _st  # type: ignore
 
-    def _cache_data(ttl: int = 300) -> Callable[[F], F]:
-        return _st.cache_data(ttl=ttl, show_spinner=False)  # type: ignore[return-value]
+    def _cache_data(ttl: int = 300, max_entries: int | None = None) -> Callable[[F], F]:
+        kw: dict[str, Any] = {"ttl": ttl, "show_spinner": False}
+        if max_entries is not None:
+            kw["max_entries"] = max_entries
+        return _st.cache_data(**kw)  # type: ignore[return-value]
 except Exception:
-    def _cache_data(ttl: int = 300) -> Callable[[F], F]:
+    def _cache_data(ttl: int = 300, max_entries: int | None = None) -> Callable[[F], F]:
         def _decorator(fn: F) -> F:
             return fn
         return _decorator
+
+
+def get_db_mtime(db_path: Path | str | None = None) -> float:
+    """Return file mtime for cache invalidation (0.0 if missing)."""
+    try:
+        resolved = resolve_db_path(db_path)
+        return float(os.path.getmtime(resolved)) if resolved.exists() else 0.0
+    except OSError:
+        return 0.0
+
+
+def _cache_by_db_mtime(ttl: int = 300, max_entries: int | None = 32) -> Callable[[F], F]:
+    """Wrap read-only DB queries so db_mtime invalidates @st.cache_data automatically."""
+    def _decorator(fn: F) -> F:
+        sig = inspect.signature(fn)
+        has_db_path = "db_path" in sig.parameters
+
+        def _inner(db_mtime: float, *args: Any, **kwargs: Any) -> Any:
+            return fn(*args, **kwargs)
+
+        _inner.__name__ = f"{fn.__name__}_cached_inner"
+        _inner.__qualname__ = f"{fn.__qualname__}_cached_inner"
+        _inner.__module__ = fn.__module__
+        cached_inner = _cache_data(ttl=ttl, max_entries=max_entries)(_inner)
+
+        @functools.wraps(fn)
+        def _wrapper(*args: Any, **kwargs: Any) -> Any:
+            db_val = None
+            if has_db_path:
+                bound = sig.bind_partial(*args, **kwargs)
+                db_val = bound.arguments.get("db_path")
+            return cached_inner(get_db_mtime(db_val), *args, **kwargs)
+
+        return _wrapper  # type: ignore[return-value]
+    return _decorator
 
 
 EDU_OFFICE_NAMES: dict[str, tuple[str, str]] = {
@@ -244,7 +284,7 @@ def _load_benchmark_map(conn: sqlite3.Connection) -> dict[str, float]:
         return {}
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_overview_kpis(db_path: str | None = None) -> dict[str, Any]:
     conn = _open_readonly(db_path)
     try:
@@ -357,7 +397,7 @@ def get_overview_kpis(db_path: str | None = None) -> dict[str, Any]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_regional_summary(db_path: str | None = None) -> list[dict[str, Any]]:
     """Return 17 시도교육청 grouped summary (fixing 전남광주통합특별시교육청(전남)/(광주))."""
     conn = _open_readonly(db_path)
@@ -417,7 +457,7 @@ def get_regional_summary(db_path: str | None = None) -> list[dict[str, Any]]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_regional_per_student_budget(db_path: str | None = None) -> list[dict[str, Any]]:
     """Tab 4: 17 시도별 학생 1인당 연간 급식 예산 (재원별: 교육청/지자체/보호자/기타/합계, 원/명)."""
     conn = _open_readonly(db_path)
@@ -495,7 +535,7 @@ def get_regional_per_student_budget(db_path: str | None = None) -> list[dict[str
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_g1_excess_summary(db_path: str | None = None) -> dict[str, Any]:
     """Compute exact KRW distortion prevented by G1 (> 10,000,000 천원 quarantine)."""
     conn = _open_readonly(db_path)
@@ -525,7 +565,7 @@ def get_g1_excess_summary(db_path: str | None = None) -> dict[str, Any]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
     conn = _open_readonly(db_path)
     try:
@@ -582,7 +622,7 @@ def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_office_filter_options(db_path: str | None = None) -> list[tuple[str, str]]:
     summary = get_regional_summary(db_path)
     opts: list[tuple[str, str]] = [("ALL", "전체 (17개 시도)")]
@@ -638,18 +678,30 @@ def compute_funding_shares(
     }
 
 
-@_cache_data(ttl=300)
-def search_schools(
-    office: str | None = None,
-    level_code: str | None = None,
-    meal_mode: str | None = None,
-    match_status: str | None = None,
-    query: str | None = None,
-    limit: int = 100,
-    offset: int = 0,
+def _format_school_row(raw: dict[str, Any]) -> dict[str, Any]:
+    """Attach display-only labels (office_short, sigungu_label, school_level_name) for visible rows."""
+    off_code = str(raw["atpt_code"] or "")
+    _, short_nm = EDU_OFFICE_NAMES.get(off_code, (str(raw.get("ju_org_nm") or ""), off_code))
+    lvl_code = str(raw.get("school_level_code") or "")
+    return {
+        **raw,
+        "office_short": short_nm,
+        "school_level_name": raw.get("school_level_name") or LEVEL_LABELS.get(lvl_code, "-"),
+        "sigungu_label": extract_sigungu_label(raw.get("region_patched")),
+    }
+
+
+@_cache_data(ttl=600, max_entries=32)
+def _load_filtered_schools_cached(
+    db_mtime: float,
+    office: str = "ALL",
+    level_code: str = "ALL",
+    meal_mode: str = "ALL",
+    match_status: str = "ALL",
+    query: str = "",
     db_path: str | None = None,
-) -> dict[str, Any]:
-    """Multi-filter explorer across all 12,012 rows."""
+) -> tuple[list[dict[str, Any]], int]:
+    """Query & filter schools once per (db_mtime, filter); page slicing never hits SQLite."""
     conn = _open_readonly(db_path)
     try:
         cols = _get_table_columns(conn, "dim_school_bridge")
@@ -687,6 +739,7 @@ def search_schools(
 
         q_lower = str(query or "").strip().lower()
         filtered: list[dict[str, Any]] = []
+        amounts: list[int] = []
         for r in rows:
             off_code = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
             if office and office != "ALL" and off_code != office:
@@ -716,24 +769,25 @@ def search_schools(
                 if q_lower not in hay:
                     continue
 
-            _, short_nm = EDU_OFFICE_NAMES.get(off_code, (str(r["ju_org_nm"] or ""), off_code))
+            amt_clean = r["total_amt_clean"]
+            if amt_clean is not None:
+                amounts.append(int(amt_clean))
+
             filtered.append(
                 {
                     "schoolinfo_code": r["schoolinfo_code"],
                     "atpt_code": off_code,
-                    "office_short": short_nm,
                     "sd_schul_code": r["sd_schul_code"],
                     "school_name": r["school_name"],
                     "school_level_code": r["school_level_code"],
-                    "school_level_name": r["school_level_name"] or LEVEL_LABELS.get(str(r["school_level_code"] or ""), "-"),
+                    "school_level_name": r["school_level_name"],
                     "is_meal_target": int(r["is_meal_target"] or 0),
                     "ju_org_nm": r["ju_org_nm"],
                     "region_patched": r["region_patched"],
-                    "sigungu_label": extract_sigungu_label(r["region_patched"]),
                     "meal_mode": r["meal_mode"],
                     "student_count": r["student_count"],
                     "staff_count": r["staff_count"],
-                    "total_amt_clean": r["total_amt_clean"],
+                    "total_amt_clean": amt_clean,
                     "total_amt": r["total_amt"],
                     "excluded_flag": int(r["excluded_flag"] or 0),
                     "match_status": st_val,
@@ -741,21 +795,64 @@ def search_schools(
                 }
             )
 
-        start = max(0, int(offset))
-        end = start + max(1, int(limit))
-        scale_p99 = compute_budget_bar_scale([r["total_amt_clean"] for r in filtered if r.get("total_amt_clean") is not None])
-        return {
-            "total_count": len(filtered),
-            "budget_p99": scale_p99,
-            "offset": start,
-            "limit": max(1, int(limit)),
-            "rows": filtered[start:end],
-        }
+        scale_p99 = compute_budget_bar_scale(amounts)
+        return filtered, scale_p99
     finally:
         conn.close()
 
 
-@_cache_data(ttl=300)
+def get_filtered_schools_all(
+    office: str | None = None,
+    level_code: str | None = None,
+    meal_mode: str | None = None,
+    match_status: str | None = None,
+    query: str | None = None,
+    db_path: str | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """Return all cached filtered raw rows and p99 scale without re-running SQLite."""
+    return _load_filtered_schools_cached(
+        get_db_mtime(db_path),
+        str(office or "ALL"),
+        str(level_code or "ALL"),
+        str(meal_mode or "ALL"),
+        str(match_status or "ALL"),
+        str(query or ""),
+        db_path,
+    )
+
+
+def search_schools(
+    office: str | None = None,
+    level_code: str | None = None,
+    meal_mode: str | None = None,
+    match_status: str | None = None,
+    query: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Multi-filter explorer across all 12,012 rows; formats display labels ONLY for current page."""
+    filtered, scale_p99 = get_filtered_schools_all(
+        office=office,
+        level_code=level_code,
+        meal_mode=meal_mode,
+        match_status=match_status,
+        query=query,
+        db_path=db_path,
+    )
+    start = max(0, int(offset))
+    end = start + max(1, int(limit))
+    page_rows = [_format_school_row(r) for r in filtered[start:end]]
+    return {
+        "total_count": len(filtered),
+        "budget_p99": scale_p99,
+        "offset": start,
+        "limit": max(1, int(limit)),
+        "rows": page_rows,
+    }
+
+
+@_cache_by_db_mtime(ttl=300)
 def get_region_calendar_summary(office: str = "ALL", db_path: str | None = None) -> list[dict[str, Any]]:
     """Tab 3 default view: Group by 시·군·구 showing school counts, meal mode, and live NEIS schedule stats."""
     conn = _open_readonly(db_path)
@@ -831,7 +928,7 @@ def get_region_calendar_summary(office: str = "ALL", db_path: str | None = None)
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_region_schools_with_neis(
     office: str,
     sigungu: str,
@@ -879,7 +976,7 @@ def get_region_schools_with_neis(
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_school_detail(schoolinfo_code: str, db_path: str | None = None) -> dict[str, Any] | None:
     conn = _open_readonly(db_path)
     try:
@@ -943,7 +1040,7 @@ def _resolve_neis_display_name(neis_code: str, db_name_map: dict[str, str]) -> s
     return VERIFIED_NEIS_NAMES.get(code, code)
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_schedule_schools(db_path: str | None = None) -> list[tuple[str, str]]:
     conn = _open_readonly(db_path)
     try:
@@ -962,7 +1059,7 @@ def get_schedule_schools(db_path: str | None = None) -> list[tuple[str, str]]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_schedule_rows(neis_code: str | None = None, db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -989,7 +1086,7 @@ def get_schedule_rows(neis_code: str | None = None, db_path: str | None = None) 
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_meal_rows(neis_code: str | None = None, limit: int = 200, db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -1020,7 +1117,7 @@ def get_meal_rows(neis_code: str | None = None, limit: int = 200, db_path: str |
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_unit_price_samples(db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -1032,7 +1129,7 @@ def get_unit_price_samples(db_path: str | None = None) -> list[dict[str, Any]]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_settlement_by_level(db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -1065,7 +1162,7 @@ def get_settlement_by_level(db_path: str | None = None) -> list[dict[str, Any]]:
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_quality_rows(filter_key: str = "ALL", limit: int = 100, db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -1125,7 +1222,7 @@ def get_quality_rows(filter_key: str = "ALL", limit: int = 100, db_path: str | N
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_vendor_norm_rows(limit: int = 200, db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -1143,7 +1240,7 @@ def get_vendor_norm_rows(limit: int = 200, db_path: str | None = None) -> list[d
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_audit_log_rows(limit: int = 50, db_path: str | None = None) -> list[dict[str, Any]]:
     conn = _open_readonly(db_path)
     try:
@@ -1161,7 +1258,7 @@ def get_audit_log_rows(limit: int = 50, db_path: str | None = None) -> list[dict
         conn.close()
 
 
-@_cache_data(ttl=300)
+@_cache_by_db_mtime(ttl=300)
 def get_footer_metadata(db_path: str | None = None) -> dict[str, Any]:
     conn = _open_readonly(db_path)
     try:
