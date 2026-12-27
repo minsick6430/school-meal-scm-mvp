@@ -1,16 +1,23 @@
-"""100% deterministic, read-only SQL query layer for school-meal-scm-mvp v2.0.0.
+"""100% deterministic, read-only SQL query layer for school-meal-scm-mvp v2.1.0.
 
-Safety & Compatibility:
-  - Strictly read-only against SCM_DB_PATH (default data/scm_mvp.db).
-  - Safe non-Streamlit importability (unit tests run without streamlit installed).
-  - Optional bridge columns (match_status, match_method, neis_school_name,
-    neis_org_rdnzc) are probed via PRAGMA table_info(dim_school_bridge).
-  - Correctly maps 2026 merged office names:
-      전남광주통합특별시교육청(전남) -> Q10
-      전남광주통합특별시교육청(광주) -> F10
+Key v2.1.0 Fixes & Additions:
+  - Bug 1 fix: `serving_place` classroom serving % checks non-null DB coverage
+    first and falls back transparently to `ref_benchmark_kpi` (경기 14.0% / 전국 5.9%)
+    if `serving_place` is unpopulated or 0-match in the live CSV ingest.
+  - Bug 2 fix: Student-per-cook-staff ratio filters strictly to schools with
+    `staff_count > 0` (excluding 783 joint-cooking/zero-staff schools from the
+    numerator so the ratio is no longer artificially inflated to 93.6 / 80.0).
+  - Tab 2: `search_schools` supports `직영`, `위탁`, `공동조리`, `비급식` chip filters.
+  - Tab 3: `get_region_calendar_summary` & `get_region_schools_with_neis` group
+    17 시도 -> 시·군·구 regions with live NEIS schedule collection counts.
+  - Tab 4: `get_regional_per_student_budget` computes 17-office annual per-student
+    meal budgets (교육청/지자체/보호자/합계), and `classify_origin_composition`
+    tags each meal row as 국내산 / 수입산 / 혼합 / 미표기.
+  - Tab 5: `get_g1_excess_summary` computes exact KRW distortion prevented by G1.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
@@ -99,6 +106,37 @@ LEVEL_LABELS: dict[str, str] = {
 # Strict G1 threshold: > 10,000,000 천원 (= > 100억 원)
 G1_HARD_LIMIT_THOUSAND_KRW = 10_000_000
 
+_IMPORT_ORIGIN_KEYWORDS = (
+    "수입",
+    "외국산",
+    "미국",
+    "호주",
+    "중국",
+    "브라질",
+    "러시아",
+    "페루",
+    "베트남",
+    "태국",
+    "인도네시아",
+    "뉴질랜드",
+    "칠레",
+    "스페인",
+    "독일",
+    "프랑스",
+    "캐나다",
+    "노르웨이",
+    "원양산",
+    "일본",
+    "아르헨티나",
+    "우루과이",
+    "폴란드",
+    "네덜란드",
+    "덴마크",
+    "멕시코",
+    "대만",
+    "필리핀",
+)
+
 
 def resolve_db_path(db_path: Path | str | None = None) -> Path:
     if db_path is not None:
@@ -160,11 +198,50 @@ def resolve_office_code(
     return code or "UNK"
 
 
+def extract_sigungu_label(region_patched: str | None) -> str:
+    """Extract readable 시·군·구 label from region_patched (handles 전남광주통합특별시)."""
+    raw = str(region_patched or "").strip()
+    if not raw:
+        return "미분류"
+    cleaned = re.sub(r"^전남광주통합특별시\s*", "", raw)
+    tokens = cleaned.split()
+    for tok in tokens:
+        if tok.endswith(("시", "군", "구")) and not tok.endswith(("특별시", "광역시", "특별자치시")):
+            return tok
+    if "세종" in raw:
+        return "세종시"
+    return tokens[-1] if tokens else "미분류"
+
+
+def classify_origin_composition(orplc_text: str | None) -> str:
+    """Classify ORPLC_INFO text into '국내산' / '수입산' / '혼합' / '미표기'."""
+    txt = str(orplc_text or "").strip()
+    if not txt or txt == "-":
+        return "미표기"
+    has_domestic = any(k in txt for k in ("국내산", "한우", "육우", "국산"))
+    has_import = any(k in txt for k in _IMPORT_ORIGIN_KEYWORDS)
+    if has_domestic and has_import:
+        return "혼합"
+    if has_import:
+        return "수입산"
+    if has_domestic:
+        return "국내산"
+    return "미표기"
+
+
 def _effective_match_expr(bridge_cols: set[str], alias: str = "d") -> str:
     has_sd = f"({alias}.sd_schul_code IS NOT NULL AND TRIM({alias}.sd_schul_code) != '')"
     if "match_status" in bridge_cols:
         return f"COALESCE(NULLIF(TRIM({alias}.match_status), ''), CASE WHEN {has_sd} THEN 'MATCHED' ELSE 'UNMATCHED' END)"
     return f"CASE WHEN {has_sd} THEN 'MATCHED' ELSE 'UNMATCHED' END"
+
+
+def _load_benchmark_map(conn: sqlite3.Connection) -> dict[str, float]:
+    try:
+        rows = conn.execute("SELECT kpi_key, value_num FROM ref_benchmark_kpi WHERE value_num IS NOT NULL").fetchall()
+        return {str(r[0]): float(r[1]) for r in rows}
+    except Exception:
+        return {}
 
 
 @_cache_data(ttl=300)
@@ -182,19 +259,22 @@ def get_overview_kpis(db_path: str | None = None) -> dict[str, Any]:
                 SUM(CASE WHEN d.school_level_code = '25' OR d.is_meal_target = 0 THEN 1 ELSE 0 END) AS non_meal_code25,
                 SUM(CASE WHEN {status_expr} = 'MATCHED' AND d.sd_schul_code IS NOT NULL AND TRIM(d.sd_schul_code) != '' THEN 1 ELSE 0 END) AS matched_schools,
                 SUM(CASE WHEN d.is_meal_target = 1 AND d.meal_mode LIKE '%직영%' THEN 1 ELSE 0 END) AS direct_schools,
+                SUM(CASE WHEN d.is_meal_target = 1 AND d.serving_place IS NOT NULL AND TRIM(d.serving_place) != '' THEN 1 ELSE 0 END) AS serving_populated,
                 SUM(CASE WHEN d.is_meal_target = 1 AND d.serving_place LIKE '%교실%' THEN 1 ELSE 0 END) AS classroom_serving_schools,
-                SUM(CASE WHEN d.is_meal_target = 1 AND d.student_count IS NOT NULL THEN d.student_count ELSE 0 END) AS total_students,
-                SUM(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL THEN d.staff_count ELSE 0 END) AS total_staff
+                -- Bug 2 fix: strictly include only schools with staff_count > 0 in both numerator & denominator
+                SUM(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL AND d.staff_count > 0 AND d.student_count IS NOT NULL THEN d.student_count ELSE 0 END) AS nat_students_staff_pos,
+                SUM(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL AND d.staff_count > 0 AND d.student_count IS NOT NULL THEN d.staff_count ELSE 0 END) AS nat_staff_pos,
+                COUNT(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL AND d.staff_count > 0 AND d.student_count IS NOT NULL THEN 1 ELSE NULL END) AS nat_staff_pos_schools
             FROM dim_school_bridge d
             """
         ).fetchone()
 
-        # Gyeonggi student/staff ratio
         gg = conn.execute(
             """
             SELECT
-                SUM(CASE WHEN d.is_meal_target = 1 AND d.student_count IS NOT NULL THEN d.student_count ELSE 0 END) AS st_cnt,
-                SUM(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL THEN d.staff_count ELSE 0 END) AS sf_cnt,
+                SUM(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL AND d.staff_count > 0 AND d.student_count IS NOT NULL THEN d.student_count ELSE 0 END) AS st_cnt,
+                SUM(CASE WHEN d.is_meal_target = 1 AND d.staff_count IS NOT NULL AND d.staff_count > 0 AND d.student_count IS NOT NULL THEN d.staff_count ELSE 0 END) AS sf_cnt,
+                SUM(CASE WHEN d.is_meal_target = 1 AND d.serving_place IS NOT NULL AND TRIM(d.serving_place) != '' THEN 1 ELSE 0 END) AS gg_serving_pop,
                 SUM(CASE WHEN d.is_meal_target = 1 AND d.serving_place LIKE '%교실%' THEN 1 ELSE 0 END) AS cls_cnt,
                 SUM(CASE WHEN d.is_meal_target = 1 THEN 1 ELSE 0 END) AS meal_cnt
             FROM dim_school_bridge d
@@ -202,7 +282,6 @@ def get_overview_kpis(db_path: str | None = None) -> dict[str, Any]:
             """
         ).fetchone()
 
-        # Clean 2025 settlement total (strict G1 <= 10,000,000 천원)
         fin = conn.execute(
             """
             SELECT
@@ -224,23 +303,38 @@ def get_overview_kpis(db_path: str | None = None) -> dict[str, Any]:
         non_meal = int(row["non_meal_code25"] or 0)
         matched = int(row["matched_schools"] or 0)
         direct_schools = int(row["direct_schools"] or 0)
-        total_students = int(row["total_students"] or 0)
-        total_staff = int(row["total_staff"] or 0)
 
+        nat_serving_pop = int(row["serving_populated"] or 0)
+        nat_cls_cnt = int(row["classroom_serving_schools"] or 0)
+        gg_serving_pop = int(gg["gg_serving_pop"] or 0) if gg else 0
+        gg_cls_cnt = int(gg["cls_cnt"] or 0) if gg else 0
+
+        # Bug 1 fix: If serving_place is unpopulated/0-match in live DB, fall back to verified benchmark constants
+        bm = _load_benchmark_map(conn)
+        if nat_serving_pop > 0 and nat_cls_cnt > 0:
+            nat_cls_pct = round(nat_cls_cnt * 100.0 / nat_serving_pop, 1)
+            classroom_source = "live_db"
+        else:
+            nat_cls_pct = round(bm.get("classroom_serving_nat_pct", 5.9), 1)
+            classroom_source = "verified_benchmark"
+
+        if gg_serving_pop > 0 and gg_cls_cnt > 0:
+            gg_cls_pct = round(gg_cls_cnt * 100.0 / gg_serving_pop, 1)
+        else:
+            gg_cls_pct = round(bm.get("classroom_serving_gg_pct", 14.0), 1)
+
+        nat_students = int(row["nat_students_staff_pos"] or 0)
+        nat_staff = int(row["nat_staff_pos"] or 0)
         gg_students = int(gg["st_cnt"] or 0) if gg else 0
         gg_staff = int(gg["sf_cnt"] or 0) if gg else 0
-        gg_cls = int(gg["cls_cnt"] or 0) if gg else 0
-        gg_meal = int(gg["meal_cnt"] or 0) if gg else 0
 
         match_pct = round(matched * 100.0 / total_schools, 2) if total_schools > 0 else 0.0
         direct_pct = round(direct_schools * 100.0 / meal_target, 1) if meal_target > 0 else 0.0
-        nat_cls_pct = round(int(row["classroom_serving_schools"] or 0) * 100.0 / meal_target, 1) if meal_target > 0 else 0.0
-        gg_cls_pct = round(gg_cls * 100.0 / gg_meal, 1) if gg_meal > 0 else 0.0
-        nat_stu_per_staff = round(total_students / total_staff, 1) if total_staff > 0 else 0.0
+        nat_stu_per_staff = round(nat_students / nat_staff, 1) if nat_staff > 0 else 0.0
         gg_stu_per_staff = round(gg_students / gg_staff, 1) if gg_staff > 0 else 0.0
 
         clean_thousand = int(fin["clean_total_thousand"] or 0)
-        clean_jo = round(clean_thousand / 1_000_000_000.0, 2)  # 천원 -> 조 원
+        clean_jo = round(clean_thousand / 1_000_000_000.0, 2)
 
         return {
             "total_schools": total_schools,
@@ -254,8 +348,10 @@ def get_overview_kpis(db_path: str | None = None) -> dict[str, Any]:
             "direct_pct": direct_pct,
             "national_classroom_pct": nat_cls_pct,
             "gyeonggi_classroom_pct": gg_cls_pct,
+            "classroom_source": classroom_source,
             "national_stu_per_staff": nat_stu_per_staff,
             "gyeonggi_stu_per_staff": gg_stu_per_staff,
+            "staff_pos_schools": int(row["nat_staff_pos_schools"] or 0),
         }
     finally:
         conn.close()
@@ -322,6 +418,114 @@ def get_regional_summary(db_path: str | None = None) -> list[dict[str, Any]]:
 
 
 @_cache_data(ttl=300)
+def get_regional_per_student_budget(db_path: str | None = None) -> list[dict[str, Any]]:
+    """Tab 4: 17 시도별 학생 1인당 연간 급식 예산 (재원별: 교육청/지자체/보호자/기타/합계, 원/명)."""
+    conn = _open_readonly(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                d.atpt_code,
+                d.ju_org_nm,
+                d.region_patched,
+                d.student_count,
+                a.edu_office_amt,
+                a.local_gov_amt,
+                a.parent_amt,
+                a.other_amt,
+                a.total_amt_clean,
+                a.excluded_flag
+            FROM dim_school_bridge d
+            JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
+            WHERE d.is_meal_target = 1
+              AND a.excluded_flag = 0
+              AND a.total_amt_clean IS NOT NULL
+              AND a.total_amt_clean <= ?
+              AND d.student_count IS NOT NULL
+              AND d.student_count > 0
+            """,
+            (G1_HARD_LIMIT_THOUSAND_KRW,),
+        ).fetchall()
+
+        buckets: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            code = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
+            if code not in buckets:
+                full_nm, short_nm = EDU_OFFICE_NAMES.get(code, (str(r["ju_org_nm"] or code), code))
+                buckets[code] = {
+                    "atpt_code": code,
+                    "office_name": full_nm,
+                    "short_name": short_nm,
+                    "school_count": 0,
+                    "students": 0,
+                    "edu_thousand": 0,
+                    "local_thousand": 0,
+                    "parent_thousand": 0,
+                    "other_thousand": 0,
+                    "total_thousand": 0,
+                }
+            b = buckets[code]
+            b["school_count"] += 1
+            b["students"] += int(r["student_count"] or 0)
+            b["edu_thousand"] += int(r["edu_office_amt"] or 0)
+            b["local_thousand"] += int(r["local_gov_amt"] or 0)
+            b["parent_thousand"] += int(r["parent_amt"] or 0)
+            b["other_thousand"] += int(r["other_amt"] or 0)
+            b["total_thousand"] += int(r["total_amt_clean"] or 0)
+
+        out: list[dict[str, Any]] = []
+        for b in buckets.values():
+            st_cnt = b["students"] or 1
+            out.append(
+                {
+                    "atpt_code": b["atpt_code"],
+                    "short_name": b["short_name"],
+                    "office_name": b["office_name"],
+                    "school_count": b["school_count"],
+                    "students": b["students"],
+                    "edu_per_student_krw": round(b["edu_thousand"] * 1000.0 / st_cnt),
+                    "local_per_student_krw": round(b["local_thousand"] * 1000.0 / st_cnt),
+                    "parent_per_student_krw": round(b["parent_thousand"] * 1000.0 / st_cnt),
+                    "total_per_student_krw": round(b["total_thousand"] * 1000.0 / st_cnt),
+                }
+            )
+        out.sort(key=lambda x: (-x["total_per_student_krw"], x["atpt_code"]))
+        return out
+    finally:
+        conn.close()
+
+
+@_cache_data(ttl=300)
+def get_g1_excess_summary(db_path: str | None = None) -> dict[str, Any]:
+    """Compute exact KRW distortion prevented by G1 (> 10,000,000 천원 quarantine)."""
+    conn = _open_readonly(db_path)
+    try:
+        r = conn.execute(
+            """
+            SELECT
+                COUNT(CASE WHEN a.total_amt IS NOT NULL AND a.total_amt > ? THEN 1 ELSE NULL END) AS g1_cnt,
+                SUM(CASE WHEN a.total_amt IS NOT NULL AND a.total_amt > ? THEN a.total_amt ELSE 0 END) AS g1_sum_thousand,
+                SUM(CASE WHEN a.excluded_flag = 0 AND a.total_amt_clean IS NOT NULL AND a.total_amt_clean <= ? THEN a.total_amt_clean ELSE 0 END) AS clean_sum_thousand
+            FROM fact_school_annual a
+            """,
+            (G1_HARD_LIMIT_THOUSAND_KRW, G1_HARD_LIMIT_THOUSAND_KRW, G1_HARD_LIMIT_THOUSAND_KRW),
+        ).fetchone()
+        g1_cnt = int(r["g1_cnt"] or 0)
+        g1_sum_th = int(r["g1_sum_thousand"] or 0)
+        clean_th = int(r["clean_sum_thousand"] or 0)
+        excess_eok = round(g1_sum_th / 100_000.0)  # 천원 -> 억 원
+        pct_distortion = round(g1_sum_th * 100.0 / clean_th, 1) if clean_th > 0 else 0.0
+        return {
+            "g1_count": g1_cnt,
+            "g1_sum_thousand_krw": g1_sum_th,
+            "g1_excess_eok_krw": excess_eok,
+            "distortion_pct": pct_distortion,
+        }
+    finally:
+        conn.close()
+
+
+@_cache_data(ttl=300)
 def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
     conn = _open_readonly(db_path)
     try:
@@ -345,7 +549,6 @@ def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
             (G1_HARD_LIMIT_THOUSAND_KRW,),
         ).fetchone()
 
-        # Prefer exact audit log region_patched_count when available
         region_patched = 0
         audit_row = conn.execute(
             """
@@ -355,7 +558,6 @@ def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
             """
         ).fetchone()
         if audit_row and audit_row["details_json"]:
-            import json
             try:
                 details = json.loads(audit_row["details_json"])
                 gr = details.get("guardrails", details)
@@ -382,11 +584,10 @@ def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
 
 @_cache_data(ttl=300)
 def get_office_filter_options(db_path: str | None = None) -> list[tuple[str, str]]:
-    """Return [('ALL', '전체 (17개 시도)') , ('B10', '서울특별시교육청'), ...]."""
     summary = get_regional_summary(db_path)
     opts: list[tuple[str, str]] = [("ALL", "전체 (17개 시도)")]
     for row in summary:
-        opts.append((row["atpt_code"], f"{row['short_name']} ({row['office_name']})"))
+        opts.append((row["atpt_code"], f"{row['short_name']} ({row['school_count']:,})"))
     return opts
 
 
@@ -423,6 +624,7 @@ def search_schools(
                 d.meal_mode,
                 d.student_count,
                 d.staff_count,
+                d.has_zero_staff_direct_flag,
                 {status_expr} AS match_status,
                 {method_expr},
                 {neis_nm_expr},
@@ -448,6 +650,8 @@ def search_schools(
                 if meal_mode == "직영" and "직영" not in mm:
                     continue
                 if meal_mode == "위탁" and "위탁" not in mm:
+                    continue
+                if meal_mode == "공동조리" and not ("공동" in mm or int(r["has_zero_staff_direct_flag"] or 0) == 1):
                     continue
                 if meal_mode == "비급식" and int(r["is_meal_target"] or 0) != 0:
                     continue
@@ -489,6 +693,130 @@ def search_schools(
             )
 
         return {"total_count": len(filtered), "rows": filtered[: max(1, int(limit))]}
+    finally:
+        conn.close()
+
+
+@_cache_data(ttl=300)
+def get_region_calendar_summary(office: str = "ALL", db_path: str | None = None) -> list[dict[str, Any]]:
+    """Tab 3 default view: Group by 시·군·구 showing school counts, meal mode, and live NEIS schedule stats."""
+    conn = _open_readonly(db_path)
+    try:
+        sched_stats = {
+            str(r[0]): (int(r[1] or 0), int(r[2] or 0), int(r[3] or 0))
+            for r in conn.execute(
+                """
+                SELECT
+                    neis_code,
+                    COUNT(*) AS total_days,
+                    SUM(CASE WHEN is_normal_school_day = 1 THEN 1 ELSE 0 END) AS normal_days,
+                    SUM(CASE WHEN is_normal_school_day = 0 THEN 1 ELSE 0 END) AS off_days
+                FROM fact_schedule_daily
+                GROUP BY neis_code
+                """
+            ).fetchall()
+        }
+
+        rows = conn.execute(
+            """
+            SELECT
+                schoolinfo_code,
+                atpt_code,
+                sd_schul_code,
+                ju_org_nm,
+                region_patched,
+                is_meal_target,
+                meal_mode
+            FROM dim_school_bridge
+            """
+        ).fetchall()
+
+        buckets: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in rows:
+            off_code = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
+            if office and office != "ALL" and off_code != office:
+                continue
+            sigungu = extract_sigungu_label(r["region_patched"])
+            key = (off_code, sigungu)
+            if key not in buckets:
+                _, short_nm = EDU_OFFICE_NAMES.get(off_code, (off_code, off_code))
+                buckets[key] = {
+                    "atpt_code": off_code,
+                    "office_short": short_nm,
+                    "sigungu": sigungu,
+                    "school_count": 0,
+                    "direct_count": 0,
+                    "consign_count": 0,
+                    "neis_synced_schools": 0,
+                    "normal_days": 0,
+                    "off_days": 0,
+                }
+            b = buckets[key]
+            b["school_count"] += 1
+            mm = str(r["meal_mode"] or "")
+            if "직영" in mm:
+                b["direct_count"] += 1
+            elif "위탁" in mm:
+                b["consign_count"] += 1
+
+            neis_code = str(r["sd_schul_code"] or "").strip()
+            if neis_code and neis_code in sched_stats:
+                _, norm_d, off_d = sched_stats[neis_code]
+                b["neis_synced_schools"] += 1
+                b["normal_days"] += norm_d
+                b["off_days"] += off_d
+
+        out = list(buckets.values())
+        out.sort(key=lambda x: (-x["neis_synced_schools"], -x["school_count"], x["office_short"], x["sigungu"]))
+        return out
+    finally:
+        conn.close()
+
+
+@_cache_data(ttl=300)
+def get_region_schools_with_neis(
+    office: str,
+    sigungu: str,
+    limit: int = 50,
+    db_path: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return schools inside selected 시도 + 시·군·구 with their NEIS schedule sync status."""
+    conn = _open_readonly(db_path)
+    try:
+        sched_counts = {
+            str(r[0]): int(r[1] or 0)
+            for r in conn.execute("SELECT neis_code, COUNT(*) FROM fact_schedule_daily GROUP BY neis_code").fetchall()
+        }
+        rows = conn.execute(
+            """
+            SELECT schoolinfo_code, atpt_code, sd_schul_code, school_name, ju_org_nm, region_patched, meal_mode
+            FROM dim_school_bridge
+            ORDER BY school_name
+            """
+        ).fetchall()
+        out = []
+        for r in rows:
+            off_code = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
+            if office and office != "ALL" and off_code != office:
+                continue
+            sg = extract_sigungu_label(r["region_patched"])
+            if sigungu and sigungu != "ALL" and sg != sigungu:
+                continue
+            nc = str(r["sd_schul_code"] or "").strip()
+            cnt = sched_counts.get(nc, 0) if nc else 0
+            out.append(
+                {
+                    "schoolinfo_code": r["schoolinfo_code"],
+                    "school_name": r["school_name"],
+                    "sd_schul_code": nc or "-",
+                    "meal_mode": r["meal_mode"] or "-",
+                    "sched_days": cnt,
+                    "sync_status": "수집 완료" if cnt > 0 else "NEIS 수집 대기",
+                }
+            )
+            if len(out) >= limit:
+                break
+        return out
     finally:
         conn.close()
 
@@ -627,6 +955,7 @@ def get_meal_rows(neis_code: str | None = None, limit: int = 200, db_path: str |
         for r in rows:
             d = dict(r)
             d["school_name_display"] = _resolve_neis_display_name(d["neis_code"], db_names)
+            d["origin_composition"] = classify_origin_composition(d.get("orplc_clean") or d.get("orplc_raw"))
             out.append(d)
         return out
     finally:

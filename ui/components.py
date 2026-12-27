@@ -1,4 +1,4 @@
-"""Reusable inline SVG icons and UI components for school-meal-scm-mvp v2.0.0.
+"""Reusable inline SVG icons and UI components for school-meal-scm-mvp v2.1.0.
 
 All HTML output routes strictly through ui.styles.render_html().
 """
@@ -8,10 +8,14 @@ import html
 from typing import Any, Sequence
 
 from ui.styles import (
+    BRONZE,
     DOT_AMBER,
     DOT_CORAL,
     FOREST_GREEN,
     MUTED_TEXT,
+    SLATE_TEXT,
+    SOFT_AMBER_BG,
+    SOFT_GREEN_BG,
     render_html,
 )
 
@@ -84,14 +88,16 @@ def render_kpi_grid(cards: Sequence[dict[str, str]]) -> None:
     for c in cards:
         icon_name = c.get("icon", "info")
         icon_color = c.get("icon_color", FOREST_GREEN)
+        icon_bg = c.get("icon_bg", SOFT_AMBER_BG if icon_color == BRONZE else SOFT_GREEN_BG)
+        value_color = c.get("value_color", SLATE_TEXT)
         items_html.append(
             f"""
             <div class="scm-kpi-card">
               <div class="scm-kpi-head">
                 <div class="scm-kpi-label">{html.escape(c.get("label", ""))}</div>
-                <div class="scm-kpi-icon">{svg_icon(icon_name, icon_color, 16)}</div>
+                <div class="scm-kpi-icon" style="background:{icon_bg};">{svg_icon(icon_name, icon_color, 16)}</div>
               </div>
-              <div class="scm-kpi-value">{html.escape(c.get("value", "-"))}</div>
+              <div class="scm-kpi-value" style="color:{value_color};">{html.escape(c.get("value", "-"))}</div>
               <div class="scm-kpi-sub">{html.escape(c.get("sub", ""))}</div>
             </div>
             """
@@ -120,12 +126,13 @@ def render_regional_bars(
     rows: Sequence[dict[str, Any]],
     title: str = "17개 시도교육청 학교 수 · 직영 비중",
     subtitle: str = "전체 학교 수 기준 정렬 (막대 내 직영 · 위탁 비율)",
+    max_scale: int | None = None,
 ) -> None:
     if not rows:
         render_callout(title, "표시할 시도교육청 집계 데이터가 없습니다.", "warn")
         return
 
-    max_cnt = max(int(r.get("school_count", 0)) for r in rows) or 1
+    max_cnt = max_scale if max_scale and max_scale > 0 else (max(int(r.get("school_count", 0)) for r in rows) or 1)
     bar_rows_html = []
     for r in rows:
         sc = int(r.get("school_count", 0))
@@ -161,7 +168,7 @@ def render_regional_bars(
             </div>
             <div class="scm-legend">
               <span><span class="scm-dot" style="background:{FOREST_GREEN}"></span>직영</span>
-              <span><span class="scm-dot" style="background:#A67C52"></span>위탁·기타</span>
+              <span><span class="scm-dot" style="background:{BRONZE}"></span>위탁·기타</span>
             </div>
           </div>
           <div class="scm-bar-list">{"".join(bar_rows_html)}</div>
@@ -211,6 +218,27 @@ def render_guardrail_card(
     )
 
 
+def render_impact_cards(items: Sequence[dict[str, str]]) -> None:
+    """Render Tab 5 'So What' operational impact cards."""
+    cards_html = []
+    for it in items:
+        tone = it.get("tone", "green")
+        accent = f"scm-impact-{tone}" if tone in {"coral", "amber", "gray"} else ""
+        pill = status_pill(it.get("badge", "영향"), tone)
+        cards_html.append(
+            f"""
+            <div class="scm-impact-card {accent}">
+              <div class="scm-impact-head">
+                <div class="scm-impact-title">{html.escape(it.get("title", ""))}</div>
+                {pill}
+              </div>
+              <div class="scm-impact-body">{html.escape(it.get("impact", ""))}</div>
+            </div>
+            """
+        )
+    render_html(f'<div class="scm-impact-grid">{"".join(cards_html)}</div>')
+
+
 def render_table_card(
     title: str,
     subtitle: str,
@@ -219,11 +247,7 @@ def render_table_card(
     right_badge: str | None = None,
     empty_text: str = "표시할 데이터가 없습니다.",
 ) -> None:
-    """Render a styled white card table.
-
-    columns: list of (dict_key, header_label, is_numeric). Cell values may be
-    plain text or trusted HTML strings pre-built via status_pill().
-    """
+    """Render a styled white card table."""
     thead = "".join(
         f'<th class="{"num" if is_num else ""}">{html.escape(label)}</th>'
         for _, label, is_num in columns
@@ -308,4 +332,4 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.0.0</strong> · Read-Only Snapshot</div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.1.0</strong> · Read-Only Snapshot</div></div>')

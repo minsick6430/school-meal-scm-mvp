@@ -588,3 +588,105 @@ def test_v200_data_access_and_single_html_gate(tmp_path: Path) -> None:
         if "unsafe_allow_html=True" in src:
             hits.append(rel)
     assert hits == ["ui/styles.py"], f"unsafe_allow_html=True leaked outside ui/styles.py: {hits}"
+
+
+def test_v210_redesign_and_bugfixes(tmp_path: Path) -> None:
+    """Verify v2.1.0 bugfixes (classroom serving fallback, staff>0 ratio), Tabs 3/4/5 queries, and origin tags."""
+    from data_access.queries import (
+        classify_origin_composition,
+        get_g1_excess_summary,
+        get_overview_kpis,
+        get_region_calendar_summary,
+        get_region_schools_with_neis,
+        get_regional_per_student_budget,
+        search_schools,
+    )
+
+    # 1. Origin composition badge classification
+    assert classify_origin_composition("쌀: 국내산 / 배추: 국내산") == "국내산"
+    assert classify_origin_composition("명태: 러시아 / 주꾸미: 베트남") == "수입산"
+    assert classify_origin_composition("쌀: 국내산 / 쇠고기: 호주산") == "혼합"
+    assert classify_origin_composition("") == "미표기"
+    assert classify_origin_composition(None) == "미표기"
+
+    # 2. Seed DB with unpopulated serving_place + zero-staff joint-cooking school + G1 unit error
+    db_file = tmp_path / "v210_test.db"
+    conn = get_connection(db_file)
+    init_schema(conn)
+    conn.executemany(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES (?, ?, ?, ?)",
+        [("J10", "경기도교육청", "경기도", "경기"), ("Q10", "전라남도교육청", "전라남도", "전남")],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO ref_benchmark_kpi (kpi_key, category, label, value_text, value_num) VALUES (?, 'bm', ?, ?, ?)",
+        [
+            ("classroom_serving_gg_pct", "경기 교실배식", "14.0%", 14.0),
+            ("classroom_serving_nat_pct", "전국 교실배식", "5.9%", 5.9),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+            is_meal_target, ju_org_nm, region_patched, meal_mode, serving_place,
+            student_count, staff_count, has_zero_staff_direct_flag, unit_error_flag
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("S_GG1", "J10", "7530112", "이천고등학교", "04", 1, "경기도교육청", "경기도 이천시", "직영(단독)", None, 800, 10, 0, 0),
+            ("S_GG2", "J10", "7621034", "공동조리중", "03", 1, "경기도교육청", "경기도 고양시", "직영(공동)", None, 600, 0, 1, 0),
+            ("S_JN1", "Q10", "8490001", "강진고등학교", "04", 1, "전남광주통합특별시교육청(전남)", "전남광주통합특별시 강진군", "직영(단독)", None, 300, 5, 0, 1),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO fact_school_annual (
+            schoolinfo_code, disclosure_year, metric_basis_year,
+            edu_office_amt, local_gov_amt, parent_amt, other_amt,
+            total_amt, total_amt_clean, excluded_flag
+        ) VALUES (?, 2026, 2025, ?, ?, ?, 0, ?, ?, 0)
+        """,
+        [
+            ("S_GG1", 600000, 200000, 100000, 900000, 900000),
+            ("S_GG2", 400000, 100000, 0, 500000, 500000),
+            ("S_JN1", 300000, 100000, 0, 20000000, None),  # G1 > 10,000,000천원
+        ],
+    )
+    conn.execute(
+        "INSERT INTO fact_schedule_daily (neis_code, atpt_code, aa_ymd, is_normal_school_day) VALUES ('7530112', 'J10', '20261119', 0)"
+    )
+    conn.commit()
+    conn.close()
+
+    # Bug 1 fix: unpopulated serving_place falls back cleanly to verified benchmark (14.0% / 5.9%)
+    kpis = get_overview_kpis(str(db_file))
+    assert kpis["classroom_source"] == "verified_benchmark"
+    assert kpis["gyeonggi_classroom_pct"] == 14.0
+    assert kpis["national_classroom_pct"] == 5.9
+
+    # Bug 2 fix: staff_count=0 school (S_GG2, 600 students) excluded from ratio!
+    # Gyeonggi: 800 / 10 = 80.0 (NOT 1400 / 10 = 140.0)
+    # Nationwide: (800 + 300) / (10 + 5) = 73.3
+    assert kpis["gyeonggi_stu_per_staff"] == 80.0
+    assert kpis["national_stu_per_staff"] == 73.3
+
+    # Tab 2: 공동조리 filter matches S_GG2
+    joint = search_schools(meal_mode="공동조리", db_path=str(db_file))
+    assert joint["total_count"] == 1 and joint["rows"][0]["schoolinfo_code"] == "S_GG2"
+
+    # Tab 3: 시·군·구 regional calendar summary & school sync status
+    cal = get_region_calendar_summary("J10", str(db_file))
+    assert len(cal) == 2
+    assert cal[0]["sigungu"] == "이천시" and cal[0]["neis_synced_schools"] == 1 and cal[0]["off_days"] == 1
+    assert cal[1]["sigungu"] == "고양시" and cal[1]["neis_synced_schools"] == 0
+    goyang_schools = get_region_schools_with_neis("J10", "고양시", db_path=str(db_file))
+    assert goyang_schools[0]["sync_status"] == "NEIS 수집 대기"
+
+    # Tab 4: 17-office per-student budget (G1 S_JN1 excluded!)
+    budgets = get_regional_per_student_budget(str(db_file))
+    assert len(budgets) == 1 and budgets[0]["atpt_code"] == "J10"
+    assert budgets[0]["total_per_student_krw"] == 1000000  # 1,400,000천원 / 1,400명
+
+    # Tab 5: G1 excess distortion summary
+    g1 = get_g1_excess_summary(str(db_file))
+    assert g1["g1_count"] == 1 and g1["g1_excess_eok_krw"] == 200
