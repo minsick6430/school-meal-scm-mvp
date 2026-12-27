@@ -2411,5 +2411,87 @@ GLOBAL_CSS = f"""
     border-radius: 14px !important;
   }}
 
+
+  /* ===== v2.3.9 Layout Recovery: Separate Detail Card, Balanced 1.06/1.38/1.06 Grid, PG Spacing ===== */
+
+  /* 1. 목록 카드 헤더(프래그먼트 밖) + 본문/페이지네이션(프래그먼트 안) 이음새 없는 단일 화이트 카드 */
+  div[class*="st-key-t2_table_card_hdr"] {{
+    background-color: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-bottom: none !important;
+    border-radius: 14px 14px 0 0 !important;
+    padding: 1.05rem 1.35rem 0 1.35rem !important;
+    margin: 0 !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.03) !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] {{
+    background-color: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-top: none !important;
+    border-radius: 0 0 14px 14px !important;
+    padding: 0 1.35rem 1.0rem 1.35rem !important;
+    margin: -1rem 0 0 0 !important;
+    box-shadow: 0 4px 12px rgba(40, 36, 28, 0.04) !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] [data-testid="stVerticalBlock"],
+  div[class*="st-key-t2_table_body_box"] [data-testid="stVerticalBlockBorderWrapper"] {{
+    gap: 0 !important;
+    row-gap: 0 !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] .scm-table-wrap,
+  div[class*="st-key-t2_table_body_box"] table.scm-t2-table,
+  div[class*="st-key-t2_table_body_box"] table.scm-t2-table tbody tr {{
+    background-color: #FFFFFF !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] .scm-d2-card {{
+    /* safety: detail card is rendered outside body_box */
+  }}
+
+  /* 하단 상세 카드는 목록 카드 바깥에 독립된 화이트 카드로 표시 */
+  .scm-d2-card {{
+    margin-top: 16px !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+  }}
+
+  /* 2. 페이지네이션 바 상단 여백 및 1px 구분선 복구 */
+  div[class*="st-key-t2_pg_section"] {{
+    margin-top: 10px !important;
+    padding-top: 12px !important;
+    border-top: 1px solid #EFECE5 !important;
+  }}
+
+  /* 3. 좌측 공시코드/데이터 기준 잘림 제거: 1.06fr 1.38fr 1.06fr 균형 비율 */
+  .scm-d2-grid {{
+    grid-template-columns: 1.06fr 1.38fr 1.06fr !important;
+  }}
+  .scm-d2-chips {{
+    column-gap: 7px !important;
+    row-gap: 8px !important;
+  }}
+  .scm-d2-chip {{
+    padding: 8px 9px !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+  }}
+  .scm-d2-ck,
+  .scm-d2-cv {{
+    font-size: 13.5px !important;
+    white-space: nowrap !important;
+  }}
+  .scm-d2-legend-grid {{
+    column-gap: 14px !important;
+    row-gap: 8px !important;
+  }}
+  .scm-d2-leg,
+  .scm-d2-leg-k,
+  .scm-d2-leg-v {{
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+  }}
+
 </style>
 """

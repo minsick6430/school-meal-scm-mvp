@@ -1042,4 +1042,27 @@ def test_v238_tab2_opt_and_overflow() -> None:
     assert dl_pos < frag_pos, "Excel download_button must stay OUTSIDE row-click fragment"
 
     # 4. Footer v2.3.8
-    assert "<strong>v2.3.8</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v239_tab2_layout_recovery() -> None:
+    """Verify v2.3.9 separate detail card, 1.06/1.38/1.06 grid, pagination spacing, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Separate detail card outside table_body_box, Excel button still outside fragment
+    assert "t2_table_card_hdr" in app and "t2_table_body_box" in app
+    assert app.index("st.download_button(") < app.index("def _render_t2_rows_and_detail_fragment(")
+    assert "margin-top: 16px !important;" in styles
+
+    # 2. Balanced 1.06fr 1.38fr 1.06fr grid
+    assert "1.06fr 1.38fr 1.06fr !important;" in styles
+
+    # 3. Pagination top spacing & hairline divider
+    assert "t2_pg_section" in app and "padding-top: 12px !important;" in styles
+
+    # 4. Footer v2.3.9
+    assert "<strong>v2.3.9</strong>" in comps
