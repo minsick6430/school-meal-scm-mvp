@@ -1577,5 +1577,140 @@ GLOBAL_CSS = f"""
     font-size: 13px !important;
   }}
 
+
+  /* ===== v2.3.2 Tab 2 Micro-Details (1:1 Mockup Match) ===== */
+
+  /* 1. 엑셀 다운로드 / 필터 초기화 버튼 좌측 라인아트 SVG 아이콘 */
+  div[class*="st-key-t2_csv_dl"] button,
+  div[class*="st-key-t2_reset_btn"] button {{
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+  }}
+  div[class*="st-key-t2_csv_dl"] button::before {{
+    content: "" !important;
+    display: inline-block !important;
+    width: 15px !important;
+    height: 15px !important;
+    margin-right: 2px !important;
+    flex-shrink: 0 !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: 15px 15px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%234A463E' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M5 20h14'/%3E%3C/svg%3E") !important;
+  }}
+  div[class*="st-key-t2_reset_btn"] button::before {{
+    content: "" !important;
+    display: inline-block !important;
+    width: 15px !important;
+    height: 15px !important;
+    margin-right: 2px !important;
+    flex-shrink: 0 !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: 15px 15px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%234A463E' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'/%3E%3C/svg%3E") !important;
+  }}
+
+  /* 2. 초 / 중 / 고 / 코드 25 솔리드 정사각형 배지 (25x25px) */
+  table.scm-t2-table .scm-lv-pill {{
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 25px !important;
+    height: 25px !important;
+    padding: 0 4px !important;
+    border-radius: 6px !important;
+    border: none !important;
+    color: #FFFFFF !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    letter-spacing: -0.01em !important;
+  }}
+  table.scm-t2-table .scm-lv-el   {{ background: #7C9E82 !important; }}
+  table.scm-t2-table .scm-lv-mid  {{ background: #6B847A !important; }}
+  table.scm-t2-table .scm-lv-high {{ background: #A47B53 !important; }}
+  table.scm-t2-table .scm-lv-etc  {{ background: #8E8A82 !important; width: auto !important; padding: 0 7px !important; font-size: 11px !important; }}
+
+  /* 3. 예산 규모 (미니 바) 10개 정사각형 아웃라인 바 (9x9px) */
+  table.scm-t2-table .scm-seg10 {{
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    flex-shrink: 0 !important;
+  }}
+  table.scm-t2-table .scm-seg10-b {{
+    box-sizing: border-box !important;
+    width: 9px !important;
+    height: 9px !important;
+    border-radius: 2px !important;
+    background: transparent !important;
+    border: 1px solid #C8C2B6 !important;
+  }}
+  table.scm-t2-table .scm-seg10-on {{
+    background: #2C6E49 !important;
+    border: 1px solid #2C6E49 !important;
+  }}
+  table.scm-t2-table .scm-seg10-part {{
+    border: 1px solid #2C6E49 !important;
+  }}
+  table.scm-t2-table .scm-seg10-pct {{
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: #6A655B !important;
+    font-variant-numeric: tabular-nums !important;
+    min-width: 30px !important;
+    text-align: right !important;
+  }}
+
+  /* 4. 테이블·필터 타이포그래피 무게·크기 시안 미세 보정 (Pretendard Variable, 아이콘 보호 유지) */
+  table.scm-t2-table thead th {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.015em !important;
+  }}
+  table.scm-t2-table tbody td {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    letter-spacing: -0.015em !important;
+  }}
+  table.scm-t2-table td.scm-t2-school-name {{
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    color: {SLATE_TEXT} !important;
+  }}
+  table.scm-t2-table td.scm-t2-budget-amt {{
+    font-weight: 500 !important;
+    font-size: 13px !important;
+    color: {SLATE_TEXT} !important;
+  }}
+  table.scm-t2-table td.code {{
+    font-size: 12.5px !important;
+    font-weight: 400 !important;
+    letter-spacing: -0.01em !important;
+  }}
+  table.scm-t2-table .scm-pill {{
+    font-weight: 500 !important;
+    font-size: 11.5px !important;
+    letter-spacing: -0.01em !important;
+    padding: 0.2rem 0.62rem !important;
+  }}
+  div[class*="st-key-t2_filter_card"] .scm-t2-row-label {{
+    font-weight: 500 !important;
+    font-size: 13px !important;
+    letter-spacing: -0.015em !important;
+  }}
+  div[class*="st-key-t2_csv_dl"] button,
+  div[class*="st-key-t2_reset_btn"] button {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.015em !important;
+  }}
+
 </style>
 """

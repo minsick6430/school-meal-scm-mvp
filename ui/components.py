@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.1</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.2</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -637,11 +637,20 @@ def render_explorer_table_card(
 
             if amt is not None and int(amt) > 0:
                 pct_val = min(100, max(1, int(round(int(amt) * 100.0 / scale))))
-                filled = max(1, min(10, int(round(pct_val / 10.0))))
-                blocks = "".join(
-                    f'<span class="scm-seg10-b{" scm-seg10-on" if i < filled else ""}"></span>'
-                    for i in range(10)
-                )
+                full_cnt = pct_val // 10
+                rem_pct = (pct_val % 10) * 10
+                segs = []
+                for i in range(10):
+                    if i < full_cnt:
+                        segs.append('<span class="scm-seg10-b scm-seg10-on"></span>')
+                    elif i == full_cnt and rem_pct > 0:
+                        segs.append(
+                            f'<span class="scm-seg10-b scm-seg10-part" '
+                            f'style="background:linear-gradient(90deg, #2C6E49 {rem_pct}%, transparent {rem_pct}%);"></span>'
+                        )
+                    else:
+                        segs.append('<span class="scm-seg10-b"></span>')
+                blocks = "".join(segs)
                 bar_cell = f'<div class="scm-seg10-wrap"><span class="scm-seg10">{blocks}</span><span class="scm-seg10-pct">{pct_val}%</span></div>'
             else:
                 bar_cell = '<span style="color:#9BA39D;">-</span>'
@@ -650,14 +659,14 @@ def render_explorer_table_card(
                 f"""
                 <tr{tr_cls}>
                   <td class="code">{html.escape(str(r.get("sd_schul_code") or "-"))}</td>
-                  <td class="keepall" style="font-weight:700;">{html.escape(str(r.get("school_name") or "-"))}</td>
+                  <td class="keepall scm-t2-school-name">{html.escape(str(r.get("school_name") or "-"))}</td>
                   <td style="text-align:center;">{level_badge(r.get("school_level_code"))}</td>
                   <td class="keepall">{html.escape(region_txt)}</td>
                   <td style="text-align:center;">{html.escape(mode_txt)}</td>
                   <td class="num">{stu_txt}</td>
                   <td class="num">{stf_txt}</td>
                   <td class="num" style="color:#8A948D;">{unit_price_txt}</td>
-                  <td class="num" style="font-weight:600;">{html.escape(amt_korean)}</td>
+                  <td class="num scm-t2-budget-amt">{html.escape(amt_korean)}</td>
                   <td class="num">{bar_cell}</td>
                   <td style="text-align:center;">{status_pill(badge_txt, tone)}</td>
                 </tr>

@@ -838,4 +838,28 @@ def test_v231_perf_caching_and_write_only_excel(tmp_path) -> None:
     assert rows[1][3] == "전남 (신안군)"
 
     comp_src = (Path(__file__).resolve().parent.parent / "ui" / "components.py").read_text(encoding="utf-8")
-    assert "<strong>v2.3.1</strong>" in comp_src
+    assert "<strong>v2.3." in comp_src
+
+
+def test_v232_tab2_micro_details() -> None:
+    """Verify v2.3.2 button SVG icons, solid square level badges, 9x9 outline mini bar, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+
+    # 1. Button left SVG line-art icons
+    assert "st-key-t2_csv_dl" in styles and "data:image/svg+xml" in styles
+    assert "st-key-t2_reset_btn" in styles and "polygon points='22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'" in styles
+
+    # 2. Solid square level badges
+    assert "#7C9E82" in styles and "#6B847A" in styles and "#A47B53" in styles and "#8E8A82" in styles
+    assert "height: 25px !important;" in styles
+
+    # 3. 9x9px outline mini bar + partial fill gradient
+    assert "width: 9px !important;" in styles and "height: 9px !important;" in styles
+    assert "linear-gradient(90deg, #2C6E49" in comps
+
+    # 4. Calmer typography & v2.3.2 footer
+    assert "scm-t2-school-name" in comps and "scm-t2-budget-amt" in comps
+    assert "<strong>v2.3.2</strong>" in comps
