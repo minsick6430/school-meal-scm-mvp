@@ -1,0 +1,29 @@
+# Secrets & local environment (절대 커밋/푸시 금지)
+.env
+*.env
+.env.*
+!.env.example
+
+# Raw source files (절대 커밋/푸시 금지)
+data/raw/*.csv
+data/raw/*.xlsx
+!data/raw/.gitkeep
+
+# SQLite transient files
+*.db-journal
+*.db-wal
+*.db-shm
+
+# 주의: data/scm_mvp.db 는 **Private(비공개)** GitHub 저장소의 읽기 전용 스냅샷 배포용으로만 허용합니다.
+# Public 저장소로 전환할 경우 반드시 아래 !data/scm_mvp.db 라인을 제거하고 *.db 를 무시하세요.
+!data/scm_mvp.db
+
+# Python caches, backups & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.bak
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
