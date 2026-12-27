@@ -758,3 +758,40 @@ def test_v220_tab2_pagination_and_funding_helpers(tmp_path: Path) -> None:
     assert p2["total_count"] == 20 and len(p2["rows"]) == 7
     assert p3["total_count"] == 20 and len(p3["rows"]) == 6
     assert p1["budget_p99"] >= 950_000
+
+
+def test_v230_tab2_table_helpers_and_excel() -> None:
+    """Verify v2.3.0 Korean currency format, numeric pagination tokens, and Excel export."""
+    from ui.components import build_explorer_excel_bytes, build_page_numbers, fmt_krw_korean
+
+    assert fmt_krw_korean(182_400) == "1억 8,240만원"
+    assert fmt_krw_korean(71_048) == "7,105만원"
+    assert fmt_krw_korean(100_000) == "1억원"
+    assert fmt_krw_korean(None) == "-"
+    assert fmt_krw_korean(0) == "-"
+
+    assert build_page_numbers(1, 5) == [1, 2, 3, 4, 5]
+    assert build_page_numbers(1, 1716) == [1, 2, 3, 4, 5, "...", 1716]
+    assert build_page_numbers(10, 1716) == [1, "...", 9, 10, 11, "...", 1716]
+    assert build_page_numbers(1716, 1716) == [1, "...", 1712, 1713, 1714, 1715, 1716]
+
+    data, fname, mime = build_explorer_excel_bytes(
+        [
+            {
+                "sd_schul_code": "8722030",
+                "school_name": "가거도초등학교",
+                "school_level_code": "02",
+                "office_short": "전남",
+                "sigungu_label": "신안군",
+                "meal_mode": "직영",
+                "is_meal_target": 1,
+                "student_count": 6,
+                "staff_count": 1,
+                "total_amt_clean": 71048,
+                "match_status": "MATCHED",
+            }
+        ]
+    )
+    assert len(data) > 0
+    assert fname.endswith((".xlsx", ".csv"))
+    assert "spreadsheetml" in mime or "csv" in mime

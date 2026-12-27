@@ -729,6 +729,7 @@ def search_schools(
                     "is_meal_target": int(r["is_meal_target"] or 0),
                     "ju_org_nm": r["ju_org_nm"],
                     "region_patched": r["region_patched"],
+                    "sigungu_label": extract_sigungu_label(r["region_patched"]),
                     "meal_mode": r["meal_mode"],
                     "student_count": r["student_count"],
                     "staff_count": r["staff_count"],

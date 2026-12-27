@@ -1461,5 +1461,121 @@ GLOBAL_CSS = f"""
     letter-spacing: -0.01em !important;
   }}
 
+
+  /* ======================================================================= */
+  /* Tab 2 (v2.3.0) Table Card Polish (matches image_5d24c0.jpg 1:1)         */
+  /* ======================================================================= */
+  .scm-t2-inline-sub {{
+    font-size: 13.5px;
+    font-weight: 500;
+    color: {MUTED_TEXT};
+    margin-left: 4px;
+    white-space: nowrap;
+  }}
+  table.scm-t2-table tbody tr.scm-t2-row-active,
+  div[class*="st-key-t2_table_card"] table.scm-t2-table tbody tr.scm-t2-row-active {{
+    background-color: #F8F4EC !important;
+  }}
+  .scm-seg10-pct {{
+    font-size: 12px;
+    font-weight: 600;
+    color: {MUTED_TEXT};
+    font-variant-numeric: tabular-nums;
+    min-width: 28px;
+    text-align: right;
+  }}
+  /* Header right buttons: 엑셀 다운로드 & 필터 초기화 */
+  div[class*="st-key-t2_hdr_btns"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_hdr_btns"] [data-testid="column"],
+  div[class*="st-key-t2_hdr_btns"] [data-testid="stColumn"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_csv_dl"] button,
+  div[class*="st-key-t2_reset_btn"] button {{
+    background-color: #FFFFFF !important;
+    border: 1px solid #DDD7CB !important;
+    border-radius: 8px !important;
+    color: {SLATE_TEXT} !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 0.28rem 0.72rem !important;
+    min-height: 2.05rem !important;
+    white-space: nowrap !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_csv_dl"] button:hover,
+  div[class*="st-key-t2_reset_btn"] button:hover {{
+    border-color: {FOREST_GREEN} !important;
+    color: {FOREST_GREEN} !important;
+    background-color: {SOFT_GREEN_BG} !important;
+  }}
+  /* Numeric pagination pills */
+  div[class*="st-key-t2_pg_bar"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_pg_bar"] [data-testid="column"],
+  div[class*="st-key-t2_pg_bar"] [data-testid="stColumn"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_pg_"] div.stButton > button,
+  div[class*="st-key-t2_pg_"] > div.stButton > button {{
+    border: 1px solid transparent !important;
+    background-color: transparent !important;
+    color: {MUTED_TEXT} !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    min-height: 1.95rem !important;
+    min-width: 1.95rem !important;
+    padding: 0.15rem 0.48rem !important;
+    border-radius: 7px !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_pg_"] div.stButton > button:hover,
+  div[class*="st-key-t2_pg_"] > div.stButton > button:hover {{
+    background-color: #F4F0E8 !important;
+    color: {SLATE_TEXT} !important;
+  }}
+  div[class*="st-key-t2_pg_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_pg_"] > div.stButton > button[kind="primary"] {{
+    background-color: #E9F2EC !important;
+    color: {FOREST_GREEN} !important;
+    border: none !important;
+    font-weight: 700 !important;
+  }}
+  .scm-t2-pg-dots {{
+    color: #9BA39D;
+    font-size: 13px;
+    padding: 0 4px;
+    line-height: 1.95rem;
+  }}
+  .scm-t2-pg-meta {{
+    font-size: 12.5px;
+    color: {MUTED_TEXT};
+    text-align: right;
+    white-space: nowrap;
+    padding-top: 0.42rem;
+  }}
+  div[class*="st-key-t2_page_size"] div[data-baseweb="select"] > div {{
+    background-color: #FFFFFF !important;
+    border: 1px solid #DDD7CB !important;
+    border-radius: 8px !important;
+    min-height: 2.05rem !important;
+    font-size: 13px !important;
+  }}
+
 </style>
 """

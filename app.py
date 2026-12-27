@@ -52,6 +52,8 @@ from ui.components import (
     render_impact_cards,
     render_kpi_grid,
     render_regional_bars,
+    build_explorer_excel_bytes,
+    build_page_numbers,
     render_explorer_table_card,
     render_school_detail_card,
     render_school_detail_card_v2,
@@ -325,7 +327,9 @@ with tab2:
             st.session_state[_k] = _v
 
     _q_prev = str(st.session_state.get("exp_search_query", "") or "")
-    PAGE_SIZE = 7
+    if "t2_page_size" not in st.session_state:
+        st.session_state["t2_page_size"] = 7
+    PAGE_SIZE = int(st.session_state["t2_page_size"])
 
     # 1. Single White Filter Card
     with st.container(border=True, key="t2_filter_card"):
@@ -446,70 +450,61 @@ with tab2:
     start_idx = ((cur_page - 1) * PAGE_SIZE) + 1 if res["total_count"] > 0 else 0
     end_idx = min(res["total_count"], start_idx + len(matched_list) - 1) if res["total_count"] > 0 else 0
 
-    # 2. White Paginated Table Card (CSV download button inside upper-right header!)
+    # 2. White Paginated Table Card (image_5d24c0.jpg 1:1)
     with st.container(border=True, key="t2_table_card"):
-        th_l, th_r = st.columns([0.84, 0.16], gap="small")
+        th_l, th_r = st.columns([0.66, 0.34], gap="small")
         with th_l:
-            sub_txt = (
-                f"필터 결과 총 {res['total_count']:,}개교 중 {start_idx:,}–{end_idx:,}행 표시 · 결산 미니 바 기준: 상위 99% ({budget_p99:,}천원)"
-                if res["total_count"] > 0
-                else "조건을 조정해 다시 검색하세요"
-            )
             render_html(
                 f"""
-                <div style="padding-top:2px;">
+                <div style="padding-top:4px;">
                   <div class="scm-t2-card-title-row">
-                    <span class="scm-t2-card-title">전국 학교 브리지 목록</span>
-                    {status_pill(f"총 {res['total_count']:,}개교", "green" if res["total_count"] > 0 else "gray")}
+                    <span class="scm-t2-card-title">전국 학교 탐색 목록</span>
+                    <span class="scm-t2-inline-sub">{kpis['total_schools']:,}개교 중 필터 검색 {res['total_count']:,}개</span>
                   </div>
-                  <div class="scm-t2-card-sub">{html.escape(sub_txt)}</div>
                 </div>
                 """
             )
         with th_r:
-            import csv as _csv
-            import io as _io
-
-            def _build_filtered_csv() -> bytes:
-                all_res = search_schools(
-                    office=sel_office,
-                    level_code=sel_level,
-                    meal_mode=sel_mode,
-                    match_status=sel_match,
-                    query=q_text,
-                    limit=20000,
-                    offset=0,
-                    db_path=DB_PATH,
-                )
-                buf = _io.StringIO()
-                w = _csv.writer(buf)
-                w.writerow(["정보공시코드", "NEIS코드", "학교명", "학교급코드", "교육청", "지역", "급식방식", "2025결산(천원)", "매칭상태"])
-                for rr in all_res["rows"]:
-                    w.writerow([
-                        rr.get("schoolinfo_code") or "",
-                        rr.get("sd_schul_code") or "",
-                        rr.get("school_name") or "",
-                        rr.get("school_level_code") or "",
-                        rr.get("office_short") or "",
-                        rr.get("region_patched") or "",
-                        rr.get("meal_mode") or "",
-                        rr.get("total_amt_clean") if rr.get("total_amt_clean") is not None else "",
-                        rr.get("match_status") or "",
-                    ])
-                return buf.getvalue().encode("utf-8-sig")
-
-            st.download_button(
-                label="CSV 다운로드",
-                data=_build_filtered_csv() if res["total_count"] > 0 else b"",
-                file_name="school_meal_explorer.csv",
-                mime="text/csv",
-                disabled=(res["total_count"] == 0),
-                use_container_width=True,
-                key="t2_csv_dl",
-            )
+            with st.container(key="t2_hdr_btns"):
+                hb_dl, hb_rs = st.columns([1.0, 1.0], gap="small")
+                with hb_dl:
+                    if res["total_count"] > 0:
+                        _all_exp = search_schools(
+                            office=sel_office,
+                            level_code=sel_level,
+                            meal_mode=sel_mode,
+                            match_status=sel_match,
+                            query=q_text,
+                            limit=20000,
+                            offset=0,
+                            db_path=DB_PATH,
+                        )
+                        _xl_bytes, _xl_name, _xl_mime = build_explorer_excel_bytes(_all_exp["rows"])
+                    else:
+                        _xl_bytes, _xl_name, _xl_mime = b"", "school_meal_explorer.xlsx", "application/octet-stream"
+                    st.download_button(
+                        label="엑셀 다운로드",
+                        data=_xl_bytes,
+                        file_name=_xl_name,
+                        mime=_xl_mime,
+                        disabled=(res["total_count"] == 0),
+                        use_container_width=False,
+                        key="t2_csv_dl",
+                    )
+                with hb_rs:
+                    if st.button("필터 초기화", key="t2_reset_btn", use_container_width=False):
+                        st.session_state["exp_office"] = "ALL"
+                        st.session_state["exp_level"] = "ALL"
+                        st.session_state["exp_mode"] = "ALL"
+                        st.session_state["exp_match"] = "ALL"
+                        st.session_state["exp_search_query"] = ""
+                        st.session_state["exp_last_query"] = ""
+                        st.session_state["exp_page"] = 1
+                        st.rerun()
 
         render_html('<div class="scm-t2-divider"></div>')
 
+        _sel_code = str(st.session_state.get("exp_detail_pick") or "")
         render_explorer_table_card(
             rows=matched_list,
             total_count=res["total_count"],
@@ -517,20 +512,50 @@ with tab2:
             page_size=PAGE_SIZE,
             budget_p99=budget_p99,
             include_header=False,
+            selected_code=_sel_code if _sel_code in {r["schoolinfo_code"] for r in matched_list} else None,
         )
 
-        # Compact centered 1-line pagination bar inside table card footer
-        render_html('<div class="scm-t2-divider" style="margin:0.4rem 0 0.48rem 0;"></div>')
-        _sp1, p_prev, p_info, p_next, _sp2 = st.columns([0.33, 0.09, 0.16, 0.09, 0.33], gap="small")
-        with p_prev:
-            if st.button("이전", key="t2_pg_prev", disabled=(cur_page <= 1), use_container_width=True):
-                st.session_state["exp_page"] = max(1, cur_page - 1)
-                st.rerun()
-        with p_info:
-            render_html(f'<div class="scm-t2-page-info"><strong>{cur_page:,}</strong> / {total_pages:,}</div>')
-        with p_next:
-            if st.button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=True):
-                st.session_state["exp_page"] = min(total_pages, cur_page + 1)
+        # Bottom numeric pagination (center) + page size selector (right)
+        render_html('<div class="scm-t2-divider" style="margin:0.42rem 0 0.5rem 0;"></div>')
+        pg_sp, pg_mid, pg_meta, pg_sz = st.columns([0.14, 0.54, 0.14, 0.18], gap="small")
+        with pg_mid:
+            tokens = build_page_numbers(cur_page, total_pages)
+            with st.container(key="t2_pg_bar"):
+                p_cols = st.columns(len(tokens) + 2, gap="small")
+                if p_cols[0].button("이전", key="t2_pg_prev", disabled=(cur_page <= 1), use_container_width=False):
+                    st.session_state["exp_page"] = max(1, cur_page - 1)
+                    st.rerun()
+                for ti, tok in enumerate(tokens, start=1):
+                    if tok == "...":
+                        with p_cols[ti]:
+                            render_html('<div class="scm-t2-pg-dots">…</div>')
+                    else:
+                        p_num = int(tok)
+                        if p_cols[ti].button(
+                            str(p_num),
+                            key=f"t2_pg_n_{p_num}",
+                            type="primary" if p_num == cur_page else "secondary",
+                            use_container_width=False,
+                        ):
+                            if cur_page != p_num:
+                                st.session_state["exp_page"] = p_num
+                                st.rerun()
+                if p_cols[-1].button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=False):
+                    st.session_state["exp_page"] = min(total_pages, cur_page + 1)
+                    st.rerun()
+        with pg_meta:
+            render_html(f'<div class="scm-t2-pg-meta">Page {cur_page:,} of {total_pages:,}</div>')
+        with pg_sz:
+            new_sz = st.selectbox(
+                "페이지당 행 수",
+                options=[7, 10, 12, 15],
+                format_func=lambda n: f"{n}개씩 보기",
+                index=[7, 10, 12, 15].index(PAGE_SIZE) if PAGE_SIZE in (7, 10, 12, 15) else 0,
+                label_visibility="collapsed",
+                key="t2_page_size",
+            )
+            if int(new_sz) != PAGE_SIZE:
+                st.session_state["exp_page"] = 1
                 st.rerun()
 
     # 3. 3-Column Horizontal Detail Drilldown Card

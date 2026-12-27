@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.2.5</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.0</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -456,6 +456,77 @@ def level_badge(level_code: Any) -> str:
     return f'<span class="scm-lv-pill scm-lv-etc">{html.escape(lc or "-")}</span>'
 
 
+
+def fmt_krw_korean(thousand_krw: Any) -> str:
+    """Format thousand KRW (천원) into readable Korean format: e.g. '1억 8,240만원' or '7,105만원'."""
+    if thousand_krw is None or thousand_krw == "":
+        return "-"
+    try:
+        man_won = int(round(float(thousand_krw) / 10.0))  # 천원 -> 만원
+    except (ValueError, TypeError):
+        return "-"
+    if man_won <= 0:
+        return "-" if man_won == 0 else f"-{abs(man_won):,}만원"
+    eok = man_won // 10_000
+    rem_man = man_won % 10_000
+    if eok > 0 and rem_man > 0:
+        return f"{eok:,}억 {rem_man:,}만원"
+    if eok > 0:
+        return f"{eok:,}억원"
+    return f"{rem_man:,}만원"
+
+
+def build_page_numbers(current: int, total: int) -> list[int | str]:
+    """Return compact pagination tokens matching mockup: [1, 2, 3, 4, 5, '...', N]."""
+    tot = max(1, int(total))
+    cur = min(max(1, int(current)), tot)
+    if tot <= 7:
+        return list(range(1, tot + 1))
+    if cur <= 4:
+        return [1, 2, 3, 4, 5, "...", tot]
+    if cur >= tot - 3:
+        return [1, "...", tot - 4, tot - 3, tot - 2, tot - 1, tot]
+    return [1, "...", cur - 1, cur, cur + 1, "...", tot]
+
+
+def build_explorer_excel_bytes(rows: Sequence[dict[str, Any]]) -> tuple[bytes, str, str]:
+    """Export filtered rows as .xlsx via pandas+openpyxl, with safe UTF-8-SIG CSV fallback."""
+    import io
+    records = [
+        {
+            "NEIS 코드": r.get("sd_schul_code") or "",
+            "학교명": r.get("school_name") or "",
+            "학교급코드": r.get("school_level_code") or "",
+            "시도교육청": f"{r.get('office_short') or '-'} ({r.get('sigungu_label') or '-'})",
+            "급식방식": r.get("meal_mode") or ("비급식" if int(r.get("is_meal_target") or 0) == 0 else "-"),
+            "학생수": r.get("student_count"),
+            "조리원": r.get("staff_count"),
+            "식단가": "",
+            "2025 결산액(천원)": r.get("total_amt_clean"),
+            "매칭 상태": r.get("match_status") or "",
+        }
+        for r in rows
+    ]
+    try:
+        import pandas as pd  # type: ignore
+        import openpyxl  # noqa: F401
+
+        buf = io.BytesIO()
+        df = pd.DataFrame(records)
+        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+            df.to_excel(writer, index=False, sheet_name="전국학교탐색")
+        return buf.getvalue(), "school_meal_explorer.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    except Exception:
+        import csv
+
+        sbuf = io.StringIO()
+        if records:
+            w = csv.DictWriter(sbuf, fieldnames=list(records[0].keys()))
+            w.writeheader()
+            w.writerows(records)
+        return sbuf.getvalue().encode("utf-8-sig"), "school_meal_explorer.csv", "text/csv"
+
+
 def render_explorer_table_card(
     rows: Sequence[dict[str, Any]],
     total_count: int,
@@ -464,48 +535,71 @@ def render_explorer_table_card(
     budget_p99: int,
     empty_text: str = "선택한 필터 조건에 일치하는 학교가 없습니다.",
     include_header: bool = True,
+    selected_code: str | None = None,
 ) -> None:
-    """Tab 2 paginated school bridge table with level badges, keep-all region, and inline budget bars."""
-    start_idx = ((page - 1) * page_size) + 1 if total_count > 0 else 0
-    end_idx = min(total_count, start_idx + len(rows) - 1) if total_count > 0 else 0
+    """Tab 2 v2.3.0 11-column table matching image_5d24c0.jpg 1:1 (real DB values only)."""
     scale = max(1, int(budget_p99 or 1))
+    active_code = selected_code or (str(rows[0].get("schoolinfo_code") or "") if rows else "")
 
     if rows:
         body_rows = []
         for r in rows:
+            sc_code = str(r.get("schoolinfo_code") or "")
+            tr_cls = ' class="scm-t2-row-active"' if active_code and sc_code == active_code else ""
             st_val = str(r.get("match_status") or "UNMATCHED")
             tone = "green" if st_val == "MATCHED" else ("amber" if st_val == "REVIEW_REQUIRED" else "coral")
             badge_txt = "REVIEW" if st_val == "REVIEW_REQUIRED" else st_val
+
+            sg_lbl = str(r.get("sigungu_label") or "").strip()
+            off_short = str(r.get("office_short") or "-")
+            region_txt = f"{off_short} ({sg_lbl})" if sg_lbl and sg_lbl != "미분류" else off_short
+
+            mode_raw = str(r.get("meal_mode") or "").strip()
+            if not mode_raw:
+                mode_txt = "비급식" if int(r.get("is_meal_target") or 0) == 0 else "-"
+            elif "직영" in mode_raw:
+                mode_txt = "직영"
+            elif "위탁" in mode_raw:
+                mode_txt = "위탁"
+            else:
+                mode_txt = mode_raw
+
+            stu_raw = r.get("student_count")
+            stu_txt = f"{int(stu_raw):,}명" if stu_raw not in (None, "") and int(stu_raw) > 0 else "-"
+
+            stf_raw = r.get("staff_count")
+            stf_txt = f"{int(stf_raw):,}명" if stf_raw not in (None, "") and int(stf_raw) > 0 else "-"
+
+            # Strictly honest: no nationwide per-school unit price exists in DB
+            unit_price_txt = "-"
+
             amt = r.get("total_amt_clean")
+            amt_korean = fmt_krw_korean(amt)
+
             if amt is not None and int(amt) > 0:
-                filled = max(1, min(10, int(round(int(amt) * 10.0 / scale))))
+                pct_val = min(100, max(1, int(round(int(amt) * 100.0 / scale))))
+                filled = max(1, min(10, int(round(pct_val / 10.0))))
                 blocks = "".join(
                     f'<span class="scm-seg10-b{" scm-seg10-on" if i < filled else ""}"></span>'
                     for i in range(10)
                 )
-                amt_cell = (
-                    f'<div class="scm-seg10-wrap">'
-                    f'<span class="scm-seg10-val">{int(amt):,}</span>'
-                    f'<span class="scm-seg10">{blocks}</span>'
-                    f"</div>"
-                )
-            elif amt == 0:
-                amt_cell = '<span style="color:#8A948D;">0</span>'
+                bar_cell = f'<div class="scm-seg10-wrap"><span class="scm-seg10">{blocks}</span><span class="scm-seg10-pct">{pct_val}%</span></div>'
             else:
-                amt_cell = '<span style="color:#8A948D;">-</span>'
+                bar_cell = '<span style="color:#9BA39D;">-</span>'
 
-            region_txt = f"{r.get('office_short') or '-'} · {r.get('region_patched') or '-'}"
-            mode_txt = r.get("meal_mode") or ("비급식" if int(r.get("is_meal_target") or 0) == 0 else "-")
             body_rows.append(
                 f"""
-                <tr>
-                  <td class="code">{html.escape(str(r.get("schoolinfo_code") or "-"))}</td>
+                <tr{tr_cls}>
                   <td class="code">{html.escape(str(r.get("sd_schul_code") or "-"))}</td>
                   <td class="keepall" style="font-weight:700;">{html.escape(str(r.get("school_name") or "-"))}</td>
                   <td style="text-align:center;">{level_badge(r.get("school_level_code"))}</td>
                   <td class="keepall">{html.escape(region_txt)}</td>
-                  <td class="keepall">{html.escape(str(mode_txt))}</td>
-                  <td class="num">{amt_cell}</td>
+                  <td style="text-align:center;">{html.escape(mode_txt)}</td>
+                  <td class="num">{stu_txt}</td>
+                  <td class="num">{stf_txt}</td>
+                  <td class="num" style="color:#8A948D;">{unit_price_txt}</td>
+                  <td class="num" style="font-weight:600;">{html.escape(amt_korean)}</td>
+                  <td class="num">{bar_cell}</td>
                   <td style="text-align:center;">{status_pill(badge_txt, tone)}</td>
                 </tr>
                 """
@@ -514,23 +608,29 @@ def render_explorer_table_card(
             '<div class="scm-table-wrap">'
             '<table class="scm-t2-table">'
             "<colgroup>"
-            '<col style="width:112px;">'
-            '<col style="width:90px;">'
-            '<col style="width:22%;">'
-            '<col style="width:70px;">'
-            '<col style="width:20%;">'
-            '<col style="width:88px;">'
+            '<col style="width:86px;">'
             '<col style="width:15%;">'
-            '<col style="width:104px;">'
+            '<col style="width:62px;">'
+            '<col style="width:11%;">'
+            '<col style="width:70px;">'
+            '<col style="width:74px;">'
+            '<col style="width:66px;">'
+            '<col style="width:64px;">'
+            '<col style="width:108px;">'
+            '<col style="width:132px;">'
+            '<col style="width:94px;">'
             "</colgroup>"
             "<thead><tr>"
-            "<th>정보공시 코드</th>"
             "<th>NEIS 코드</th>"
             "<th>학교명</th>"
             '<th style="text-align:center;">학교급</th>'
-            "<th>교육청 · 지역</th>"
-            "<th>급식방식</th>"
-            '<th class="num">2025 결산(천원)</th>'
+            "<th>시도교육청</th>"
+            '<th style="text-align:center;">급식방식</th>'
+            '<th class="num">학생수</th>'
+            '<th class="num">조리원</th>'
+            '<th class="num">식단가</th>'
+            '<th class="num">2025 결산액</th>'
+            '<th class="num">예산 규모 (미니 바)</th>'
             '<th style="text-align:center;">매칭 상태</th>'
             "</tr></thead>"
             f'<tbody>{"".join(body_rows)}</tbody>'
@@ -539,21 +639,13 @@ def render_explorer_table_card(
     else:
         table_html = f'<div style="font-size:13.5px;color:{MUTED_TEXT};padding:1.2rem 0;text-align:center;">{html.escape(empty_text)}</div>'
 
-    sub_txt = (
-        f"필터 결과 총 {total_count:,}개교 중 {start_idx:,}–{end_idx:,}행 표시 · 결산 미니 바 기준: 상위 99% ({scale:,}천원)"
-        if total_count > 0
-        else "조건을 조정해 다시 검색하세요"
-    )
     if include_header:
         render_html(
             f"""
             <div class="scm-card" style="margin-bottom:0.65rem;">
               <div class="scm-card-head">
-                <div>
-                  <div class="scm-card-title">전국 학교 브리지 목록</div>
-                  <div class="scm-card-sub">{html.escape(sub_txt)}</div>
-                </div>
-                {status_pill(f"총 {total_count:,}개교", "green" if total_count > 0 else "gray")}
+                <div><div class="scm-card-title">전국 학교 탐색 목록</div></div>
+                {status_pill(f"{total_count:,}개교", "green" if total_count > 0 else "gray")}
               </div>
               {table_html}
             </div>
