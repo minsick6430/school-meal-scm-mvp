@@ -52,7 +52,9 @@ from ui.components import (
     render_impact_cards,
     render_kpi_grid,
     render_regional_bars,
+    render_explorer_table_card,
     render_school_detail_card,
+    render_school_detail_card_v2,
     render_table_card,
     render_top_bar,
     status_pill,
@@ -271,72 +273,157 @@ with tab1:
 
 
 # ---------------------------------------------------------------------------
-# Tab 2: 전국 학교 탐색 (Zero dropdowns — 3-step interactive chip buttons)
+# Tab 2: 전국 학교 탐색 (v2.2.0 approved mockup redesign — real DB columns only)
 # ---------------------------------------------------------------------------
+def _render_t2_segmented(
+    label: str,
+    options: Sequence[tuple[str, str]],
+    state_key: str,
+    default_value: str = "ALL",
+) -> str:
+    """Cream-track segmented control with white active pill (never truncates labels)."""
+    if state_key not in st.session_state:
+        st.session_state[state_key] = default_value
+    valid_keys = {k for k, _ in options}
+    if st.session_state[state_key] not in valid_keys:
+        st.session_state[state_key] = default_value
+
+    render_html(f'<div class="scm-t2-seg-label">{html.escape(label)}</div>')
+    current = st.session_state[state_key]
+    with st.container():
+        render_html('<div class="scm-t2-seg-anchor" style="display:none;"></div>')
+        cols = st.columns(len(options), gap="small")
+        for idx, (val, text) in enumerate(options):
+            is_active = current == val
+            if cols[idx].button(
+                text,
+                key=f"{state_key}_seg_{val}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                if st.session_state[state_key] != val:
+                    st.session_state[state_key] = val
+                    st.session_state["exp_page"] = 1
+                    st.rerun()
+    return str(st.session_state[state_key])
+
+
 with tab2:
-    # Step 1: [전체] + 17 시도교육청 chip grid
-    office_chips = [("ALL", f"전체 ({kpis['total_schools']:,})")] + [
-        (r["atpt_code"], f"{r['short_name']} ({r['school_count']:,})")
-        for r in regional_rows
-    ]
-    sel_office = _render_chip_group(
-        "1단계 · 시도교육청 선택",
-        office_chips,
-        state_key="exp_office",
-        default_value="ALL",
-        cols_per_row=6,
-    )
+    # Ensure filter defaults exist
+    for _k, _v in [
+        ("exp_office", "ALL"),
+        ("exp_level", "ALL"),
+        ("exp_mode", "ALL"),
+        ("exp_match", "ALL"),
+        ("exp_page", 1),
+    ]:
+        if _k not in st.session_state:
+            st.session_state[_k] = _v
 
-    # Step 2: 학교급 chip row
-    sel_level = _render_chip_group(
-        "2단계 · 학교급 선택",
-        [
-            ("ALL", "전체"),
-            ("02", "초등학교"),
-            ("03", "중학교"),
-            ("04", "고등학교"),
-            ("25", "코드 25(비급식)"),
-        ],
-        state_key="exp_level",
-        default_value="ALL",
-        cols_per_row=6,
-    )
+    # Compute current filtered total before rendering badge (cheap cached lookup)
+    _q_prev = str(st.session_state.get("exp_search_query", "") or "")
+    PAGE_SIZE = 15
 
-    # Step 3: 급식방식 & 매칭상태 chip rows
-    c_m1, c_m2 = st.columns([1.2, 1.0], gap="medium")
-    with c_m1:
-        sel_mode = _render_chip_group(
-            "3단계 · 급식방식",
-            [
-                ("ALL", "전체"),
-                ("직영", "직영"),
-                ("위탁", "위탁(일부·전부)"),
-                ("공동조리", "공동조리 추정"),
-                ("비급식", "비급식"),
-            ],
-            state_key="exp_mode",
-            default_value="ALL",
-            cols_per_row=5,
-        )
-    with c_m2:
-        sel_match = _render_chip_group(
-            "3단계 · NEIS 매칭상태",
-            [
-                ("ALL", "전체"),
-                ("MATCHED", "MATCHED"),
-                ("UNMATCHED", "UNMATCHED"),
-                ("REVIEW_REQUIRED", "REVIEW"),
-            ],
-            state_key="exp_match",
-            default_value="ALL",
-            cols_per_row=4,
-        )
+    with st.container(border=True):
+        # Top row: title + live badge | compact search input
+        h_left, h_right = st.columns([1.45, 1.0], gap="medium")
+        with h_left:
+            _preview_res = search_schools(
+                office=st.session_state["exp_office"],
+                level_code=st.session_state["exp_level"],
+                meal_mode=st.session_state["exp_mode"],
+                match_status=st.session_state["exp_match"],
+                query=_q_prev,
+                limit=PAGE_SIZE,
+                offset=(max(1, int(st.session_state["exp_page"])) - 1) * PAGE_SIZE,
+                db_path=DB_PATH,
+            )
+            _total_badge = _preview_res["total_count"]
+            render_html(
+                f"""
+                <div style="padding-top:2px;">
+                  <div class="scm-t2-card-title-row">
+                    <span class="scm-t2-card-title">탐색 필터</span>
+                    {status_pill(f"총 {_total_badge:,}개교", "green" if _total_badge > 0 else "gray")}
+                  </div>
+                  <div class="scm-t2-card-sub">시도·학교급·급식방식·매칭 상태를 조합해 실제 DB 학교를 즉시 탐색합니다</div>
+                </div>
+                """
+            )
+        with h_right:
+            q_text = st.text_input(
+                "학교명 · 지역 · 코드 검색",
+                placeholder="학교명 · 지역 · 코드 검색 (예: 이천고, 목포시, 7530112)",
+                key="exp_search_query",
+                label_visibility="collapsed",
+            )
 
-    q_text = st.text_input(
-        "학교명 / 지역 / 코드 검색",
-        placeholder="예: 이천고, 목포시, 강진군, 7530112",
-        key="exp_search_query",
-    )
+        render_html('<div class="scm-t2-divider"></div>')
+
+        # Middle row: 시도교육청 label | compact 2-row chip grid (9 cols × 2 rows = 18)
+        off_lbl_col, off_grid_col = st.columns([0.11, 0.89], gap="small")
+        with off_lbl_col:
+            render_html('<div class="scm-t2-row-label">시도교육청</div>')
+        with off_grid_col:
+            office_chips = [("ALL", "전체")] + [
+                (r["atpt_code"], str(r["short_name"]))
+                for r in regional_rows
+            ]
+            with st.container():
+                render_html('<div class="scm-t2-chips-anchor" style="display:none;"></div>')
+                cur_off = st.session_state["exp_office"]
+                for row_start in range(0, len(office_chips), 9):
+                    chunk = office_chips[row_start : row_start + 9]
+                    chip_cols = st.columns(9, gap="small")
+                    for ci, (val, label_txt) in enumerate(chunk):
+                        if chip_cols[ci].button(
+                            label_txt,
+                            key=f"exp_office_chip_{val}",
+                            type="primary" if cur_off == val else "secondary",
+                            use_container_width=True,
+                        ):
+                            if st.session_state["exp_office"] != val:
+                                st.session_state["exp_office"] = val
+                                st.session_state["exp_page"] = 1
+                                st.rerun()
+
+        render_html('<div class="scm-t2-divider"></div>')
+
+        # Bottom row: 3 cream-track segmented controls (학교급 / 급식방식 / 매칭)
+        seg1, seg2, seg3 = st.columns([0.98, 1.18, 1.18], gap="medium")
+        with seg1:
+            sel_level = _render_t2_segmented(
+                "학교급",
+                [("ALL", "전체"), ("02", "초"), ("03", "중"), ("04", "고"), ("25", "코드 25")],
+                state_key="exp_level",
+                default_value="ALL",
+            )
+        with seg2:
+            sel_mode = _render_t2_segmented(
+                "급식방식",
+                [("ALL", "전체"), ("직영", "직영"), ("위탁", "위탁"), ("공동조리", "공동조리"), ("비급식", "비급식")],
+                state_key="exp_mode",
+                default_value="ALL",
+            )
+        with seg3:
+            sel_match = _render_t2_segmented(
+                "매칭",
+                [("ALL", "전체"), ("MATCHED", "MATCHED"), ("UNMATCHED", "UNMATCHED"), ("REVIEW_REQUIRED", "REVIEW")],
+                state_key="exp_match",
+                default_value="ALL",
+            )
+
+    # Reset page when search query changes
+    if st.session_state.get("exp_last_query", "") != q_text:
+        st.session_state["exp_last_query"] = q_text
+        st.session_state["exp_page"] = 1
+
+    sel_office = st.session_state["exp_office"]
+    total_found = _preview_res["total_count"]
+    total_pages = max(1, (total_found + PAGE_SIZE - 1) // PAGE_SIZE)
+    cur_page = min(max(1, int(st.session_state["exp_page"])), total_pages)
+    if cur_page != int(st.session_state["exp_page"]):
+        st.session_state["exp_page"] = cur_page
 
     res = search_schools(
         office=sel_office,
@@ -344,45 +431,76 @@ with tab2:
         meal_mode=sel_mode,
         match_status=sel_match,
         query=q_text,
-        limit=100,
+        limit=PAGE_SIZE,
+        offset=(cur_page - 1) * PAGE_SIZE,
         db_path=DB_PATH,
     )
     matched_list = res["rows"]
-    total_found = res["total_count"]
+    budget_p99 = int(res.get("budget_p99") or 1)
 
-    table_rows = []
-    for r in matched_list:
-        st_val = r["match_status"]
-        tone = "green" if st_val == "MATCHED" else ("amber" if st_val == "REVIEW_REQUIRED" else "coral")
-        table_rows.append(
-            {
-                "schoolinfo_code": r["schoolinfo_code"],
-                "sd_schul_code": r["sd_schul_code"] or "-",
-                "school_name": r["school_name"],
-                "office_region": f"{r['office_short']} · {r['region_patched'] or '-'}",
-                "meal_mode": r["meal_mode"] or ("비급식" if r["is_meal_target"] == 0 else "-"),
-                "total_amt_clean": r["total_amt_clean"],
-                "match_pill": status_pill(st_val, tone),
-            }
-        )
-
-    render_table_card(
-        title="전국 학교 브리지 탐색",
-        subtitle="상단 칩 버튼을 눌러 시도·학교급·급식방식·매칭상태를 즉시 조합하세요",
-        columns=[
-            ("schoolinfo_code", "정보공시 코드", False),
-            ("sd_schul_code", "NEIS 코드", False),
-            ("school_name", "학교명", False),
-            ("office_region", "교육청 / 지역", False),
-            ("meal_mode", "급식방식", False),
-            ("total_amt_clean", "결산(천원)", True),
-            ("match_pill", "매칭상태", False),
-        ],
-        rows=table_rows,
-        right_badge=f"총 {total_found:,}건 중 상위 {len(matched_list):,}건",
-        empty_text="선택한 필터 조건에 일치하는 학교가 없습니다.",
+    render_explorer_table_card(
+        rows=matched_list,
+        total_count=res["total_count"],
+        page=cur_page,
+        page_size=PAGE_SIZE,
+        budget_p99=budget_p99,
     )
 
+    # Pagination controls + CSV download
+    p_prev, p_info, p_next, p_sp, p_dl = st.columns([0.11, 0.24, 0.11, 0.36, 0.18], gap="small")
+    with p_prev:
+        if st.button("이전", key="exp_page_prev", disabled=(cur_page <= 1), use_container_width=True):
+            st.session_state["exp_page"] = max(1, cur_page - 1)
+            st.rerun()
+    with p_info:
+        render_html(f'<div class="scm-t2-page-info"><strong>{cur_page:,}</strong> / {total_pages:,} 페이지</div>')
+    with p_next:
+        if st.button("다음", key="exp_page_next", disabled=(cur_page >= total_pages), use_container_width=True):
+            st.session_state["exp_page"] = min(total_pages, cur_page + 1)
+            st.rerun()
+    with p_dl:
+        import csv as _csv
+        import io as _io
+
+        def _build_filtered_csv() -> bytes:
+            all_res = search_schools(
+                office=sel_office,
+                level_code=sel_level,
+                meal_mode=sel_mode,
+                match_status=sel_match,
+                query=q_text,
+                limit=20000,
+                offset=0,
+                db_path=DB_PATH,
+            )
+            buf = _io.StringIO()
+            w = _csv.writer(buf)
+            w.writerow(["정보공시코드", "NEIS코드", "학교명", "학교급코드", "교육청", "지역", "급식방식", "2025결산(천원)", "매칭상태"])
+            for rr in all_res["rows"]:
+                w.writerow([
+                    rr.get("schoolinfo_code") or "",
+                    rr.get("sd_schul_code") or "",
+                    rr.get("school_name") or "",
+                    rr.get("school_level_code") or "",
+                    rr.get("office_short") or "",
+                    rr.get("region_patched") or "",
+                    rr.get("meal_mode") or "",
+                    rr.get("total_amt_clean") if rr.get("total_amt_clean") is not None else "",
+                    rr.get("match_status") or "",
+                ])
+            return buf.getvalue().encode("utf-8-sig")
+
+        st.download_button(
+            label="CSV 다운로드",
+            data=_build_filtered_csv() if res["total_count"] > 0 else b"",
+            file_name="school_meal_explorer.csv",
+            mime="text/csv",
+            disabled=(res["total_count"] == 0),
+            use_container_width=True,
+            key="exp_csv_dl",
+        )
+
+    # 3-Column Horizontal Detail Drilldown Card
     if matched_list:
         pick_options = [r["schoolinfo_code"] for r in matched_list]
         pick_labels = {
@@ -390,14 +508,14 @@ with tab2:
             for r in matched_list
         }
         selected_sc = st.selectbox(
-            "선택 학교 상세 드릴다운",
+            "상세 보기 학교 선택",
             options=pick_options,
             format_func=lambda k: pick_labels.get(k, k),
             key="exp_detail_pick",
         )
         detail = get_school_detail(selected_sc, DB_PATH)
         if detail:
-            render_school_detail_card(detail)
+            render_school_detail_card_v2(detail)
 
 
 # ---------------------------------------------------------------------------

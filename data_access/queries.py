@@ -591,6 +591,38 @@ def get_office_filter_options(db_path: str | None = None) -> list[tuple[str, str
     return opts
 
 
+def compute_budget_bar_scale(amounts: list[int]) -> int:
+    """Return 99th-percentile positive budget scale (천원) so outliers don't flatten mini-bars."""
+    valid = sorted(int(a) for a in amounts if a is not None and int(a) > 0 and int(a) <= G1_HARD_LIMIT_THOUSAND_KRW)
+    if not valid:
+        return 1
+    idx = min(len(valid) - 1, max(0, int(round((len(valid) - 1) * 0.99))))
+    return max(1, valid[idx])
+
+
+def compute_funding_shares(
+    edu_amt: Any,
+    local_amt: Any,
+    parent_amt: Any,
+    other_amt: Any = 0,
+) -> dict[str, float]:
+    """Compute safe funding mix percentages (%) for detail stacked bar."""
+    e = max(0.0, float(edu_amt or 0))
+    l = max(0.0, float(local_amt or 0))
+    p = max(0.0, float(parent_amt or 0))
+    o = max(0.0, float(other_amt or 0))
+    total = e + l + p + o
+    if total <= 0:
+        return {"edu_pct": 0.0, "local_pct": 0.0, "parent_pct": 0.0, "other_pct": 0.0, "total": 0.0}
+    return {
+        "edu_pct": round(e * 100.0 / total, 1),
+        "local_pct": round(l * 100.0 / total, 1),
+        "parent_pct": round(p * 100.0 / total, 1),
+        "other_pct": round(o * 100.0 / total, 1),
+        "total": total,
+    }
+
+
 @_cache_data(ttl=300)
 def search_schools(
     office: str | None = None,
@@ -599,6 +631,7 @@ def search_schools(
     match_status: str | None = None,
     query: str | None = None,
     limit: int = 100,
+    offset: int = 0,
     db_path: str | None = None,
 ) -> dict[str, Any]:
     """Multi-filter explorer across all 12,012 rows."""
@@ -692,7 +725,16 @@ def search_schools(
                 }
             )
 
-        return {"total_count": len(filtered), "rows": filtered[: max(1, int(limit))]}
+        start = max(0, int(offset))
+        end = start + max(1, int(limit))
+        scale_p99 = compute_budget_bar_scale([r["total_amt_clean"] for r in filtered if r.get("total_amt_clean") is not None])
+        return {
+            "total_count": len(filtered),
+            "budget_p99": scale_p99,
+            "offset": start,
+            "limit": max(1, int(limit)),
+            "rows": filtered[start:end],
+        }
     finally:
         conn.close()
 

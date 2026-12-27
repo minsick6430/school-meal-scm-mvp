@@ -684,5 +684,279 @@ GLOBAL_CSS = f"""
   .scm-footer strong {{
     color: {SLATE_TEXT};
   }}
+
+  /* ======================================================================= */
+  /* Tab 2 (v2.2.0) Scoped Redesign Styles (Tab 1 / Tabs 3-5 untouched)      */
+  /* ======================================================================= */
+  .scm-t2-card-title-row {{
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: nowrap;
+  }}
+  .scm-t2-card-title {{
+    font-size: 18px;
+    font-weight: 800;
+    color: {SLATE_TEXT};
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }}
+  .scm-t2-card-sub {{
+    font-size: 13px;
+    color: {MUTED_TEXT};
+    margin-top: 2px;
+    white-space: nowrap;
+  }}
+  .scm-t2-divider {{
+    height: 1px;
+    background: #EFECE5;
+    margin: 0.65rem 0 0.72rem 0;
+  }}
+  .scm-t2-row-label {{
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #3E4A42;
+    padding-top: 0.42rem;
+    white-space: nowrap;
+  }}
+  .scm-t2-seg-label {{
+    font-size: 13px;
+    font-weight: 700;
+    color: {MUTED_TEXT};
+    white-space: nowrap;
+    margin-bottom: 0.25rem;
+  }}
+
+  /* Scoped white bordered filter card container */
+  div[data-testid="stVerticalBlockBorderWrapper"] {{
+    background: #FFFFFF !important;
+    border: 1px solid {CARD_BORDER} !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 4px rgba(31, 42, 34, 0.03) !important;
+    padding: 0.3rem 0.45rem 0.4rem 0.45rem !important;
+  }}
+
+  /* Compact 2-row 시도교육청 chips (border-radius: 8px, no oversized pills) */
+  div.scm-t2-chips-anchor + div div.stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-chips-anchor) div.stButton > button {{
+    border-radius: 8px !important;
+    padding: 0.28rem 0.42rem !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    min-height: 2.05rem !important;
+    border: 1px solid #E5E0D5 !important;
+    background: #FAF8F4 !important;
+    color: #313D35 !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-chips-anchor) div.stButton > button[kind="primary"] {{
+    background: {FOREST_GREEN} !important;
+    border-color: {FOREST_GREEN} !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 3px rgba(44, 110, 73, 0.22) !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-chips-anchor) div.stButton > button:hover {{
+    border-color: {FOREST_GREEN} !important;
+    color: {FOREST_GREEN} !important;
+    background: {SOFT_GREEN_BG} !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-chips-anchor) div.stButton > button[kind="primary"]:hover {{
+    background: #245B3C !important;
+    color: #FFFFFF !important;
+  }}
+
+  /* Cream-track segmented controls (학교급 / 급식방식 / 매칭) — zero ellipsis! */
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-seg-anchor) {{
+    background: #F4F0E8 !important;
+    border: 1px solid #EAE4D8 !important;
+    border-radius: 10px !important;
+    padding: 3px !important;
+    gap: 0 !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-seg-anchor) [data-testid="stHorizontalBlock"] {{
+    gap: 3px !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-seg-anchor) div.stButton > button {{
+    border-radius: 7px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: {MUTED_TEXT} !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    padding: 0.26rem 0.25rem !important;
+    min-height: 1.92rem !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-seg-anchor) div.stButton > button:hover {{
+    color: {SLATE_TEXT} !important;
+    background: rgba(255, 255, 255, 0.55) !important;
+    border-color: transparent !important;
+  }}
+  div[data-testid="stVerticalBlock"]:has(.scm-t2-seg-anchor) div.stButton > button[kind="primary"] {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    color: {FOREST_GREEN} !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 3px rgba(31, 42, 34, 0.08) !important;
+  }}
+
+  /* Level Badges (초 / 중 / 고 / 코드 25) */
+  .scm-lv-pill {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }}
+  .scm-lv-el   {{ background: #E9F2EB; color: #2C6E49; border: 1px solid #CBE0CF; }}
+  .scm-lv-mid  {{ background: #EAF0EE; color: #3D5E57; border: 1px solid #CEDAD6; }}
+  .scm-lv-high {{ background: #F6EFE6; color: #8A6238; border: 1px solid #E6D4BE; }}
+  .scm-lv-etc  {{ background: #F2EFE8; color: #5C6860; border: 1px solid #DDD6CA; }}
+
+  /* Tab 2 Paginated Table with keep-all & inline budget mini-bar */
+  table.scm-t2-table {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    table-layout: fixed;
+  }}
+  table.scm-t2-table thead th {{
+    text-align: left;
+    font-weight: 700;
+    font-size: 12.5px;
+    color: {MUTED_TEXT};
+    background: #FAF8F3;
+    border-bottom: 1.5px solid {CARD_BORDER};
+    padding: 10px 10px;
+    white-space: nowrap;
+  }}
+  table.scm-t2-table tbody td {{
+    padding: 10px 10px;
+    border-bottom: 1px solid #EFEAE0;
+    color: {SLATE_TEXT};
+    vertical-align: middle;
+    line-height: 1.35;
+  }}
+  table.scm-t2-table tbody tr:last-child td {{
+    border-bottom: none;
+  }}
+  table.scm-t2-table tbody tr:hover {{
+    background: #FBF9F5;
+  }}
+  table.scm-t2-table td.num, table.scm-t2-table th.num {{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+  table.scm-t2-table td.keepall {{
+    word-break: keep-all;
+    overflow-wrap: normal;
+  }}
+  table.scm-t2-table td.code {{
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: #3E4A42;
+    white-space: nowrap;
+  }}
+  .scm-mini-amt-wrap {{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }}
+  .scm-mini-amt-val {{
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: {SLATE_TEXT};
+  }}
+  .scm-mini-bar-track {{
+    width: 100%;
+    max-width: 120px;
+    height: 6px;
+    background: #EFECE5;
+    border-radius: 999px;
+    overflow: hidden;
+  }}
+  .scm-mini-bar-fill {{
+    height: 100%;
+    background: {FOREST_GREEN};
+    border-radius: 999px;
+  }}
+
+  /* Pagination info bar */
+  .scm-t2-page-info {{
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: {MUTED_TEXT};
+    padding-top: 0.42rem;
+    white-space: nowrap;
+  }}
+  .scm-t2-page-info strong {{
+    color: {SLATE_TEXT};
+  }}
+
+  /* Stacked Funding Bar in Detail Card Column 2 */
+  .scm-fund-bar {{
+    display: flex;
+    width: 100%;
+    height: 22px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #EFECE5;
+    margin: 2px 0 8px 0;
+  }}
+  .scm-fund-seg {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-size: 11px;
+    font-weight: 700;
+    color: #FFFFFF;
+    white-space: nowrap;
+    overflow: hidden;
+  }}
+  .scm-fund-edu {{ background: {FOREST_GREEN}; }}
+  .scm-fund-loc {{ background: {SAGE_GREEN}; }}
+  .scm-fund-par {{ background: {BRONZE}; }}
+  .scm-fund-oth {{ background: #98A29C; }}
+  .scm-fund-legend {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: {MUTED_TEXT};
+    margin-bottom: 8px;
+  }}
+  .scm-fund-dot {{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }}
+  /* Larger detail card typography matching v2.1.4 scale */
+  .scm-detail-box-title {{
+    font-size: 14px;
+  }}
+  .scm-kv {{
+    font-size: 13px;
+    padding: 0.28rem 0;
+  }}
+
 </style>
 """

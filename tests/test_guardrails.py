@@ -690,3 +690,64 @@ def test_v210_redesign_and_bugfixes(tmp_path: Path) -> None:
     # Tab 5: G1 excess distortion summary
     g1 = get_g1_excess_summary(str(db_file))
     assert g1["g1_count"] == 1 and g1["g1_excess_eok_krw"] == 200
+
+
+def test_v220_tab2_pagination_and_funding_helpers(tmp_path: Path) -> None:
+    """Verify v2.2.0 Tab 2 pagination (offset/limit), budget_p99 scaling, and funding share ratios."""
+    from data_access.queries import (
+        compute_budget_bar_scale,
+        compute_funding_shares,
+        search_schools,
+    )
+    from ui.components import level_badge
+
+    # 1. Level badges
+    assert "초" in level_badge("02") and "scm-lv-el" in level_badge("02")
+    assert "중" in level_badge("03") and "scm-lv-mid" in level_badge("03")
+    assert "고" in level_badge("04") and "scm-lv-high" in level_badge("04")
+    assert "코드 25" in level_badge("25") and "scm-lv-etc" in level_badge("25")
+
+    # 2. Funding share ratios (normal & zero/null safe)
+    sh = compute_funding_shares(500, 300, 200, 0)
+    assert sh["edu_pct"] == 50.0 and sh["local_pct"] == 30.0 and sh["parent_pct"] == 20.0
+    sh0 = compute_funding_shares(None, 0, None, 0)
+    assert sh0["total"] == 0.0 and sh0["edu_pct"] == 0.0
+
+    # 3. Budget p99 scale ignores >100억 G1 unit errors
+    scale = compute_budget_bar_scale([100_000, 200_000, 300_000, 50_000_000])
+    assert scale == 300_000
+
+    # 4. Seed 20 schools and verify 15-row pagination
+    db_file = tmp_path / "v220_tab2.db"
+    conn = get_connection(db_file)
+    init_schema(conn)
+    conn.execute(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES ('J10', '경기도교육청', '경기도', '경기')"
+    )
+    for i in range(1, 21):
+        conn.execute(
+            """
+            INSERT INTO dim_school_bridge (
+                schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+                is_meal_target, ju_org_nm, region_patched, meal_mode
+            ) VALUES (?, 'J10', ?, ?, '02', 1, '경기도교육청', '경기도 수원시', '직영(단독)')
+            """,
+            (f"S{i:03d}", f"753{i:04d}", f"테스트초{i:02d}"),
+        )
+        conn.execute(
+            """
+            INSERT INTO fact_school_annual (
+                schoolinfo_code, disclosure_year, metric_basis_year,
+                total_amt, total_amt_clean, excluded_flag
+            ) VALUES (?, 2026, 2025, ?, ?, 0)
+            """,
+            (f"S{i:03d}", i * 50_000, i * 50_000),
+        )
+    conn.commit()
+    conn.close()
+
+    p1 = search_schools(limit=15, offset=0, db_path=str(db_file))
+    p2 = search_schools(limit=15, offset=15, db_path=str(db_file))
+    assert p1["total_count"] == 20 and len(p1["rows"]) == 15
+    assert p2["total_count"] == 20 and len(p2["rows"]) == 5
+    assert p1["budget_p99"] >= 950_000

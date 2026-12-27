@@ -9,6 +9,7 @@ from typing import Any, Sequence
 
 from ui.icons_b64 import icon_img
 from ui.styles import (
+    BRONZE,
     DOT_AMBER,
     DOT_CORAL,
     DOT_GREEN,
@@ -439,4 +440,207 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.1.4</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.2.0</strong></div></div>')
+
+def level_badge(level_code: Any) -> str:
+    """Color-coded school level badge (초/중/고/코드 25)."""
+    lc = str(level_code or "").strip()
+    if lc == "02":
+        return '<span class="scm-lv-pill scm-lv-el">초</span>'
+    if lc == "03":
+        return '<span class="scm-lv-pill scm-lv-mid">중</span>'
+    if lc == "04":
+        return '<span class="scm-lv-pill scm-lv-high">고</span>'
+    if lc == "25":
+        return '<span class="scm-lv-pill scm-lv-etc">코드 25</span>'
+    return f'<span class="scm-lv-pill scm-lv-etc">{html.escape(lc or "-")}</span>'
+
+
+def render_explorer_table_card(
+    rows: Sequence[dict[str, Any]],
+    total_count: int,
+    page: int,
+    page_size: int,
+    budget_p99: int,
+    empty_text: str = "선택한 필터 조건에 일치하는 학교가 없습니다.",
+) -> None:
+    """Tab 2 paginated school bridge table with level badges, keep-all region, and inline budget bars."""
+    start_idx = ((page - 1) * page_size) + 1 if total_count > 0 else 0
+    end_idx = min(total_count, start_idx + len(rows) - 1) if total_count > 0 else 0
+    scale = max(1, int(budget_p99 or 1))
+
+    if rows:
+        body_rows = []
+        for r in rows:
+            st_val = str(r.get("match_status") or "UNMATCHED")
+            tone = "green" if st_val == "MATCHED" else ("amber" if st_val == "REVIEW_REQUIRED" else "coral")
+            badge_txt = "REVIEW" if st_val == "REVIEW_REQUIRED" else st_val
+            amt = r.get("total_amt_clean")
+            if amt is not None and int(amt) > 0:
+                pct = min(100.0, max(2.0, round(int(amt) * 100.0 / scale, 1)))
+                amt_cell = (
+                    f'<div class="scm-mini-amt-wrap">'
+                    f'<span class="scm-mini-amt-val">{int(amt):,}</span>'
+                    f'<div class="scm-mini-bar-track"><div class="scm-mini-bar-fill" style="width:{pct}%;"></div></div>'
+                    f"</div>"
+                )
+            elif amt == 0:
+                amt_cell = '<span style="color:#8A948D;">0</span>'
+            else:
+                amt_cell = '<span style="color:#8A948D;">-</span>'
+
+            region_txt = f"{r.get('office_short') or '-'} · {r.get('region_patched') or '-'}"
+            mode_txt = r.get("meal_mode") or ("비급식" if int(r.get("is_meal_target") or 0) == 0 else "-")
+            body_rows.append(
+                f"""
+                <tr>
+                  <td class="code">{html.escape(str(r.get("schoolinfo_code") or "-"))}</td>
+                  <td class="code">{html.escape(str(r.get("sd_schul_code") or "-"))}</td>
+                  <td class="keepall" style="font-weight:700;">{html.escape(str(r.get("school_name") or "-"))}</td>
+                  <td style="text-align:center;">{level_badge(r.get("school_level_code"))}</td>
+                  <td class="keepall">{html.escape(region_txt)}</td>
+                  <td class="keepall">{html.escape(str(mode_txt))}</td>
+                  <td class="num">{amt_cell}</td>
+                  <td style="text-align:center;">{status_pill(badge_txt, tone)}</td>
+                </tr>
+                """
+            )
+        table_html = (
+            '<div class="scm-table-wrap">'
+            '<table class="scm-t2-table">'
+            "<colgroup>"
+            '<col style="width:116px;">'
+            '<col style="width:94px;">'
+            '<col style="width:17%;">'
+            '<col style="width:74px;">'
+            '<col style="width:22%;">'
+            '<col style="width:104px;">'
+            '<col style="width:15%;">'
+            '<col style="width:108px;">'
+            "</colgroup>"
+            "<thead><tr>"
+            "<th>정보공시 코드</th>"
+            "<th>NEIS 코드</th>"
+            "<th>학교명</th>"
+            '<th style="text-align:center;">학교급</th>'
+            "<th>교육청 · 지역</th>"
+            "<th>급식방식</th>"
+            '<th class="num">2025 결산(천원)</th>'
+            '<th style="text-align:center;">매칭 상태</th>'
+            "</tr></thead>"
+            f'<tbody>{"".join(body_rows)}</tbody>'
+            "</table></div>"
+        )
+    else:
+        table_html = f'<div style="font-size:13.5px;color:{MUTED_TEXT};padding:1.2rem 0;text-align:center;">{html.escape(empty_text)}</div>'
+
+    sub_txt = (
+        f"필터 결과 총 {total_count:,}개교 중 {start_idx:,}–{end_idx:,}행 표시 · 결산 미니 바 기준: 상위 99% ({scale:,}천원)"
+        if total_count > 0
+        else "조건을 조정해 다시 검색하세요"
+    )
+    render_html(
+        f"""
+        <div class="scm-card" style="margin-bottom:0.65rem;">
+          <div class="scm-card-head">
+            <div>
+              <div class="scm-card-title">전국 학교 브리지 목록</div>
+              <div class="scm-card-sub">{html.escape(sub_txt)}</div>
+            </div>
+            {status_pill(f"총 {total_count:,}개교", "green" if total_count > 0 else "gray")}
+          </div>
+          {table_html}
+        </div>
+        """
+    )
+
+
+def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
+    """Tab 2 3-column horizontal detail card with stacked 2025 funding bar (real DB columns only)."""
+    st_eff = str(detail.get("match_status_eff") or "UNMATCHED")
+    pill_tone = "green" if st_eff == "MATCHED" else ("amber" if st_eff == "REVIEW_REQUIRED" else "coral")
+    badge_txt = "REVIEW" if st_eff == "REVIEW_REQUIRED" else st_eff
+
+    edu_amt = detail.get("edu_office_amt")
+    loc_amt = detail.get("local_gov_amt")
+    par_amt = detail.get("parent_amt")
+    oth_amt = detail.get("other_amt")
+    tot_clean = detail.get("total_amt_clean")
+
+    e_val = max(0.0, float(edu_amt or 0))
+    l_val = max(0.0, float(loc_amt or 0))
+    p_val = max(0.0, float(par_amt or 0))
+    o_val = max(0.0, float(oth_amt or 0))
+    fund_sum = e_val + l_val + p_val + o_val
+
+    if fund_sum > 0:
+        e_pct = round(e_val * 100.0 / fund_sum, 1)
+        l_pct = round(l_val * 100.0 / fund_sum, 1)
+        p_pct = round(p_val * 100.0 / fund_sum, 1)
+        o_pct = max(0.0, round(100.0 - e_pct - l_pct - p_pct, 1))
+        segs = []
+        if e_pct > 0:
+            segs.append(f'<div class="scm-fund-seg scm-fund-edu" style="width:{e_pct}%;">{f"{e_pct:.0f}%" if e_pct >= 12 else ""}</div>')
+        if l_pct > 0:
+            segs.append(f'<div class="scm-fund-seg scm-fund-loc" style="width:{l_pct}%;">{f"{l_pct:.0f}%" if l_pct >= 12 else ""}</div>')
+        if p_pct > 0:
+            segs.append(f'<div class="scm-fund-seg scm-fund-par" style="width:{p_pct}%;">{f"{p_pct:.0f}%" if p_pct >= 12 else ""}</div>')
+        if o_pct >= 0.5:
+            segs.append(f'<div class="scm-fund-seg scm-fund-oth" style="width:{o_pct}%;"></div>')
+        fund_bar_html = (
+            f'<div class="scm-fund-bar">{"".join(segs)}</div>'
+            '<div class="scm-fund-legend">'
+            f'<span><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청 {e_pct:.1f}%</span>'
+            f'<span><span class="scm-fund-dot" style="background:{SAGE_GREEN};"></span>지자체 {l_pct:.1f}%</span>'
+            f'<span><span class="scm-fund-dot" style="background:{BRONZE};"></span>보호자 {p_pct:.1f}%</span>'
+            "</div>"
+        )
+    else:
+        e_pct = l_pct = p_pct = 0.0
+        fund_bar_html = (
+            '<div class="scm-fund-bar"></div>'
+            f'<div class="scm-fund-legend" style="color:{MUTED_TEXT};">결산 재원 내역 없음(비급식·미제출)</div>'
+        )
+
+    def _amt_with_pct(amt: Any, pct: float) -> str:
+        if amt is None or amt == "":
+            return "-"
+        return f"{fmt_num(amt)} ({pct:.1f}%)" if fund_sum > 0 else fmt_num(amt)
+
+    render_html(
+        f"""
+        <div class="scm-card">
+          <div class="scm-card-head">
+            <div>
+              <div class="scm-card-title">{html.escape(str(detail.get("school_name") or "-"))} 상세 드릴다운</div>
+              <div class="scm-card-sub">{html.escape(str(detail.get("ju_org_nm") or "-"))} · {html.escape(str(detail.get("region_patched") or "-"))}</div>
+            </div>
+            {status_pill(badge_txt, pill_tone)}
+          </div>
+          <div class="scm-detail-grid">
+            <div class="scm-detail-box">
+              <div class="scm-detail-box-title">마스터 · NEIS 브리지</div>
+              <div class="scm-kv"><span class="scm-kv-k">정보공시 코드</span><span class="scm-kv-v">{html.escape(str(detail.get("schoolinfo_code") or "-"))}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">NEIS 교육청/학교코드</span><span class="scm-kv-v">{html.escape(str(detail.get("office_code_resolved") or "-"))} / {html.escape(str(detail.get("sd_schul_code") or "-"))}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">우편번호(정제)</span><span class="scm-kv-v">{html.escape(str(detail.get("neis_org_rdnzc") or detail.get("postal_code_clean") or "-"))}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">매칭 방식</span><span class="scm-kv-v">{html.escape(str(detail.get("match_method") or "-"))}</span></div>
+            </div>
+            <div class="scm-detail-box">
+              <div class="scm-detail-box-title">2025 결산 재원 내역 (천원)</div>
+              {fund_bar_html}
+              <div class="scm-kv"><span class="scm-kv-k">교육청 지원</span><span class="scm-kv-v">{_amt_with_pct(edu_amt, e_pct)}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">지자체 지원</span><span class="scm-kv-v">{_amt_with_pct(loc_amt, l_pct)}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">보호자 부담</span><span class="scm-kv-v">{_amt_with_pct(par_amt, p_pct)}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">정제 결산 총액</span><span class="scm-kv-v">{fmt_num(tot_clean)}</span></div>
+            </div>
+            <div class="scm-detail-box">
+              <div class="scm-detail-box-title">급식 운영 · 실시간 연동</div>
+              <div class="scm-kv"><span class="scm-kv-k">급식방식 / 배식</span><span class="scm-kv-v">{html.escape(str(detail.get("meal_mode") or "-"))} / {html.escape(str(detail.get("serving_place") or "-"))}</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">학생수 / 조리인력</span><span class="scm-kv-v">{fmt_num(detail.get("student_count"))}명 / {fmt_num(detail.get("staff_count"))}명</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">NEIS 학사일정 건수</span><span class="scm-kv-v">{fmt_num(detail.get("live_schedule_rows"))}건</span></div>
+              <div class="scm-kv"><span class="scm-kv-k">NEIS 식단·식수 건수</span><span class="scm-kv-v">{fmt_num(detail.get("live_meal_rows"))}건</span></div>
+            </div>
+          </div>
+        </div>
+        """
+    )
