@@ -1,4 +1,4 @@
-"""Design tokens, global CSS, and centralized HTML rendering gate for v2.1.1 UI polish."""
+"""Design tokens, global CSS, and centralized HTML rendering gate for v2.1.4 UI scale-up."""
 from __future__ import annotations
 
 import re
@@ -66,11 +66,11 @@ GLOBAL_CSS = f"""
   }}
 
   .block-container {{
-    max-width: 1240px !important;
-    padding-top: 3.1rem !important;
-    padding-bottom: 1.5rem !important;
-    padding-left: 1.5rem !important;
-    padding-right: 1.5rem !important;
+    max-width: 1500px !important;
+    padding-top: 3.2rem !important;
+    padding-bottom: 1.8rem !important;
+    padding-left: 1.6rem !important;
+    padding-right: 1.6rem !important;
   }}
 
   /* 1. Flat White Top Header Bar cleanly below Streamlit toolbar */
@@ -80,16 +80,16 @@ GLOBAL_CSS = f"""
     justify-content: space-between;
     background: #FFFFFF;
     border: 1px solid {TAB_BORDER};
-    border-radius: 10px;
-    padding: 0.68rem 1.2rem;
-    margin: 0 0 0.35rem 0;
-    gap: 1rem;
+    border-radius: 12px;
+    padding: 0.85rem 1.5rem;
+    margin: 0 0 0.45rem 0;
+    gap: 1.2rem;
     flex-wrap: wrap;
   }}
   .scm-brand {{
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.78rem;
   }}
   .scm-brand-icon {{
     display: inline-flex;
@@ -98,7 +98,7 @@ GLOBAL_CSS = f"""
     flex-shrink: 0;
   }}
   .scm-brand-title {{
-    font-size: 1.15rem;
+    font-size: 26px;
     font-weight: 800;
     color: {SLATE_TEXT};
     letter-spacing: -0.025em;
@@ -108,9 +108,9 @@ GLOBAL_CSS = f"""
   .scm-version-pill {{
     display: inline-flex;
     align-items: center;
-    padding: 0.16rem 0.56rem;
+    padding: 0.24rem 0.72rem;
     border-radius: 999px;
-    font-size: 0.69rem;
+    font-size: 13.5px;
     font-weight: 700;
     background: {SOFT_GREEN_BG};
     color: {FOREST_GREEN};
@@ -120,17 +120,17 @@ GLOBAL_CSS = f"""
   .scm-top-right {{
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.85rem;
     flex-wrap: nowrap;
     white-space: nowrap;
   }}
   .scm-cream-badge {{
     display: inline-flex;
     align-items: center;
-    gap: 0.34rem;
-    padding: 0.26rem 0.68rem;
+    gap: 0.44rem;
+    padding: 0.34rem 0.86rem;
     border-radius: 999px;
-    font-size: 0.72rem;
+    font-size: 14px;
     font-weight: 600;
     background: {CREAM_PILL_BG};
     color: #5E503F;
@@ -139,12 +139,12 @@ GLOBAL_CSS = f"""
   }}
   .scm-top-sep {{
     width: 1px;
-    height: 14px;
+    height: 17px;
     background: #DED7CA;
     display: inline-block;
   }}
   .scm-top-meta {{
-    font-size: 0.74rem;
+    font-size: 14px;
     font-weight: 500;
     color: {MUTED_TEXT};
     white-space: nowrap;
@@ -158,40 +158,40 @@ GLOBAL_CSS = f"""
   }}
   .scm-bell-count {{
     position: absolute;
-    top: -4px;
-    right: -6px;
+    top: -5px;
+    right: -7px;
     background: {DOT_CORAL};
     color: #FFFFFF;
-    font-size: 0.58rem;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1;
-    padding: 2px 4px;
+    padding: 2.5px 5.5px;
     border-radius: 999px;
     border: 1.5px solid #FFFFFF;
   }}
 
   /* 2. Horizontal underline 5-tab bar */
   .stTabs [data-baseweb="tab-list"] {{
-    gap: 0.35rem;
+    gap: 0.6rem;
     border-bottom: 1px solid {TAB_BORDER};
     padding-bottom: 0;
-    margin-bottom: 0.95rem;
+    margin-bottom: 1.15rem;
     background: transparent;
   }}
   .stTabs [data-baseweb="tab"] {{
     background: transparent !important;
     border: none !important;
-    padding: 0.56rem 0.95rem 0.64rem 0.95rem !important;
-    font-size: 0.9rem !important;
+    padding: 0.68rem 1.18rem 0.76rem 1.18rem !important;
+    font-size: 16px !important;
     font-weight: 600 !important;
     color: {MUTED_TEXT} !important;
-    border-bottom: 2.5px solid transparent !important;
+    border-bottom: 3px solid transparent !important;
     margin-bottom: -1px !important;
     border-radius: 0 !important;
   }}
   .stTabs [aria-selected="true"] {{
     color: {FOREST_GREEN} !important;
-    border-bottom: 2.5px solid {FOREST_GREEN} !important;
+    border-bottom: 3px solid {FOREST_GREEN} !important;
     font-weight: 700 !important;
   }}
   .stTabs [data-baseweb="tab-highlight"] {{
@@ -243,8 +243,8 @@ GLOBAL_CSS = f"""
   .scm-kpi-grid {{
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.85rem;
-    margin-bottom: 0.95rem;
+    gap: 1.05rem;
+    margin-bottom: 1.15rem;
   }}
   @media (max-width: 960px) {{
     .scm-kpi-grid {{
@@ -254,35 +254,35 @@ GLOBAL_CSS = f"""
   .scm-kpi-card {{
     background: #FFFFFF;
     border: 1px solid {CARD_BORDER};
-    border-radius: 12px;
-    padding: 0.96rem 1.08rem 0.92rem 1.08rem;
+    border-radius: 14px;
+    padding: 20px 22px 19px 22px;
     box-shadow: 0 1px 4px rgba(31, 42, 34, 0.03);
     display: flex;
     flex-direction: column;
-    gap: 0.34rem;
+    gap: 0.44rem;
   }}
   .scm-kpi-head {{
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
   }}
   .scm-kpi-label {{
-    font-size: 0.8rem;
+    font-size: 15.5px;
     font-weight: 600;
     color: #3E4A42;
     white-space: nowrap;
   }}
   .scm-kpi-value {{
-    font-size: 1.62rem;
+    font-size: 36px;
     font-weight: 800;
     color: {SLATE_TEXT};
     letter-spacing: -0.025em;
-    line-height: 1.18;
-    margin-top: 0.05rem;
+    line-height: 1.16;
+    margin-top: 0.08rem;
     white-space: nowrap;
   }}
   .scm-kpi-sub {{
-    font-size: 0.72rem;
+    font-size: 13.5px;
     color: {MUTED_TEXT};
     line-height: 1.3;
     white-space: nowrap;
@@ -294,22 +294,22 @@ GLOBAL_CSS = f"""
   .scm-card {{
     background: #FFFFFF;
     border: 1px solid {CARD_BORDER};
-    border-radius: 12px;
-    padding: 1.02rem 1.18rem;
+    border-radius: 14px;
+    padding: 21px 25px;
     box-shadow: 0 1px 4px rgba(31, 42, 34, 0.03);
-    margin-bottom: 0.78rem;
+    margin-bottom: 0.95rem;
   }}
   .scm-card-head {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.72rem;
-    padding-bottom: 0.56rem;
+    gap: 0.9rem;
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.7rem;
     border-bottom: 1px solid #EFECE5;
   }}
   .scm-card-title {{
-    font-size: 0.98rem;
+    font-size: 18.5px;
     font-weight: 700;
     color: {SLATE_TEXT};
     letter-spacing: -0.015em;
@@ -336,8 +336,8 @@ GLOBAL_CSS = f"""
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 52px;
-    right: 68px;
+    left: 62px;
+    right: 84px;
     pointer-events: none;
     z-index: 0;
   }}
@@ -353,33 +353,33 @@ GLOBAL_CSS = f"""
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 0.52rem;
+    gap: 10.5px;
   }}
   .scm-bar-row {{
     display: flex;
     align-items: center;
-    height: 20px;
+    height: 25px;
   }}
   .scm-bar-label {{
-    width: 52px;
+    width: 62px;
     flex-shrink: 0;
-    font-size: 0.81rem;
+    font-size: 15px;
     font-weight: 600;
     color: #313D35;
-    padding-right: 8px;
+    padding-right: 10px;
     text-align: left;
     white-space: nowrap;
   }}
   .scm-bar-canvas {{
     position: relative;
     flex: 1;
-    height: 15px;
-    margin-right: 68px;
+    height: 22px;
+    margin-right: 84px;
     display: flex;
     align-items: center;
   }}
   .scm-bar-seg-direct {{
-    height: 15px;
+    height: 22px;
     background: {FOREST_GREEN};
     border-radius: 2px 0 0 2px;
     flex-shrink: 0;
@@ -388,14 +388,14 @@ GLOBAL_CSS = f"""
     border-radius: 2px;
   }}
   .scm-bar-seg-consign {{
-    height: 15px;
+    height: 22px;
     background: {SAGE_GREEN};
     border-radius: 0 2px 2px 0;
     flex-shrink: 0;
   }}
   .scm-bar-val {{
-    margin-left: 8px;
-    font-size: 0.78rem;
+    margin-left: 10px;
+    font-size: 14.5px;
     font-weight: 700;
     color: {SLATE_TEXT};
     white-space: nowrap;
@@ -403,35 +403,35 @@ GLOBAL_CSS = f"""
   }}
   .scm-xaxis {{
     position: relative;
-    height: 20px;
-    margin-top: 0.45rem;
-    margin-left: 52px;
-    margin-right: 68px;
+    height: 24px;
+    margin-top: 0.6rem;
+    margin-left: 62px;
+    margin-right: 84px;
     border-top: 1px solid #DFDAD0;
   }}
   .scm-tick {{
     position: absolute;
-    top: 4px;
+    top: 6px;
     transform: translateX(-50%);
-    font-size: 0.68rem;
+    font-size: 13px;
     color: {MUTED_TEXT};
     white-space: nowrap;
   }}
   .scm-legend {{
     display: flex;
     align-items: center;
-    gap: 0.85rem;
-    font-size: 0.73rem;
+    gap: 1.05rem;
+    font-size: 13.5px;
     color: #3E4A42;
     font-weight: 600;
     white-space: nowrap;
   }}
   .scm-dot {{
     display: inline-block;
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 999px;
-    margin-right: 5px;
+    margin-right: 6px;
     vertical-align: middle;
     flex-shrink: 0;
   }}
@@ -442,7 +442,7 @@ GLOBAL_CSS = f"""
   }}
   .scm-bento-card {{
     height: 100%;
-    min-height: 332px;
+    min-height: 446px;
     display: flex;
     flex-direction: column;
   }}
@@ -458,30 +458,30 @@ GLOBAL_CSS = f"""
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.55rem;
-    padding: 0.66rem 0.1rem;
+    gap: 0.7rem;
+    padding: 0.84rem 0.15rem;
     border-bottom: 1px solid #EFECE5;
   }}
   .scm-gr-row:last-child {{
     border-bottom: none;
-    padding-bottom: 0.2rem;
+    padding-bottom: 0.28rem;
   }}
   .scm-gr-row:first-child {{
-    padding-top: 0.25rem;
+    padding-top: 0.34rem;
   }}
   .scm-gr-left {{
     display: flex;
     align-items: center;
-    gap: 0.48rem;
+    gap: 0.6rem;
     min-width: 0;
   }}
   .scm-gr-chip {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.14rem 0.48rem;
-    border-radius: 5px;
-    font-size: 0.68rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    font-size: 13px;
     font-weight: 700;
     white-space: nowrap;
     flex-shrink: 0;
@@ -491,7 +491,7 @@ GLOBAL_CSS = f"""
   .scm-gr-chip-green {{ background: {SOFT_GREEN_BG}; color: {FOREST_GREEN}; }}
   .scm-gr-chip-gray  {{ background: {SOFT_GRAY_BG}; color: {MUTED_TEXT}; }}
   .scm-gr-text {{
-    font-size: 0.8rem;
+    font-size: 15px;
     font-weight: 500;
     color: {SLATE_TEXT};
     white-space: nowrap;
@@ -499,7 +499,7 @@ GLOBAL_CSS = f"""
     text-overflow: ellipsis;
   }}
   .scm-gr-count {{
-    font-size: 0.82rem;
+    font-size: 15.5px;
     font-weight: 800;
     color: {SLATE_TEXT};
     white-space: nowrap;
@@ -552,9 +552,9 @@ GLOBAL_CSS = f"""
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.16rem 0.54rem;
+    padding: 0.24rem 0.72rem;
     border-radius: 999px;
-    font-size: 0.69rem;
+    font-size: 13.5px;
     font-weight: 700;
     white-space: nowrap;
     border: 1px solid transparent;
@@ -660,19 +660,25 @@ GLOBAL_CSS = f"""
   .scm-kv-k {{ color: {MUTED_TEXT}; font-weight: 500; }}
   .scm-kv-v {{ color: {SLATE_TEXT}; font-weight: 700; text-align: right; }}
 
+  /* Expander scale-up while preserving Material icon font */
+  [data-testid="stExpander"] summary p {{
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+  }}
+
   /* 6. Subtle Full-Width Single-Line Footer Strip */
   .scm-footer {{
-    margin-top: 0.78rem;
+    margin-top: 0.95rem;
     background: #FAF8F3;
     border: 1px solid {CARD_BORDER};
-    border-radius: 10px;
-    padding: 0.6rem 1.05rem;
+    border-radius: 12px;
+    padding: 0.78rem 1.3rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.8rem;
+    gap: 1rem;
     flex-wrap: wrap;
-    font-size: 0.73rem;
+    font-size: 13.5px;
     color: #4B5750;
   }}
   .scm-footer strong {{
