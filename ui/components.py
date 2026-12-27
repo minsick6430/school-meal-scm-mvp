@@ -7,6 +7,7 @@ from __future__ import annotations
 import html
 from typing import Any, Sequence
 
+from ui.icons_b64 import icon_img
 from ui.styles import (
     DOT_AMBER,
     DOT_CORAL,
@@ -115,16 +116,16 @@ def render_top_bar(
         f"""
         <div class="scm-topbar">
           <div class="scm-brand">
-            <span class="scm-brand-icon">{svg_icon("brand_school_meal", FOREST_GREEN, 26)}</span>
+            <span class="scm-brand-icon">{icon_img("header_school_meal", 28, "학교급식")}</span>
             <span class="scm-brand-title">{html.escape(title)}</span>
             <span class="scm-version-pill">{html.escape(version_badge)}</span>
           </div>
           <div class="scm-top-right">
-            <span class="scm-cream-badge">{svg_icon("lock", "#8E7A61", 12)}{html.escape(status_badge)}</span>
+            <span class="scm-cream-badge">{icon_img("header_lock", 14, "읽기 전용")}{html.escape(status_badge)}</span>
             <span class="scm-top-sep"></span>
             <span class="scm-top-meta">{html.escape(date_text)}</span>
             <span class="scm-bell-wrap">
-              {svg_icon("bell", "#4B5750", 16)}
+              {icon_img("header_bell", 19, "알림")}
               <span class="scm-bell-count">{int(bell_count)}</span>
             </span>
           </div>
@@ -132,6 +133,13 @@ def render_top_bar(
         """
     )
 
+
+_KPI_PNG_MAP: dict[str, str] = {
+    "school": "kpi_school",
+    "won": "kpi_won",
+    "bridge": "kpi_db_check",
+    "users": "kpi_chef",
+}
 
 def render_kpi_grid(cards: Sequence[dict[str, str]]) -> None:
     """4-column KPI grid with small inline left outline icon and single-line subtitle."""
@@ -144,7 +152,7 @@ def render_kpi_grid(cards: Sequence[dict[str, str]]) -> None:
             f"""
             <div class="scm-kpi-card">
               <div class="scm-kpi-head">
-                {svg_icon(icon_name, icon_color, 22)}
+                {icon_img(_KPI_PNG_MAP[icon_name], 22, c.get("label", "")) if icon_name in _KPI_PNG_MAP else svg_icon(icon_name, icon_color, 20)}
                 <div class="scm-kpi-label">{html.escape(c.get("label", ""))}</div>
               </div>
               <div class="scm-kpi-value" style="color:{value_color};">{html.escape(c.get("value", "-"))}</div>
@@ -162,7 +170,7 @@ def render_callout(title: str, body: str, tone: str = "info") -> None:
     render_html(
         f"""
         <div class="scm-callout scm-callout-{safe_tone}">
-          <div>{svg_icon(icon_name, icon_color, 22)}</div>
+          <div>{icon_img(_KPI_PNG_MAP[icon_name], 22, c.get("label", "")) if icon_name in _KPI_PNG_MAP else svg_icon(icon_name, icon_color, 20)}</div>
           <div>
             <div class="scm-callout-title">{html.escape(title)}</div>
             <div class="scm-callout-body">{body}</div>
@@ -249,7 +257,7 @@ def render_regional_bars(
     sub_html = f'<div class="scm-card-sub">{html.escape(subtitle)}</div>' if subtitle else ""
     render_html(
         f"""
-        <div class="scm-card">
+        <div class="scm-card scm-bento-card">
           <div class="scm-card-head">
             <div>
               <div class="scm-card-title">{html.escape(title)}</div>
@@ -303,7 +311,7 @@ def render_guardrail_card(
     sub_html = f'<div class="scm-card-sub">{html.escape(subtitle)}</div>' if subtitle else ""
     render_html(
         f"""
-        <div class="scm-card">
+        <div class="scm-card scm-bento-card">
           <div class="scm-card-head">
             <div>
               <div class="scm-card-title">{html.escape(title)}</div>
@@ -431,4 +439,4 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.1.1</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.1.2</strong></div></div>')

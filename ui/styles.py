@@ -39,10 +39,12 @@ def render_html(raw: str) -> None:
 
 GLOBAL_CSS = f"""
 <style>
-  @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");
 
+  html, body, .stApp, .stApp *, [class*="css"], button, input, select, textarea {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+  }}
   html, body, [class*="css"] {{
-    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
     color: {SLATE_TEXT};
   }}
 
@@ -52,26 +54,26 @@ GLOBAL_CSS = f"""
 
   header[data-testid="stHeader"] {{
     background: transparent !important;
-    height: 0.35rem !important;
   }}
 
   .block-container {{
     max-width: 1240px !important;
-    padding-top: 0.45rem !important;
+    padding-top: 3.1rem !important;
     padding-bottom: 1.5rem !important;
     padding-left: 1.5rem !important;
     padding-right: 1.5rem !important;
   }}
 
-  /* 1. Flat White Top Header Bar (no floating shadow card) */
+  /* 1. Flat White Top Header Bar cleanly below Streamlit toolbar */
   .scm-topbar {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     background: #FFFFFF;
-    border-bottom: 1px solid {TAB_BORDER};
-    padding: 0.72rem 1.25rem;
-    margin: -0.45rem -1.5rem 0.25rem -1.5rem;
+    border: 1px solid {TAB_BORDER};
+    border-radius: 10px;
+    padding: 0.68rem 1.2rem;
+    margin: 0 0 0.35rem 0;
     gap: 1rem;
     flex-wrap: wrap;
   }}
@@ -251,9 +253,9 @@ GLOBAL_CSS = f"""
     gap: 0.34rem;
   }}
   .scm-kpi-head {{
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.42rem;
+    gap: 6px;
   }}
   .scm-kpi-label {{
     font-size: 0.8rem;
@@ -312,7 +314,11 @@ GLOBAL_CSS = f"""
   /* 4. Regional Rectangular Bars with vertical gridlines & X-axis ticks (no background track) */
   .scm-chart-area {{
     position: relative;
-    padding-top: 0.15rem;
+    padding-top: 0.2rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }}
   .scm-bar-grid {{
     position: relative;
@@ -421,10 +427,23 @@ GLOBAL_CSS = f"""
     flex-shrink: 0;
   }}
 
+  /* Equal-height Bento cards (left chart & right guardrail align bottom edges) */
+  [data-testid="stHorizontalBlock"] {{
+    align-items: stretch !important;
+  }}
+  .scm-bento-card {{
+    height: 100%;
+    min-height: 332px;
+    display: flex;
+    flex-direction: column;
+  }}
+
   /* 5. Guardrail Rows — flat hairline-divided list inside single white card */
   .scm-gr-list {{
     display: flex;
     flex-direction: column;
+    flex: 1;
+    justify-content: space-between;
   }}
   .scm-gr-row {{
     display: flex;
