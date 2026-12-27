@@ -304,7 +304,7 @@ def _render_t2_segmented(
                         text,
                         key=f"{key_prefix}_{val}",
                         type="primary" if is_active else "secondary",
-                        use_container_width=False,
+                        use_container_width=True,
                     ):
                         if st.session_state[state_key] != val:
                             st.session_state[state_key] = val
@@ -347,47 +347,50 @@ with tab2:
                 <div style="padding-top:2px;">
                   <div class="scm-t2-card-title-row">
                     <span class="scm-t2-card-title">탐색 필터</span>
-                    {status_pill(f"총 {_total_badge:,}개교", "green" if _total_badge > 0 else "gray")}
+                    <span class="scm-t2-count-badge">{_total_badge:,}개교</span>
                   </div>
-                  <div class="scm-t2-card-sub">시도·학교급·급식방식·매칭 상태를 조합해 실제 DB 학교를 즉시 탐색합니다</div>
+                  <div class="scm-t2-card-sub">시도 · 학교급 · 급식방식 · 매칭 상태로 즉시 필터링</div>
                 </div>
                 """
             )
         with h_right:
             q_text = st.text_input(
                 "학교명 · 지역 · 코드 검색",
-                placeholder="학교명 · 지역 · 코드 검색 (예: 이천고, 목포시, 7530112)",
+                placeholder="학교명, NEIS 코드, 지역 검색...",
                 key="exp_search_query",
                 label_visibility="collapsed",
             )
 
         render_html('<div class="scm-t2-divider"></div>')
 
-        # 시도교육청: left label + compact left-aligned 2-row chip grid (t2_sido_*)
-        off_lbl_col, off_grid_col = st.columns([0.10, 0.90], gap="small")
-        with off_lbl_col:
-            render_html('<div class="scm-t2-row-label">시도교육청</div>')
-        with off_grid_col:
-            office_chips = [("ALL", "전체")] + [
-                (r["atpt_code"], str(r["short_name"]))
-                for r in regional_rows
-            ]
-            with st.container(key="t2_sido_wrap"):
-                cur_off = st.session_state["exp_office"]
-                chip_cols = st.columns(len(office_chips), gap="small")
-                for ci, (val, label_txt) in enumerate(office_chips):
-                    if chip_cols[ci].button(
-                        label_txt,
-                        key=f"t2_sido_{val}",
-                        type="primary" if cur_off == val else "secondary",
-                        use_container_width=False,
-                    ):
-                        if st.session_state["exp_office"] != val:
-                            st.session_state["exp_office"] = val
-                            st.session_state["exp_page"] = 1
-                            st.rerun()
-
-        render_html('<div class="scm-t2-divider"></div>')
+        # 시도교육청: left label (72px fixed) + canonical administrative order 18 chips
+        _SIDO_ORDER = [
+            "B10", "C10", "D10", "E10", "F10", "G10", "H10", "I10",
+            "J10", "K10", "M10", "N10", "P10", "Q10", "R10", "S10", "T10",
+        ]
+        _reg_by_code = {r["atpt_code"]: str(r["short_name"]) for r in regional_rows}
+        with st.container(key="t2_sido_row"):
+            off_lbl_col, off_grid_col = st.columns([0.07, 0.93], gap="small")
+            with off_lbl_col:
+                render_html('<div class="scm-t2-row-label">시도교육청</div>')
+            with off_grid_col:
+                office_chips = [("ALL", "전체")] + [
+                    (c, _reg_by_code[c]) for c in _SIDO_ORDER if c in _reg_by_code
+                ]
+                with st.container(key="t2_sido_wrap"):
+                    cur_off = st.session_state["exp_office"]
+                    chip_cols = st.columns(len(office_chips), gap="small")
+                    for ci, (val, label_txt) in enumerate(office_chips):
+                        if chip_cols[ci].button(
+                            label_txt,
+                            key=f"t2_sido_{val}",
+                            type="primary" if cur_off == val else "secondary",
+                            use_container_width=False,
+                        ):
+                            if st.session_state["exp_office"] != val:
+                                st.session_state["exp_office"] = val
+                                st.session_state["exp_page"] = 1
+                                st.rerun()
 
         # Row 3: All 3 inline-label cream-track segmented controls on ONE horizontal line
         with st.container(key="t2_seg_row"):

@@ -1204,5 +1204,262 @@ GLOBAL_CSS = f"""
     background-color: transparent !important;
   }}
 
+
+  /* ======================================================================= */
+  /* Tab 2 (v2.2.5) Filter 2-Row Polish (matches image_57722d.png 1:1)       */
+  /* ======================================================================= */
+  /* Tighten vertical spacing between Row 2 (시도교육청) & Row 3 (세그먼트) */
+  div[class*="st-key-t2_filter_card"] [data-testid="stVerticalBlock"] {{
+    gap: 10px !important;
+  }}
+  /* Align left edge of 시도교육청 label & 학교급 label to exact 72px width */
+  div[class*="st-key-t2_sido_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"]:first-child,
+  div[class*="st-key-t2_sido_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {{
+    flex: 0 0 72px !important;
+    width: 72px !important;
+    min-width: 72px !important;
+  }}
+  div[class*="st-key-t2_sido_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"]:last-child,
+  div[class*="st-key-t2_sido_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {{
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }}
+  div[class*="st-key-t2_seg_item_t2_lvl"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"]:first-child,
+  div[class*="st-key-t2_seg_item_t2_lvl"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {{
+    flex: 0 0 72px !important;
+    width: 72px !important;
+    min-width: 72px !important;
+  }}
+  div[class*="st-key-t2_seg_item_t2_meal"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"]:first-child,
+  div[class*="st-key-t2_seg_item_t2_meal"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    padding-left: 8px !important;
+  }}
+  div[class*="st-key-t2_seg_item_t2_match"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"]:first-child,
+  div[class*="st-key-t2_seg_item_t2_match"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    padding-left: 8px !important;
+  }}
+  div[class*="st-key-t2_sido_row"] [data-testid="stHorizontalBlock"],
+  div[class*="st-key-t2_seg_item_"] > div > [data-testid="stHorizontalBlock"] {{
+    gap: 8px !important;
+    align-items: center !important;
+  }}
+  .scm-t2-row-label,
+  .scm-t2-seg-inline-lbl {{
+    padding-top: 0 !important;
+    line-height: 1.98rem !important;
+  }}
+
+  /* Soft warm beige inactive 시도교육청 chips (#F6F2EB + #ECE7DC 1px) */
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] div.stButton > button,
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] > div.stButton > button {{
+    background-color: #F6F2EB !important;
+    border: 1px solid #ECE7DC !important;
+    border-radius: 7px !important;
+    color: #4A463E !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] div.stButton > button:hover,
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] > div.stButton > button:hover {{
+    background-color: #EFEAE0 !important;
+    border-color: #DFD8CA !important;
+    color: {SLATE_TEXT} !important;
+  }}
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] > div.stButton > button[kind="primary"] {{
+    background-color: {FOREST_GREEN} !important;
+    border: 1px solid {FOREST_GREEN} !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+  }}
+
+  /* Full-width balanced Row 3: 3 borderless cream tracks filling the row */
+  div[class*="st-key-t2_seg_row"] > div > [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 14px !important;
+    width: 100% !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_seg_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"],
+  div[class*="st-key-t2_seg_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }}
+  div[class*="st-key-t2_seg_item_"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"]:last-child,
+  div[class*="st-key-t2_seg_item_"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {{
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }}
+  div[class*="st-key-t2_track_"] {{
+    background-color: #F5F2EB !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 3px !important;
+    width: 100% !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_track_"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+    width: 100% !important;
+  }}
+  div[class*="st-key-t2_track_"] [data-testid="column"],
+  div[class*="st-key-t2_track_"] [data-testid="stColumn"] {{
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_track_"] div.stButton {{
+    width: 100% !important;
+  }}
+  div[class*="st-key-t2_lvl_"] div.stButton > button,
+  div[class*="st-key-t2_meal_"] div.stButton > button,
+  div[class*="st-key-t2_match_"] div.stButton > button,
+  div[class*="st-key-t2_lvl_"] > div.stButton > button,
+  div[class*="st-key-t2_meal_"] > div.stButton > button,
+  div[class*="st-key-t2_match_"] > div.stButton > button {{
+    width: 100% !important;
+    background-color: transparent !important;
+    border: none !important;
+    color: #5A554C !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 0.28rem 0.5rem !important;
+    min-height: 2.0rem !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_lvl_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_meal_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_match_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_lvl_"] > div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_meal_"] > div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_match_"] > div.stButton > button[kind="primary"] {{
+    background-color: #FFFFFF !important;
+    border: none !important;
+    color: {FOREST_GREEN} !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  }}
+
+
+  /* ======================================================================= */
+  /* Tab 2 (v2.2.5) Top Header, Search Icon & Unified Tab 1 Typography Scale */
+  /* ======================================================================= */
+  .scm-t2-count-badge {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.2rem 0.68rem;
+    border-radius: 999px;
+    background: #E9F2EC;
+    color: {FOREST_GREEN};
+    border: none;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }}
+
+  /* Search box with warm #E2DDD3 border + left magnifying glass SVG */
+  div[class*="st-key-exp_search_query"] div[data-baseweb="input"] {{
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2DDD3 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-exp_search_query"] div[data-baseweb="input"]:focus-within {{
+    border-color: {FOREST_GREEN} !important;
+    box-shadow: 0 0 0 2px rgba(44, 110, 73, 0.12) !important;
+  }}
+  div[class*="st-key-exp_search_query"] input {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    color: {SLATE_TEXT} !important;
+    padding-left: 36px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%238A948D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cline x1='20' y1='20' x2='16.2' y2='16.2'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: 12px center !important;
+    background-size: 15px 15px !important;
+  }}
+  div[class*="st-key-exp_search_query"] input::placeholder {{
+    color: #8A948D !important;
+    font-weight: 500 !important;
+  }}
+
+  /* Unified Tab 1 (v2.1.4) Typography Scale across ALL Tab 2 elements */
+  div[class*="st-key-t2_filter_card"] .scm-t2-card-title,
+  div[class*="st-key-t2_table_card"] .scm-t2-card-title {{
+    font-size: 18.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.015em !important;
+  }}
+  div[class*="st-key-t2_filter_card"] .scm-t2-card-sub,
+  div[class*="st-key-t2_table_card"] .scm-t2-card-sub {{
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    color: {MUTED_TEXT} !important;
+  }}
+  .scm-t2-row-label,
+  .scm-t2-seg-inline-lbl {{
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+  }}
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] button,
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_track_"] button {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 13px !important;
+    letter-spacing: -0.01em !important;
+  }}
+  table.scm-t2-table thead th {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+  }}
+  table.scm-t2-table tbody td {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 14px !important;
+    letter-spacing: -0.01em !important;
+  }}
+  table.scm-t2-table td.code {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-variant-numeric: tabular-nums !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+  }}
+  .scm-seg10-val {{
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+  }}
+  .scm-t2-page-info,
+  div[class*="st-key-t2_pg_"] button,
+  div[class*="st-key-t2_csv_dl"] button {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    font-size: 13.5px !important;
+  }}
+  .scm-detail-box-title {{
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+  }}
+  .scm-kv {{
+    font-size: 13.5px !important;
+    letter-spacing: -0.01em !important;
+  }}
+
 </style>
 """
