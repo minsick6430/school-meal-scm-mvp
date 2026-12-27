@@ -117,16 +117,16 @@ def render_top_bar(
         f"""
         <div class="scm-topbar">
           <div class="scm-brand">
-            <span class="scm-brand-icon">{icon_img("header_school_meal", 50, "학교급식")}</span>
+            <span class="scm-brand-icon">{icon_img("header_school_meal", 58, "학교급식")}</span>
             <span class="scm-brand-title">{html.escape(title)}</span>
             <span class="scm-version-pill">{html.escape(version_badge)}</span>
           </div>
           <div class="scm-top-right">
-            <span class="scm-cream-badge">{icon_img("header_lock", 18, "읽기 전용")}{html.escape(status_badge)}</span>
+            <span class="scm-cream-badge">{icon_img("header_lock", 20, "읽기 전용")}{html.escape(status_badge)}</span>
             <span class="scm-top-sep"></span>
             <span class="scm-top-meta">{html.escape(date_text)}</span>
             <span class="scm-bell-wrap">
-              {icon_img("header_bell", 28, "알림")}
+              {icon_img("header_bell", 34, "알림")}
               <span class="scm-bell-count">{int(bell_count)}</span>
             </span>
           </div>
@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.5</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.6</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -842,8 +842,33 @@ def render_explorer_table_card(
         render_html(table_html)
 
 
+def _humanize_match_method(raw: Any) -> tuple[str, str]:
+    """Return (short_korean_label, raw_db_code) for 매칭 방식 chip & tooltip."""
+    code = str(raw or "").strip()
+    if not code:
+        return "-", ""
+    u = code.upper()
+    if "3KEY" in u:
+        return "3키 일치", code
+    if "EXACT" in u and "NAME" in u:
+        return "명칭·주소 일치", code
+    if "NEIS" in u:
+        return "NEIS 일치", code
+    if "NAME" in u and "ADDR" in u:
+        return "명칭·주소 일치", code
+    if "POSTAL" in u or "ZIP" in u:
+        return "우편번호 일치", code
+    if "MANUAL" in u:
+        return "수동 일치", code
+    if "EXACT" in u:
+        return "정확 일치", code
+    if "FUZZY" in u:
+        return "유사 일치", code
+    return code, code
+
+
 def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
-    """Tab 2 v2.3.5 single white 3-col detail card matching image_7974c4.jpg (100% real DB values)."""
+    """Tab 2 v2.3.6 single white 3-col detail card matching image_7f9711.png (100% real DB values)."""
     from data_access.queries import EDU_OFFICE_NAMES, extract_sigungu_label
 
     st_eff = str(detail.get("match_status_eff") or "UNMATCHED")
@@ -855,6 +880,9 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
     sg_label = extract_sigungu_label(detail.get("region_patched"))
     loc_txt = f"{off_short} {sg_label}" if sg_label and sg_label != "미분류" else off_short
     neis_cd = str(detail.get("sd_schul_code") or "-")
+
+    mm_label, mm_raw = _humanize_match_method(detail.get("match_method"))
+    mm_title_attr = f' title="{html.escape(mm_raw)}"' if mm_raw else ""
 
     edu_amt = detail.get("edu_office_amt")
     loc_amt = detail.get("local_gov_amt")
@@ -873,11 +901,18 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
     def _seg_html(cls: str, name: str, amt_k: float, pct: float) -> str:
         if pct <= 0:
             return ""
-        if pct >= 16:
+        if pct >= 30.0:
             lbl = (
                 f'<div class="scm-d2-seg-top">{name}</div>'
                 f'<div class="scm-d2-seg-sub">{pct:.1f}% · {fmt_krw_korean(amt_k)}</div>'
             )
+        elif pct >= 15.0:
+            lbl = (
+                f'<div class="scm-d2-seg-top">{name}</div>'
+                f'<div class="scm-d2-seg-sub">{pct:.1f}%</div>'
+            )
+        elif pct >= 10.0:
+            lbl = f'<div class="scm-d2-seg-sub">{pct:.1f}%</div>'
         else:
             lbl = ""
         return f'<div class="scm-d2-seg {cls}" style="width:{pct}%;">{lbl}</div>'
@@ -897,7 +932,7 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
         fund_block = (
             f'<div class="scm-d2-bar">{"".join(segs)}</div>'
             '<div class="scm-d2-legend-grid">'
-            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청 지원금</span><span class="scm-d2-leg-v">{fmt_krw_korean(e_val) if e_val > 0 else "0원"} ({e_pct:.1f}%)</span></div>'
+            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청 지원</span><span class="scm-d2-leg-v">{fmt_krw_korean(e_val) if e_val > 0 else "0원"} ({e_pct:.1f}%)</span></div>'
             f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{SAGE_GREEN};"></span>지자체 지원</span><span class="scm-d2-leg-v">{fmt_krw_korean(l_val) if l_val > 0 else "0원"} ({l_pct:.1f}%)</span></div>'
             f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{BRONZE};"></span>보호자 부담</span><span class="scm-d2-leg-v">{fmt_krw_korean(p_val) if p_val > 0 else "0원"} ({p_pct:.1f}%)</span></div>'
             f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:#94A3B8;"></span>기타 지원</span><span class="scm-d2-leg-v">{fmt_krw_korean(o_val) if o_val > 0 else "0원"} ({o_pct:.1f}%)</span></div>'
@@ -946,12 +981,12 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
             <div class="scm-d2-col">
               <div class="scm-d2-col-title">마스터 · NEIS 브리지</div>
               <div class="scm-d2-chips">
-                <div class="scm-d2-chip"><span class="scm-d2-ck">정보공시 코드</span><span class="scm-d2-cv">{html.escape(str(detail.get("schoolinfo_code") or "-"))}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 코드</span><span class="scm-d2-cv">{html.escape(off_code or "-")} / {html.escape(neis_cd)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">우편번호(정제)</span><span class="scm-d2-cv">{html.escape(str(detail.get("neis_org_rdnzc") or detail.get("postal_code_clean") or "-"))}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">매칭 방식</span><span class="scm-d2-cv">{html.escape(str(detail.get("match_method") or "-"))}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">매칭 상태</span><span class="scm-d2-cv">{html.escape(badge_txt)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">시·군·구</span><span class="scm-d2-cv">{html.escape(sg_label or "-")}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">정보공시 코드:</span><span class="scm-d2-cv">{html.escape(str(detail.get("schoolinfo_code") or "-"))}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 코드:</span><span class="scm-d2-cv">{html.escape(off_code or "-")} / {html.escape(neis_cd)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">우편번호:</span><span class="scm-d2-cv">{html.escape(str(detail.get("neis_org_rdnzc") or detail.get("postal_code_clean") or "-"))}</span></div>
+                <div class="scm-d2-chip"{mm_title_attr}><span class="scm-d2-ck">매칭 방식:</span><span class="scm-d2-cv">{html.escape(mm_label)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">매칭 상태:</span><span class="scm-d2-cv">{html.escape(badge_txt)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">시·군·구:</span><span class="scm-d2-cv">{html.escape(sg_label or "-")}</span></div>
               </div>
             </div>
             <div class="scm-d2-col scm-d2-col-mid">
@@ -961,12 +996,12 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
             <div class="scm-d2-col">
               <div class="scm-d2-col-title">급식 운영 · 실시간 연동</div>
               <div class="scm-d2-chips">
-                <div class="scm-d2-chip"><span class="scm-d2-ck">운영 형태</span><span class="scm-d2-cv">{mode_chip}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">조리원수</span><span class="scm-d2-cv">{html.escape(stf_txt)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">학생수</span><span class="scm-d2-cv">{html.escape(stu_txt)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">배식 방식</span><span class="scm-d2-cv">{html.escape(str(detail.get("serving_place") or "-"))}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 학사일정</span><span class="scm-d2-cv">{fmt_num(detail.get("live_schedule_rows"))}건</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 식단·식수</span><span class="scm-d2-cv">{fmt_num(detail.get("live_meal_rows"))}건</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">운영 형태:</span><span class="scm-d2-cv">{mode_chip}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">조리원수:</span><span class="scm-d2-cv">{html.escape(stf_txt)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">학생수:</span><span class="scm-d2-cv">{html.escape(stu_txt)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">배식 방식:</span><span class="scm-d2-cv">{html.escape(str(detail.get("serving_place") or "-"))}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 학사일정:</span><span class="scm-d2-cv">{fmt_num(detail.get("live_schedule_rows"))}건</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 식단·식수:</span><span class="scm-d2-cv">{fmt_num(detail.get("live_meal_rows"))}건</span></div>
               </div>
             </div>
           </div>

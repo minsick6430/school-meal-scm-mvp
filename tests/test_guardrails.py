@@ -896,7 +896,7 @@ def test_v234_topbar_and_row_click() -> None:
 
     # 1. 36px topbar title & proportional icons
     assert "font-size: 36px !important;" in styles
-    assert 'icon_img("header_school_meal", 50' in comps
+    assert 'icon_img("header_school_meal", 5' in comps
 
     # 2. Clickable row overlay & bidirectional sync
     assert "t2_row_btn_" in app
@@ -953,4 +953,35 @@ def test_v235_tab2_detail_and_zero_gap() -> None:
         assert fake not in comps
 
     # 4. Footer v2.3.5
-    assert "<strong>v2.3.5</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v236_tab2_detail_polish() -> None:
+    """Verify v2.3.6 balanced header icons, 1fr 1.4fr 1fr grid, tiered bar labels, match label map, and footer."""
+    from pathlib import Path
+    from ui.components import _humanize_match_method
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+
+    # 1. Header icons scaled for 36px title
+    assert 'icon_img("header_school_meal", 58' in comps
+    assert 'icon_img("header_bell", 34' in comps
+    assert 'icon_img("header_lock", 20' in comps
+
+    # 2. 1fr 1.4fr 1fr grid, legend gap, solid mode pill
+    assert "grid-template-columns: 1fr 1.4fr 1fr !important;" in styles
+    assert "column-gap: 18px !important;" in styles
+    assert "#6E9476" in styles
+
+    # 3. Tiered stack-bar label thresholds (30% / 15% / 10%)
+    assert "pct >= 30.0" in comps and "pct >= 15.0" in comps and "pct >= 10.0" in comps
+
+    # 4. Humanized match_method mapping preserves raw code
+    assert _humanize_match_method("MATCH_EXACT_3KEY") == ("3키 일치", "MATCH_EXACT_3KEY")
+    assert _humanize_match_method("MATCH_NEIS") == ("NEIS 일치", "MATCH_NEIS")
+    assert _humanize_match_method(None) == ("-", "")
+
+    # 5. Footer v2.3.6
+    assert "<strong>v2.3.6</strong>" in comps

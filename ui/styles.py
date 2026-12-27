@@ -2132,5 +2132,86 @@ GLOBAL_CSS = f"""
     white-space: nowrap;
   }}
 
+
+  /* ===== v2.3.6 Detail Card Polish + Balanced 36px Header Icons ===== */
+
+  /* 1. 상단 헤더 36px 타이틀 대비 아이콘 균형 보정 */
+  .scm-topbar .scm-brand-icon img {{
+    width: 58px !important;
+    height: 58px !important;
+  }}
+  .scm-topbar .scm-bell-wrap img {{
+    width: 34px !important;
+    height: 34px !important;
+  }}
+  .scm-topbar .scm-cream-badge img {{
+    width: 20px !important;
+    height: 20px !important;
+  }}
+
+  /* 2. 3컬럼 비율 확장: 중앙 2025 결산 재원 내역 1.4fr 확보 */
+  .scm-d2-grid {{
+    grid-template-columns: 1fr 1.4fr 1fr !important;
+  }}
+
+  /* 3. 좌/우측 #F6F3EC 칩 내부 좌측 정렬 흐름 (항목명: 값) */
+  .scm-d2-chip {{
+    justify-content: flex-start !important;
+    gap: 5px !important;
+    padding: 8px 10px !important;
+  }}
+  .scm-d2-ck {{
+    color: #6E695F !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }}
+  .scm-d2-cv {{
+    color: #1F2420 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }}
+
+  /* 4. 운영 형태 직영/위탁 솔리드 필 배지 (시안 1:1) */
+  .scm-d2-mode-green {{
+    background: #6E9476 !important;
+    color: #FFFFFF !important;
+    padding: 2px 8px !important;
+    font-weight: 600 !important;
+  }}
+  .scm-d2-mode-amber {{
+    background: #A47B53 !important;
+    color: #FFFFFF !important;
+    padding: 2px 8px !important;
+    font-weight: 600 !important;
+  }}
+
+  /* 5. 중앙 스택 바 잘림 0% + 2x2 범례 충돌 0% */
+  .scm-d2-seg {{
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: clip !important;
+  }}
+  .scm-d2-legend-grid {{
+    column-gap: 18px !important;
+    row-gap: 8px !important;
+  }}
+  .scm-d2-leg {{
+    font-size: 12px !important;
+    flex-wrap: nowrap !important;
+    min-width: 0 !important;
+  }}
+  .scm-d2-leg-k,
+  .scm-d2-leg-v {{
+    font-size: 12px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+  }}
+
 </style>
 """
