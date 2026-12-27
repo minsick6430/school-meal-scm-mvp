@@ -117,16 +117,16 @@ def render_top_bar(
         f"""
         <div class="scm-topbar">
           <div class="scm-brand">
-            <span class="scm-brand-icon">{icon_img("header_school_meal", 44, "학교급식")}</span>
+            <span class="scm-brand-icon">{icon_img("header_school_meal", 50, "학교급식")}</span>
             <span class="scm-brand-title">{html.escape(title)}</span>
             <span class="scm-version-pill">{html.escape(version_badge)}</span>
           </div>
           <div class="scm-top-right">
-            <span class="scm-cream-badge">{icon_img("header_lock", 17, "읽기 전용")}{html.escape(status_badge)}</span>
+            <span class="scm-cream-badge">{icon_img("header_lock", 18, "읽기 전용")}{html.escape(status_badge)}</span>
             <span class="scm-top-sep"></span>
             <span class="scm-top-meta">{html.escape(date_text)}</span>
             <span class="scm-bell-wrap">
-              {icon_img("header_bell", 26, "알림")}
+              {icon_img("header_bell", 28, "알림")}
               <span class="scm-bell-count">{int(bell_count)}</span>
             </span>
           </div>
@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.3</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.4</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -584,6 +584,125 @@ try:
     )
 except Exception:
     get_explorer_excel_cached = _build_explorer_excel_for_filter
+
+
+
+
+_T2_COLGROUP_HTML = (
+    "<colgroup>"
+    '<col style="width:82px;">'
+    '<col style="width:14%;">'
+    '<col style="width:54px;">'
+    '<col style="width:11%;">'
+    '<col style="width:60px;">'
+    '<col style="width:60px;">'
+    '<col style="width:52px;">'
+    '<col style="width:50px;">'
+    '<col style="width:112px;">'
+    '<col style="width:186px;">'
+    '<col style="width:94px;">'
+    "</colgroup>"
+)
+
+_T2_THEAD_HTML = (
+    "<thead><tr>"
+    "<th>NEIS 코드</th>"
+    "<th>학교명</th>"
+    '<th style="text-align:center;">학교급</th>'
+    "<th>시도교육청</th>"
+    '<th style="text-align:center;">급식방식</th>'
+    '<th class="num">학생수</th>'
+    '<th class="num">조리원</th>'
+    '<th class="num">식단가</th>'
+    '<th class="num scm-t2-budget-hdr">2025 결산액</th>'
+    '<th class="scm-t2-bar-hdr">예산 규모 (미니 바)</th>'
+    '<th style="text-align:center;">매칭 상태</th>'
+    "</tr></thead>"
+)
+
+
+def render_explorer_table_header() -> None:
+    """Render standalone 11-column header row sharing exact v2.3.3 colgroup widths."""
+    render_html(
+        f'<div class="scm-table-wrap scm-t2-hdr-wrap">'
+        f'<table class="scm-t2-table scm-t2-hdr-only">{_T2_COLGROUP_HTML}{_T2_THEAD_HTML}</table>'
+        f'</div>'
+    )
+
+
+def build_explorer_row_html(
+    r: dict[str, Any],
+    budget_p99: int,
+    is_active: bool = False,
+) -> str:
+    """Render one 11-column clickable row with exact v2.3.3 badges, 186px mini bar & spacing."""
+    scale = max(1, int(budget_p99 or 1))
+    tr_cls = ' class="scm-t2-row-active"' if is_active else ""
+    st_val = str(r.get("match_status") or "UNMATCHED")
+    tone = "green" if st_val == "MATCHED" else ("amber" if st_val == "REVIEW_REQUIRED" else "coral")
+    badge_txt = "REVIEW" if st_val == "REVIEW_REQUIRED" else st_val
+
+    sg_lbl = str(r.get("sigungu_label") or "").strip()
+    off_short = str(r.get("office_short") or "-")
+    region_txt = f"{off_short} ({sg_lbl})" if sg_lbl and sg_lbl != "미분류" else off_short
+
+    mode_raw = str(r.get("meal_mode") or "").strip()
+    if not mode_raw:
+        mode_txt = "비급식" if int(r.get("is_meal_target") or 0) == 0 else "-"
+    elif "직영" in mode_raw:
+        mode_txt = "직영"
+    elif "위탁" in mode_raw:
+        mode_txt = "위탁"
+    else:
+        mode_txt = mode_raw
+
+    stu_raw = r.get("student_count")
+    stu_txt = f"{int(stu_raw):,}명" if stu_raw not in (None, "") and int(stu_raw) > 0 else "-"
+
+    stf_raw = r.get("staff_count")
+    stf_txt = f"{int(stf_raw):,}명" if stf_raw not in (None, "") and int(stf_raw) > 0 else "-"
+
+    amt = r.get("total_amt_clean")
+    amt_korean = fmt_krw_korean(amt)
+
+    if amt is not None and int(amt) > 0:
+        pct_val = min(100, max(1, int(round(int(amt) * 100.0 / scale))))
+        full_cnt = pct_val // 10
+        rem_pct = (pct_val % 10) * 10
+        segs = []
+        for i in range(10):
+            if i < full_cnt:
+                segs.append('<span class="scm-seg10-b scm-seg10-on"></span>')
+            elif i == full_cnt and rem_pct > 0:
+                segs.append(
+                    f'<span class="scm-seg10-b scm-seg10-part" '
+                    f'style="background:linear-gradient(90deg, #2C6E49 {rem_pct}%, transparent {rem_pct}%);"></span>'
+                )
+            else:
+                segs.append('<span class="scm-seg10-b"></span>')
+        blocks = "".join(segs)
+        bar_cell = f'<div class="scm-seg10-wrap"><span class="scm-seg10">{blocks}</span><span class="scm-seg10-pct">{pct_val}%</span></div>'
+    else:
+        bar_cell = '<span style="color:#9BA39D;">-</span>'
+
+    return (
+        f'<div class="scm-table-wrap scm-t2-row-wrap">'
+        f'<table class="scm-t2-table scm-t2-row-only">{_T2_COLGROUP_HTML}<tbody>'
+        f"<tr{tr_cls}>"
+        f'<td class="code">{html.escape(str(r.get("sd_schul_code") or "-"))}</td>'
+        f'<td class="keepall scm-t2-school-name">{html.escape(str(r.get("school_name") or "-"))}</td>'
+        f'<td style="text-align:center;">{level_badge(r.get("school_level_code"))}</td>'
+        f'<td class="keepall">{html.escape(region_txt)}</td>'
+        f'<td style="text-align:center;">{html.escape(mode_txt)}</td>'
+        f'<td class="num">{stu_txt}</td>'
+        f'<td class="num">{stf_txt}</td>'
+        f'<td class="num" style="color:#8A948D;">-</td>'
+        f'<td class="num scm-t2-budget-amt">{html.escape(amt_korean)}</td>'
+        f'<td class="scm-t2-bar-cell">{bar_cell}</td>'
+        f'<td style="text-align:center;">{status_pill(badge_txt, tone)}</td>'
+        f"</tr>"
+        f"</tbody></table></div>"
+    )
 
 
 def render_explorer_table_card(

@@ -881,4 +881,49 @@ def test_v233_tab2_fixes() -> None:
     assert "scm-t2-bar-cell" in comps
     assert "align-items: center !important;" in styles
     assert "height: 1.95rem !important;" in styles
-    assert "<strong>v2.3.3</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v234_topbar_and_row_click() -> None:
+    """Verify v2.3.4 36px topbar title, clickable row HTML helper, overlay CSS, and footer."""
+    from pathlib import Path
+    from ui.components import build_explorer_row_html
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. 36px topbar title & proportional icons
+    assert "font-size: 36px !important;" in styles
+    assert 'icon_img("header_school_meal", 50' in comps
+
+    # 2. Clickable row overlay & bidirectional sync
+    assert "t2_row_btn_" in app
+    assert "st-key-t2_row_btn_" in styles
+    assert "#F7F1E7" in styles
+    assert "cursor: pointer !important;" in styles
+
+    row_html = build_explorer_row_html(
+        {
+            "schoolinfo_code": "S140001241",
+            "sd_schul_code": "8722030",
+            "school_name": "가거도초등학교",
+            "school_level_code": "02",
+            "office_short": "전남",
+            "sigungu_label": "신안군",
+            "meal_mode": "직영",
+            "is_meal_target": 1,
+            "student_count": 6,
+            "staff_count": 1,
+            "total_amt_clean": 71048,
+            "match_status": "MATCHED",
+        },
+        budget_p99=2_287_223,
+        is_active=True,
+    )
+    assert "scm-t2-row-active" in row_html
+    assert "scm-t2-bar-cell" in row_html
+    assert "width:186px;" in row_html
+    assert "가거도초등학교" in row_html
+    assert "<strong>v2.3.4</strong>" in comps

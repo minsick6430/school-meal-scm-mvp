@@ -1787,5 +1787,120 @@ GLOBAL_CSS = f"""
     transform: translateY(-2px);
   }}
 
+
+  /* ===== v2.3.4 36px Topbar Title + Full-Row Clickable Tab 2 Table ===== */
+
+  /* 1. 상단 글로벌 헤더 타이틀 -> KPI 숫자(36px)와 동일 크기 + 비례 균형 */
+  .scm-topbar {{
+    padding: 0.95rem 1.6rem !important;
+    flex-wrap: nowrap !important;
+  }}
+  .scm-topbar .scm-brand {{
+    gap: 0.9rem !important;
+    flex-wrap: nowrap !important;
+    min-width: 0 !important;
+  }}
+  .scm-topbar .scm-brand-title {{
+    font-size: 36px !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.028em !important;
+    white-space: nowrap !important;
+  }}
+  .scm-topbar .scm-version-pill {{
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    padding: 0.28rem 0.82rem !important;
+    white-space: nowrap !important;
+  }}
+  .scm-topbar .scm-cream-badge {{
+    font-size: 14.5px !important;
+    font-weight: 600 !important;
+    padding: 0.36rem 0.92rem !important;
+    white-space: nowrap !important;
+  }}
+  .scm-topbar .scm-top-meta {{
+    font-size: 14.5px !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+  }}
+
+  /* 2. 탭 2 행 전체 클릭 오버레이 (11컬럼 v2.3.3 스타일 100% 보존) */
+  div[class*="st-key-t2_rows_wrap"] [data-testid="stVerticalBlock"],
+  div[class*="st-key-t2_rows_wrap"] > div {{
+    gap: 0 !important;
+  }}
+  .scm-t2-hdr-wrap,
+  .scm-t2-row-wrap {{
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }}
+  table.scm-t2-hdr-only {{
+    margin: 0 !important;
+    border-bottom: 1px solid #E5E0D5 !important;
+  }}
+  table.scm-t2-row-only {{
+    margin: 0 !important;
+  }}
+  table.scm-t2-row-only tbody td {{
+    border-bottom: 1px solid #EFEAE0 !important;
+  }}
+  div[class*="st-key-t2_row_"] {{
+    position: relative !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }}
+  div[class*="st-key-t2_row_"] [data-testid="stMarkdownContainer"],
+  div[class*="st-key-t2_row_"] [data-testid="stMarkdownContainer"] > div {{
+    margin: 0 !important;
+    padding: 0 !important;
+  }}
+  div[class*="st-key-t2_row_"] [data-testid="stVerticalBlock"] {{
+    gap: 0 !important;
+    position: relative !important;
+  }}
+  div[class*="st-key-t2_row_"] [data-testid="element-container"]:has(button) {{
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 5 !important;
+  }}
+  div[class*="st-key-t2_row_btn_"],
+  div[class*="st-key-t2_row_btn_"] div.stButton,
+  div[class*="st-key-t2_row_btn_"] div.stButton > button {{
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    z-index: 5 !important;
+  }}
+  div[class*="st-key-t2_row_"]:hover table.scm-t2-row-only tbody tr {{
+    background-color: #FBF6EE !important;
+    cursor: pointer !important;
+  }}
+  table.scm-t2-row-only tbody tr.scm-t2-row-active,
+  div[class*="st-key-t2_row_"] table.scm-t2-row-only tbody tr.scm-t2-row-active {{
+    background-color: #F7F1E7 !important;
+  }}
+  div[class*="st-key-t2_rows_wrap"] > [data-testid="stVerticalBlock"] > [data-testid="stVerticalBlockBorderWrapper"]:last-child table.scm-t2-row-only tbody td {{
+    border-bottom: none !important;
+  }}
+
 </style>
 """

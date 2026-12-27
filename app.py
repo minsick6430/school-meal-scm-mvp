@@ -55,7 +55,9 @@ from ui.components import (
     render_regional_bars,
     get_explorer_excel_cached,
     build_page_numbers,
+    build_explorer_row_html,
     render_explorer_table_card,
+    render_explorer_table_header,
     render_school_detail_card,
     render_school_detail_card_v2,
     render_table_card,
@@ -505,16 +507,36 @@ with tab2:
 
         render_html('<div class="scm-t2-divider"></div>')
 
-        _sel_code = str(st.session_state.get("exp_detail_pick") or "")
-        render_explorer_table_card(
-            rows=matched_list,
-            total_count=res["total_count"],
-            page=cur_page,
-            page_size=PAGE_SIZE,
-            budget_p99=budget_p99,
-            include_header=False,
-            selected_code=_sel_code if _sel_code in {r["schoolinfo_code"] for r in matched_list} else None,
-        )
+        _page_codes = [r["schoolinfo_code"] for r in matched_list]
+        if _page_codes:
+            _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
+            _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
+            render_explorer_table_header()
+            with st.container(key="t2_rows_wrap"):
+                for _r in matched_list:
+                    _sc = str(_r["schoolinfo_code"])
+                    with st.container(key=f"t2_row_{_sc}"):
+                        render_html(
+                            build_explorer_row_html(
+                                _r,
+                                budget_p99=budget_p99,
+                                is_active=(_sc == _active_code),
+                            )
+                        )
+                        if st.button(" ", key=f"t2_row_btn_{_sc}", use_container_width=True):
+                            if st.session_state.get("exp_detail_pick") != _sc:
+                                st.session_state["exp_detail_pick"] = _sc
+                                st.rerun()
+        else:
+            render_explorer_table_card(
+                rows=[],
+                total_count=0,
+                page=cur_page,
+                page_size=PAGE_SIZE,
+                budget_p99=budget_p99,
+                include_header=False,
+                selected_code=None,
+            )
 
         # Bottom numeric pagination (center) + page size selector (right)
         render_html('<div class="scm-t2-divider" style="margin:0.42rem 0 0.5rem 0;"></div>')
@@ -566,6 +588,8 @@ with tab2:
             r["schoolinfo_code"]: f"{r['school_name']} ({r['office_short']} · {r['schoolinfo_code']})"
             for r in matched_list
         }
+        if st.session_state.get("exp_detail_pick") not in pick_options:
+            st.session_state["exp_detail_pick"] = pick_options[0]
         selected_sc = st.selectbox(
             "상세 보기 학교 선택",
             options=pick_options,
