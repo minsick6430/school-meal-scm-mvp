@@ -710,6 +710,11 @@ def test_v220_tab2_pagination_and_funding_helpers(tmp_path: Path) -> None:
     # 2. Funding share ratios (normal & zero/null safe)
     sh = compute_funding_shares(500, 300, 200, 0)
     assert sh["edu_pct"] == 50.0 and sh["local_pct"] == 30.0 and sh["parent_pct"] == 20.0
+    # Real case from 가거도초: 50,878 + 3,077 + 0 vs total 71,048 -> 기타 17,093 (24.1%) summing to 100.0%
+    sh_g = compute_funding_shares(50878, 3077, 0, 0, total_amt_clean=71048)
+    assert int(round(sh_g["other_amt"])) == 17093
+    assert sh_g["edu_pct"] == 71.6 and sh_g["local_pct"] == 4.3 and sh_g["other_pct"] == 24.1
+    assert round(sh_g["edu_pct"] + sh_g["local_pct"] + sh_g["parent_pct"] + sh_g["other_pct"], 1) == 100.0
     sh0 = compute_funding_shares(None, 0, None, 0)
     assert sh0["total"] == 0.0 and sh0["edu_pct"] == 0.0
 

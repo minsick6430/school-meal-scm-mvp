@@ -273,43 +273,46 @@ with tab1:
 
 
 # ---------------------------------------------------------------------------
-# Tab 2: 전국 학교 탐색 (v2.2.0 approved mockup redesign — real DB columns only)
+# Tab 2: 전국 학교 탐색 (v2.2.1 .st-key-* fix, inline labels, CSV in header)
 # ---------------------------------------------------------------------------
 def _render_t2_segmented(
     label: str,
     options: Sequence[tuple[str, str]],
     state_key: str,
+    key_prefix: str,
+    track_key: str,
     default_value: str = "ALL",
 ) -> str:
-    """Cream-track segmented control with white active pill (never truncates labels)."""
+    """Inline-label cream-track segmented control styled via direct .st-key-* selectors."""
     if state_key not in st.session_state:
         st.session_state[state_key] = default_value
     valid_keys = {k for k, _ in options}
     if st.session_state[state_key] not in valid_keys:
         st.session_state[state_key] = default_value
 
-    render_html(f'<div class="scm-t2-seg-label">{html.escape(label)}</div>')
-    current = st.session_state[state_key]
-    with st.container():
-        render_html('<div class="scm-t2-seg-anchor" style="display:none;"></div>')
-        cols = st.columns(len(options), gap="small")
-        for idx, (val, text) in enumerate(options):
-            is_active = current == val
-            if cols[idx].button(
-                text,
-                key=f"{state_key}_seg_{val}",
-                type="primary" if is_active else "secondary",
-                use_container_width=True,
-            ):
-                if st.session_state[state_key] != val:
-                    st.session_state[state_key] = val
-                    st.session_state["exp_page"] = 1
-                    st.rerun()
+    lbl_col, trk_col = st.columns([0.19, 0.81], gap="small")
+    with lbl_col:
+        render_html(f'<div class="scm-t2-seg-inline-lbl">{html.escape(label)}</div>')
+    with trk_col:
+        current = st.session_state[state_key]
+        with st.container(key=track_key):
+            cols = st.columns(len(options), gap="small")
+            for idx, (val, text) in enumerate(options):
+                is_active = current == val
+                if cols[idx].button(
+                    text,
+                    key=f"{key_prefix}_{val}",
+                    type="primary" if is_active else "secondary",
+                    use_container_width=True,
+                ):
+                    if st.session_state[state_key] != val:
+                        st.session_state[state_key] = val
+                        st.session_state["exp_page"] = 1
+                        st.rerun()
     return str(st.session_state[state_key])
 
 
 with tab2:
-    # Ensure filter defaults exist
     for _k, _v in [
         ("exp_office", "ALL"),
         ("exp_level", "ALL"),
@@ -320,12 +323,11 @@ with tab2:
         if _k not in st.session_state:
             st.session_state[_k] = _v
 
-    # Compute current filtered total before rendering badge (cheap cached lookup)
     _q_prev = str(st.session_state.get("exp_search_query", "") or "")
     PAGE_SIZE = 15
 
+    # 1. Single White Filter Card
     with st.container(border=True):
-        # Top row: title + live badge | compact search input
         h_left, h_right = st.columns([1.45, 1.0], gap="medium")
         with h_left:
             _preview_res = search_schools(
@@ -360,8 +362,8 @@ with tab2:
 
         render_html('<div class="scm-t2-divider"></div>')
 
-        # Middle row: 시도교육청 label | compact 2-row chip grid (9 cols × 2 rows = 18)
-        off_lbl_col, off_grid_col = st.columns([0.11, 0.89], gap="small")
+        # 시도교육청: left label + compact left-aligned 2-row chip grid (t2_sido_*)
+        off_lbl_col, off_grid_col = st.columns([0.10, 0.90], gap="small")
         with off_lbl_col:
             render_html('<div class="scm-t2-row-label">시도교육청</div>')
         with off_grid_col:
@@ -369,51 +371,51 @@ with tab2:
                 (r["atpt_code"], str(r["short_name"]))
                 for r in regional_rows
             ]
-            with st.container():
-                render_html('<div class="scm-t2-chips-anchor" style="display:none;"></div>')
-                cur_off = st.session_state["exp_office"]
-                for row_start in range(0, len(office_chips), 9):
-                    chunk = office_chips[row_start : row_start + 9]
-                    chip_cols = st.columns(9, gap="small")
-                    for ci, (val, label_txt) in enumerate(chunk):
-                        if chip_cols[ci].button(
-                            label_txt,
-                            key=f"exp_office_chip_{val}",
-                            type="primary" if cur_off == val else "secondary",
-                            use_container_width=True,
-                        ):
-                            if st.session_state["exp_office"] != val:
-                                st.session_state["exp_office"] = val
-                                st.session_state["exp_page"] = 1
-                                st.rerun()
+            cur_off = st.session_state["exp_office"]
+            for row_start in range(0, len(office_chips), 9):
+                chunk = office_chips[row_start : row_start + 9]
+                chip_cols = st.columns(9, gap="small")
+                for ci, (val, label_txt) in enumerate(chunk):
+                    if chip_cols[ci].button(
+                        label_txt,
+                        key=f"t2_sido_{val}",
+                        type="primary" if cur_off == val else "secondary",
+                        use_container_width=True,
+                    ):
+                        if st.session_state["exp_office"] != val:
+                            st.session_state["exp_office"] = val
+                            st.session_state["exp_page"] = 1
+                            st.rerun()
 
         render_html('<div class="scm-t2-divider"></div>')
 
-        # Bottom row: 3 cream-track segmented controls (학교급 / 급식방식 / 매칭)
-        seg1, seg2, seg3 = st.columns([0.98, 1.18, 1.18], gap="medium")
+        # Bottom row: 3 inline-label cream-track segmented controls (t2_lvl_* / t2_meal_* / t2_match_*)
+        seg1, seg2, seg3 = st.columns([0.96, 1.12, 1.18], gap="medium")
         with seg1:
             sel_level = _render_t2_segmented(
                 "학교급",
                 [("ALL", "전체"), ("02", "초"), ("03", "중"), ("04", "고"), ("25", "코드 25")],
                 state_key="exp_level",
-                default_value="ALL",
+                key_prefix="t2_lvl",
+                track_key="t2_track_lvl",
             )
         with seg2:
             sel_mode = _render_t2_segmented(
                 "급식방식",
                 [("ALL", "전체"), ("직영", "직영"), ("위탁", "위탁"), ("공동조리", "공동조리"), ("비급식", "비급식")],
                 state_key="exp_mode",
-                default_value="ALL",
+                key_prefix="t2_meal",
+                track_key="t2_track_meal",
             )
         with seg3:
             sel_match = _render_t2_segmented(
                 "매칭",
                 [("ALL", "전체"), ("MATCHED", "MATCHED"), ("UNMATCHED", "UNMATCHED"), ("REVIEW_REQUIRED", "REVIEW")],
                 state_key="exp_match",
-                default_value="ALL",
+                key_prefix="t2_match",
+                track_key="t2_track_match",
             )
 
-    # Reset page when search query changes
     if st.session_state.get("exp_last_query", "") != q_text:
         st.session_state["exp_last_query"] = q_text
         st.session_state["exp_page"] = 1
@@ -437,70 +439,97 @@ with tab2:
     )
     matched_list = res["rows"]
     budget_p99 = int(res.get("budget_p99") or 1)
+    start_idx = ((cur_page - 1) * PAGE_SIZE) + 1 if res["total_count"] > 0 else 0
+    end_idx = min(res["total_count"], start_idx + len(matched_list) - 1) if res["total_count"] > 0 else 0
 
-    render_explorer_table_card(
-        rows=matched_list,
-        total_count=res["total_count"],
-        page=cur_page,
-        page_size=PAGE_SIZE,
-        budget_p99=budget_p99,
-    )
-
-    # Pagination controls + CSV download
-    p_prev, p_info, p_next, p_sp, p_dl = st.columns([0.11, 0.24, 0.11, 0.36, 0.18], gap="small")
-    with p_prev:
-        if st.button("이전", key="exp_page_prev", disabled=(cur_page <= 1), use_container_width=True):
-            st.session_state["exp_page"] = max(1, cur_page - 1)
-            st.rerun()
-    with p_info:
-        render_html(f'<div class="scm-t2-page-info"><strong>{cur_page:,}</strong> / {total_pages:,} 페이지</div>')
-    with p_next:
-        if st.button("다음", key="exp_page_next", disabled=(cur_page >= total_pages), use_container_width=True):
-            st.session_state["exp_page"] = min(total_pages, cur_page + 1)
-            st.rerun()
-    with p_dl:
-        import csv as _csv
-        import io as _io
-
-        def _build_filtered_csv() -> bytes:
-            all_res = search_schools(
-                office=sel_office,
-                level_code=sel_level,
-                meal_mode=sel_mode,
-                match_status=sel_match,
-                query=q_text,
-                limit=20000,
-                offset=0,
-                db_path=DB_PATH,
+    # 2. White Paginated Table Card (CSV download button inside upper-right header!)
+    with st.container(border=True):
+        th_l, th_r = st.columns([0.84, 0.16], gap="small")
+        with th_l:
+            sub_txt = (
+                f"필터 결과 총 {res['total_count']:,}개교 중 {start_idx:,}–{end_idx:,}행 표시 · 결산 미니 바 기준: 상위 99% ({budget_p99:,}천원)"
+                if res["total_count"] > 0
+                else "조건을 조정해 다시 검색하세요"
             )
-            buf = _io.StringIO()
-            w = _csv.writer(buf)
-            w.writerow(["정보공시코드", "NEIS코드", "학교명", "학교급코드", "교육청", "지역", "급식방식", "2025결산(천원)", "매칭상태"])
-            for rr in all_res["rows"]:
-                w.writerow([
-                    rr.get("schoolinfo_code") or "",
-                    rr.get("sd_schul_code") or "",
-                    rr.get("school_name") or "",
-                    rr.get("school_level_code") or "",
-                    rr.get("office_short") or "",
-                    rr.get("region_patched") or "",
-                    rr.get("meal_mode") or "",
-                    rr.get("total_amt_clean") if rr.get("total_amt_clean") is not None else "",
-                    rr.get("match_status") or "",
-                ])
-            return buf.getvalue().encode("utf-8-sig")
+            render_html(
+                f"""
+                <div style="padding-top:2px;">
+                  <div class="scm-t2-card-title-row">
+                    <span class="scm-t2-card-title">전국 학교 브리지 목록</span>
+                    {status_pill(f"총 {res['total_count']:,}개교", "green" if res["total_count"] > 0 else "gray")}
+                  </div>
+                  <div class="scm-t2-card-sub">{html.escape(sub_txt)}</div>
+                </div>
+                """
+            )
+        with th_r:
+            import csv as _csv
+            import io as _io
 
-        st.download_button(
-            label="CSV 다운로드",
-            data=_build_filtered_csv() if res["total_count"] > 0 else b"",
-            file_name="school_meal_explorer.csv",
-            mime="text/csv",
-            disabled=(res["total_count"] == 0),
-            use_container_width=True,
-            key="exp_csv_dl",
+            def _build_filtered_csv() -> bytes:
+                all_res = search_schools(
+                    office=sel_office,
+                    level_code=sel_level,
+                    meal_mode=sel_mode,
+                    match_status=sel_match,
+                    query=q_text,
+                    limit=20000,
+                    offset=0,
+                    db_path=DB_PATH,
+                )
+                buf = _io.StringIO()
+                w = _csv.writer(buf)
+                w.writerow(["정보공시코드", "NEIS코드", "학교명", "학교급코드", "교육청", "지역", "급식방식", "2025결산(천원)", "매칭상태"])
+                for rr in all_res["rows"]:
+                    w.writerow([
+                        rr.get("schoolinfo_code") or "",
+                        rr.get("sd_schul_code") or "",
+                        rr.get("school_name") or "",
+                        rr.get("school_level_code") or "",
+                        rr.get("office_short") or "",
+                        rr.get("region_patched") or "",
+                        rr.get("meal_mode") or "",
+                        rr.get("total_amt_clean") if rr.get("total_amt_clean") is not None else "",
+                        rr.get("match_status") or "",
+                    ])
+                return buf.getvalue().encode("utf-8-sig")
+
+            st.download_button(
+                label="CSV 다운로드",
+                data=_build_filtered_csv() if res["total_count"] > 0 else b"",
+                file_name="school_meal_explorer.csv",
+                mime="text/csv",
+                disabled=(res["total_count"] == 0),
+                use_container_width=True,
+                key="t2_csv_dl",
+            )
+
+        render_html('<div class="scm-t2-divider"></div>')
+
+        render_explorer_table_card(
+            rows=matched_list,
+            total_count=res["total_count"],
+            page=cur_page,
+            page_size=PAGE_SIZE,
+            budget_p99=budget_p99,
+            include_header=False,
         )
 
-    # 3-Column Horizontal Detail Drilldown Card
+        # Compact centered 1-line pagination bar inside table card footer
+        render_html('<div class="scm-t2-divider" style="margin:0.4rem 0 0.48rem 0;"></div>')
+        _sp1, p_prev, p_info, p_next, _sp2 = st.columns([0.33, 0.09, 0.16, 0.09, 0.33], gap="small")
+        with p_prev:
+            if st.button("이전", key="t2_pg_prev", disabled=(cur_page <= 1), use_container_width=True):
+                st.session_state["exp_page"] = max(1, cur_page - 1)
+                st.rerun()
+        with p_info:
+            render_html(f'<div class="scm-t2-page-info"><strong>{cur_page:,}</strong> / {total_pages:,} 페이지</div>')
+        with p_next:
+            if st.button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=True):
+                st.session_state["exp_page"] = min(total_pages, cur_page + 1)
+                st.rerun()
+
+    # 3. 3-Column Horizontal Detail Drilldown Card
     if matched_list:
         pick_options = [r["schoolinfo_code"] for r in matched_list]
         pick_labels = {

@@ -605,20 +605,35 @@ def compute_funding_shares(
     local_amt: Any,
     parent_amt: Any,
     other_amt: Any = 0,
+    total_amt_clean: Any = None,
 ) -> dict[str, float]:
-    """Compute safe funding mix percentages (%) for detail stacked bar."""
+    """Compute safe funding mix percentages (%) summing to 100%, deriving 기타 if total exceeds parts."""
     e = max(0.0, float(edu_amt or 0))
     l = max(0.0, float(local_amt or 0))
     p = max(0.0, float(parent_amt or 0))
-    o = max(0.0, float(other_amt or 0))
-    total = e + l + p + o
+    o_raw = max(0.0, float(other_amt or 0))
+    parts_sum = e + l + p
+    tot_clean = max(0.0, float(total_amt_clean)) if total_amt_clean not in (None, "") else 0.0
+    o = max(o_raw, tot_clean - parts_sum) if tot_clean > 0 else o_raw
+    total = parts_sum + o
     if total <= 0:
-        return {"edu_pct": 0.0, "local_pct": 0.0, "parent_pct": 0.0, "other_pct": 0.0, "total": 0.0}
+        return {
+            "edu_amt": 0.0, "local_amt": 0.0, "parent_amt": 0.0, "other_amt": 0.0,
+            "edu_pct": 0.0, "local_pct": 0.0, "parent_pct": 0.0, "other_pct": 0.0, "total": 0.0,
+        }
+    e_pct = round(e * 100.0 / total, 1)
+    l_pct = round(l * 100.0 / total, 1)
+    p_pct = round(p * 100.0 / total, 1)
+    o_pct = max(0.0, round(100.0 - e_pct - l_pct - p_pct, 1)) if o > 0 else 0.0
     return {
-        "edu_pct": round(e * 100.0 / total, 1),
-        "local_pct": round(l * 100.0 / total, 1),
-        "parent_pct": round(p * 100.0 / total, 1),
-        "other_pct": round(o * 100.0 / total, 1),
+        "edu_amt": e,
+        "local_amt": l,
+        "parent_amt": p,
+        "other_amt": o,
+        "edu_pct": e_pct,
+        "local_pct": l_pct,
+        "parent_pct": p_pct,
+        "other_pct": o_pct,
         "total": total,
     }
 

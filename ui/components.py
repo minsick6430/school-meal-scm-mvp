@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.2.0</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.2.1</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -463,6 +463,7 @@ def render_explorer_table_card(
     page_size: int,
     budget_p99: int,
     empty_text: str = "선택한 필터 조건에 일치하는 학교가 없습니다.",
+    include_header: bool = True,
 ) -> None:
     """Tab 2 paginated school bridge table with level badges, keep-all region, and inline budget bars."""
     start_idx = ((page - 1) * page_size) + 1 if total_count > 0 else 0
@@ -509,14 +510,14 @@ def render_explorer_table_card(
             '<div class="scm-table-wrap">'
             '<table class="scm-t2-table">'
             "<colgroup>"
-            '<col style="width:116px;">'
-            '<col style="width:94px;">'
-            '<col style="width:17%;">'
-            '<col style="width:74px;">'
+            '<col style="width:112px;">'
+            '<col style="width:90px;">'
             '<col style="width:22%;">'
-            '<col style="width:104px;">'
+            '<col style="width:70px;">'
+            '<col style="width:20%;">'
+            '<col style="width:88px;">'
             '<col style="width:15%;">'
-            '<col style="width:108px;">'
+            '<col style="width:104px;">'
             "</colgroup>"
             "<thead><tr>"
             "<th>정보공시 코드</th>"
@@ -539,20 +540,23 @@ def render_explorer_table_card(
         if total_count > 0
         else "조건을 조정해 다시 검색하세요"
     )
-    render_html(
-        f"""
-        <div class="scm-card" style="margin-bottom:0.65rem;">
-          <div class="scm-card-head">
-            <div>
-              <div class="scm-card-title">전국 학교 브리지 목록</div>
-              <div class="scm-card-sub">{html.escape(sub_txt)}</div>
+    if include_header:
+        render_html(
+            f"""
+            <div class="scm-card" style="margin-bottom:0.65rem;">
+              <div class="scm-card-head">
+                <div>
+                  <div class="scm-card-title">전국 학교 브리지 목록</div>
+                  <div class="scm-card-sub">{html.escape(sub_txt)}</div>
+                </div>
+                {status_pill(f"총 {total_count:,}개교", "green" if total_count > 0 else "gray")}
+              </div>
+              {table_html}
             </div>
-            {status_pill(f"총 {total_count:,}개교", "green" if total_count > 0 else "gray")}
-          </div>
-          {table_html}
-        </div>
-        """
-    )
+            """
+        )
+    else:
+        render_html(table_html)
 
 
 def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
@@ -570,33 +574,44 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
     e_val = max(0.0, float(edu_amt or 0))
     l_val = max(0.0, float(loc_amt or 0))
     p_val = max(0.0, float(par_amt or 0))
-    o_val = max(0.0, float(oth_amt or 0))
+    o_raw = max(0.0, float(oth_amt or 0))
+    tot_num = max(0.0, float(tot_clean)) if tot_clean not in (None, "") else 0.0
+    o_val = max(o_raw, tot_num - (e_val + l_val + p_val)) if tot_num > 0 else o_raw
     fund_sum = e_val + l_val + p_val + o_val
 
+    other_row_html = ""
     if fund_sum > 0:
         e_pct = round(e_val * 100.0 / fund_sum, 1)
         l_pct = round(l_val * 100.0 / fund_sum, 1)
         p_pct = round(p_val * 100.0 / fund_sum, 1)
-        o_pct = max(0.0, round(100.0 - e_pct - l_pct - p_pct, 1))
+        o_pct = max(0.0, round(100.0 - e_pct - l_pct - p_pct, 1)) if o_val > 0 else 0.0
         segs = []
         if e_pct > 0:
-            segs.append(f'<div class="scm-fund-seg scm-fund-edu" style="width:{e_pct}%;">{f"{e_pct:.0f}%" if e_pct >= 12 else ""}</div>')
+            segs.append(f'<div class="scm-fund-seg scm-fund-edu" style="width:{e_pct}%;">{f"{e_pct:.1f}%" if e_pct >= 12 else ""}</div>')
         if l_pct > 0:
-            segs.append(f'<div class="scm-fund-seg scm-fund-loc" style="width:{l_pct}%;">{f"{l_pct:.0f}%" if l_pct >= 12 else ""}</div>')
+            segs.append(f'<div class="scm-fund-seg scm-fund-loc" style="width:{l_pct}%;">{f"{l_pct:.1f}%" if l_pct >= 12 else ""}</div>')
         if p_pct > 0:
-            segs.append(f'<div class="scm-fund-seg scm-fund-par" style="width:{p_pct}%;">{f"{p_pct:.0f}%" if p_pct >= 12 else ""}</div>')
-        if o_pct >= 0.5:
-            segs.append(f'<div class="scm-fund-seg scm-fund-oth" style="width:{o_pct}%;"></div>')
+            segs.append(f'<div class="scm-fund-seg scm-fund-par" style="width:{p_pct}%;">{f"{p_pct:.1f}%" if p_pct >= 12 else ""}</div>')
+        if o_val > 0 and o_pct > 0:
+            segs.append(f'<div class="scm-fund-seg scm-fund-oth" style="width:{o_pct}%;">{f"{o_pct:.1f}%" if o_pct >= 12 else ""}</div>')
+        other_legend = (
+            f'<span><span class="scm-fund-dot" style="background:#94A3B8;"></span>기타 {o_pct:.1f}%</span>'
+            if o_val > 0 and o_pct > 0
+            else ""
+        )
         fund_bar_html = (
             f'<div class="scm-fund-bar">{"".join(segs)}</div>'
             '<div class="scm-fund-legend">'
             f'<span><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청 {e_pct:.1f}%</span>'
             f'<span><span class="scm-fund-dot" style="background:{SAGE_GREEN};"></span>지자체 {l_pct:.1f}%</span>'
             f'<span><span class="scm-fund-dot" style="background:{BRONZE};"></span>보호자 {p_pct:.1f}%</span>'
+            f"{other_legend}"
             "</div>"
         )
+        if o_val > 0:
+            other_row_html = f'<div class="scm-kv"><span class="scm-kv-k">기타 지원</span><span class="scm-kv-v">{fmt_num(int(round(o_val)))} ({o_pct:.1f}%)</span></div>'
     else:
-        e_pct = l_pct = p_pct = 0.0
+        e_pct = l_pct = p_pct = o_pct = 0.0
         fund_bar_html = (
             '<div class="scm-fund-bar"></div>'
             f'<div class="scm-fund-legend" style="color:{MUTED_TEXT};">결산 재원 내역 없음(비급식·미제출)</div>'
@@ -631,6 +646,7 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
               <div class="scm-kv"><span class="scm-kv-k">교육청 지원</span><span class="scm-kv-v">{_amt_with_pct(edu_amt, e_pct)}</span></div>
               <div class="scm-kv"><span class="scm-kv-k">지자체 지원</span><span class="scm-kv-v">{_amt_with_pct(loc_amt, l_pct)}</span></div>
               <div class="scm-kv"><span class="scm-kv-k">보호자 부담</span><span class="scm-kv-v">{_amt_with_pct(par_amt, p_pct)}</span></div>
+              {other_row_html}
               <div class="scm-kv"><span class="scm-kv-k">정제 결산 총액</span><span class="scm-kv-v">{fmt_num(tot_clean)}</span></div>
             </div>
             <div class="scm-detail-box">
