@@ -926,4 +926,31 @@ def test_v234_topbar_and_row_click() -> None:
     assert "scm-t2-bar-cell" in row_html
     assert "width:186px;" in row_html
     assert "가거도초등학교" in row_html
-    assert "<strong>v2.3.4</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v235_tab2_detail_and_zero_gap() -> None:
+    """Verify v2.3.5 single-card detail drilldown, dropdown removal, zero row gap CSS, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Dropdown removed
+    assert "상세 보기 학교 선택" not in app
+
+    # 2. Zero-gap CSS rules for clickable rows
+    assert "row-gap: 0 !important;" in styles
+    assert "margin-top: -1px !important;" in styles
+
+    # 3. Single white 3-col detail card with vertical dividers & no hardcoded mock values
+    assert "scm-d2-col-mid" in styles
+    assert "height: 48px;" in styles
+    assert "선택 상세 데이터" in comps
+    assert "scm-d2-chips" in comps
+    for fake in ["1946년", "위생등급", "전남 SCM 허브", "192일"]:
+        assert fake not in comps
+
+    # 4. Footer v2.3.5
+    assert "<strong>v2.3.5</strong>" in comps

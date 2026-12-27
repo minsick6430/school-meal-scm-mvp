@@ -1902,5 +1902,235 @@ GLOBAL_CSS = f"""
     border-bottom: none !important;
   }}
 
+
+  /* ===== v2.3.5 Zero-Gap Table Rows + 1:1 Single-Card Detail Drilldown ===== */
+
+  /* 1. 탐색 목록 행 사이 Streamlit 기본 gap 완전 제거 (1px 헤어라인만 유지) */
+  div[class*="st-key-t2_table_card"] [data-testid="stVerticalBlock"],
+  div[class*="st-key-t2_rows_wrap"],
+  div[class*="st-key-t2_rows_wrap"] [data-testid="stVerticalBlock"],
+  div[class*="st-key-t2_rows_wrap"] [data-testid="stVerticalBlockBorderWrapper"],
+  div[class*="st-key-t2_rows_wrap"] [data-testid="stElementContainer"],
+  div[class*="st-key-t2_rows_wrap"] [data-testid="element-container"],
+  div[class*="st-key-t2_row_"],
+  div[class*="st-key-t2_row_"] [data-testid="stVerticalBlock"],
+  div[class*="st-key-t2_row_"] [data-testid="stElementContainer"],
+  div[class*="st-key-t2_row_"] [data-testid="element-container"],
+  div[class*="st-key-t2_row_"] [data-testid="stMarkdownContainer"] {{
+    gap: 0 !important;
+    row-gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }}
+  div[class*="st-key-t2_rows_wrap"] {{
+    margin-top: -1px !important;
+  }}
+  div[class*="st-key-t2_row_"] [data-testid="stElementContainer"]:has(button),
+  div[class*="st-key-t2_row_"] [data-testid="element-container"]:has(button) {{
+    position: absolute !important;
+    inset: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 5 !important;
+  }}
+  div[class*="st-key-t2_row_btn_"] {{
+    position: absolute !important;
+    inset: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }}
+  table.scm-t2-hdr-only {{
+    display: table !important;
+    margin-bottom: 0 !important;
+  }}
+  table.scm-t2-row-only {{
+    display: table !important;
+    margin: 0 !important;
+  }}
+  div[class*="st-key-t2_row_"] table.scm-t2-row-only tbody td {{
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    border-bottom: 1px solid #EFECE5 !important;
+  }}
+  div[class*="st-key-t2_rows_wrap"] > div > div:last-child table.scm-t2-row-only tbody td {{
+    border-bottom: none !important;
+  }}
+
+  /* 2. 하단 상세 드릴다운 단일 화이트 카드 (시안 image_7974c4.jpg 1:1) */
+  .scm-d2-card {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-radius: 14px !important;
+    padding: 1.05rem 1.35rem 1.2rem 1.35rem !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+    margin-top: 0.75rem !important;
+  }}
+  .scm-d2-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid #EFECE5;
+    margin-bottom: 0.95rem;
+  }}
+  .scm-d2-head-l {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }}
+  .scm-d2-title {{
+    font-size: 16.5px;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    letter-spacing: -0.02em;
+  }}
+  .scm-d2-soft-tag {{
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.62rem;
+    border-radius: 999px;
+    background: #F1EFEA;
+    color: #6B665D;
+    font-size: 11.5px;
+    font-weight: 500;
+  }}
+  .scm-d2-grid {{
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 1fr;
+    gap: 0;
+  }}
+  .scm-d2-col {{
+    padding: 0 1.1rem;
+  }}
+  .scm-d2-col:first-child {{
+    padding-left: 0;
+  }}
+  .scm-d2-col:last-child {{
+    padding-right: 0;
+  }}
+  .scm-d2-col-mid {{
+    border-left: 1px solid #EFECE5;
+    border-right: 1px solid #EFECE5;
+  }}
+  .scm-d2-col-title {{
+    font-size: 13.5px;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    margin-bottom: 0.68rem;
+    letter-spacing: -0.015em;
+  }}
+  .scm-d2-chips {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }}
+  .scm-d2-chip {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: #F6F3EC;
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-width: 0;
+  }}
+  .scm-d2-ck {{
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #777268;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }}
+  .scm-d2-cv {{
+    font-size: 12px;
+    font-weight: 600;
+    color: {SLATE_TEXT};
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .scm-d2-mode-pill {{
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }}
+  .scm-d2-mode-green {{ background: #E3F0E6; color: #2C6E49; }}
+  .scm-d2-mode-amber {{ background: #F5ECD9; color: #8A5B0A; }}
+  .scm-d2-mode-gray  {{ background: #EAE6DE; color: #5C5850; }}
+
+  /* 중앙 스택 바 (높이 48px, 2줄 라벨) */
+  .scm-d2-bar {{
+    display: flex;
+    width: 100%;
+    height: 48px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #F1EDE5;
+    margin-bottom: 0.78rem;
+  }}
+  .scm-d2-bar-empty {{
+    border: 1px dashed #D8D2C6;
+    background: #FAF8F4;
+  }}
+  .scm-d2-seg {{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    text-align: center;
+    padding: 0 6px;
+    line-height: 1.2;
+    overflow: hidden;
+  }}
+  .scm-d2-seg-top {{
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }}
+  .scm-d2-seg-sub {{
+    font-size: 10.5px;
+    font-weight: 500;
+    opacity: 0.94;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }}
+  .scm-d2-legend-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+  }}
+  .scm-d2-leg {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+  }}
+  .scm-d2-leg-k {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #5F5B53;
+    font-weight: 500;
+    white-space: nowrap;
+  }}
+  .scm-d2-leg-v {{
+    color: {SLATE_TEXT};
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+
 </style>
 """

@@ -581,21 +581,12 @@ with tab2:
                 st.session_state["exp_page"] = 1
                 st.rerun()
 
-    # 3. 3-Column Horizontal Detail Drilldown Card
+    # 3. Single White 3-Column Detail Drilldown Card (synced directly with clicked table row)
     if matched_list:
         pick_options = [r["schoolinfo_code"] for r in matched_list]
-        pick_labels = {
-            r["schoolinfo_code"]: f"{r['school_name']} ({r['office_short']} · {r['schoolinfo_code']})"
-            for r in matched_list
-        }
         if st.session_state.get("exp_detail_pick") not in pick_options:
             st.session_state["exp_detail_pick"] = pick_options[0]
-        selected_sc = st.selectbox(
-            "상세 보기 학교 선택",
-            options=pick_options,
-            format_func=lambda k: pick_labels.get(k, k),
-            key="exp_detail_pick",
-        )
+        selected_sc = str(st.session_state["exp_detail_pick"])
         detail = get_school_detail(selected_sc, DB_PATH)
         if detail:
             render_school_detail_card_v2(detail)
