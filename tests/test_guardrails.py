@@ -210,3 +210,381 @@ def test_raw_korean_csv_autodiscovery_and_guardrails(tmp_path: Path) -> None:
         assert audit_cnt == 1
     finally:
         conn.close()
+
+
+def test_fetch_neis_v110_features(tmp_path: Path, monkeypatch=None) -> None:
+    """Verify v1.1.0 verified6 preset, pagination, INFO-200 multi-day expansion, and dry-run key masking."""
+    import json
+    import os
+    from etl.fetch_neis import (
+        VERIFIED6_SCHOOLS,
+        NeisReadOnlyClient,
+        iter_yyyymmdd,
+        run_batch,
+        sync_school_range,
+    )
+
+    # 1. Exact verified6 codes
+    expected = {
+        ("J10", "7530112"),
+        ("J10", "7621034"),
+        ("J10", "7631209"),
+        ("J10", "7530977"),
+        ("B10", "7061086"),
+        ("P10", "8321090"),
+    }
+    actual = {(s["atpt_code"], s["sd_schul_code"]) for s in VERIFIED6_SCHOOLS}
+    assert actual == expected and len(VERIFIED6_SCHOOLS) == 6
+
+    # 2. Pagination across 2 pages (page_size=2, total_count=3)
+    client = NeisReadOnlyClient(page_size=2, max_pages=5, pause_sec=0.0)
+    calls = []
+
+    def fake_get_page(endpoint, params, p_index):
+        calls.append(p_index)
+        if p_index == 1:
+            return ("INFO-000", [{"id": 1}, {"id": 2}], 3)
+        return ("INFO-000", [{"id": 3}], 3)
+
+    client._get_page = fake_get_page
+    code, rows = client._get("mealServiceDietInfo", {})
+    assert code == "INFO-000" and len(rows) == 3 and calls == [1, 2]
+
+    # 3. INFO-200 full date-range expansion (5 dates: 20261116..20261120)
+    assert len(iter_yyyymmdd("20261116", "20261120")) == 5
+
+    class FakeClient:
+        def fetch_school_info(self, atpt_code, sd_schul_code):
+            return ("INFO-000", [{"ORG_RDNZC": " 04400 "}])
+
+        def fetch_schedule(self, atpt_code, sd_schul_code, from_ymd, to_ymd):
+            return ("INFO-200", [])
+
+        def fetch_meals(self, atpt_code, sd_schul_code, from_ymd, to_ymd):
+            return ("INFO-200", [])
+
+    db_file = tmp_path / "test_neis_info200.db"
+    res = sync_school_range("B10", "7061086", "20261116", "20261120", db_path=db_file, pause_sec=0.0, client=FakeClient())
+    assert res["status"] == "SUCCESS"
+    assert res["info200_dates_expanded"] == 5
+    conn = get_connection(db_file)
+    try:
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM fact_schedule_daily WHERE neis_code='7061086' AND api_result_code='INFO-200' AND is_normal_school_day=1"
+        ).fetchone()[0]
+        assert cnt == 5
+    finally:
+        conn.close()
+
+    # 4. --dry-run masking (never leaks key value)
+    sentinel = "SUPER_SECRET_SENTINEL_KEY_999"
+    old_val = os.environ.get("NEIS_MEAL_KEY")
+    os.environ["NEIS_MEAL_KEY"] = sentinel
+    try:
+        dry = run_batch(VERIFIED6_SCHOOLS, "20261116", "20261122", db_path=db_file, dry_run=True)
+        dumped = json.dumps(dry, ensure_ascii=False)
+        assert dry["status"] == "DRY_RUN"
+        assert dry["env_keys"]["NEIS_MEAL_KEY"] == "SET"
+        assert sentinel not in dumped
+    finally:
+        if old_val is None:
+            os.environ.pop("NEIS_MEAL_KEY", None)
+        else:
+            os.environ["NEIS_MEAL_KEY"] = old_val
+
+
+def test_build_school_bridge_pipeline(tmp_path: Path) -> None:
+    """Verify deterministic 4-stage matching, migration, review CSV, ORG_RDNZC trim, verified6, and dry-run masking."""
+    import csv
+    import json
+    import os
+    from etl.build_school_bridge import (
+        apply_bridge_updates,
+        build_bridge,
+        check_verified6_matches,
+        ensure_bridge_columns,
+        ensure_edu_offices_seeded,
+        match_schools_deterministic,
+        write_review_csv,
+    )
+
+    db_file = tmp_path / "bridge_test.db"
+    review_csv = tmp_path / "bridge_review.csv"
+    conn = get_connection(db_file)
+    init_schema(conn)
+    added = ensure_bridge_columns(conn)
+    assert "match_status" in added and "neis_org_rdnzc" in added
+    # Re-running migration is idempotent
+    assert ensure_bridge_columns(conn) == []
+    ensure_edu_offices_seeded(conn)
+
+    # Seed DB schools:
+    # - Duplicate name in J10 resolved via Pass 1 region token
+    # - Pass 2 unique 2-key (region missing)
+    # - Pass 3 normalized name preserving 분교장
+    # - Ambiguous 2-to-2 duplicate -> REVIEW_REQUIRED
+    # - Unmatched school -> UNMATCHED
+    # - Code 25 preserved (is_meal_target=0)
+    db_seed = [
+        ("SC1", "J10", "중앙초등학교", "02", 1, "경기도교육청", "경기 수원시"),
+        ("SC2", "J10", "중앙초등학교", "02", 1, "경기도교육청", "경기 성남시"),
+        ("SC3", "J10", "이천고등학교", "04", 1, "경기도교육청", None),
+        ("SC4", "P10", "상산 고등학교", "04", 1, "전북특별자치도교육청", "전북 전주시"),
+        ("SC5", "B10", "동일초등학교", "02", 1, "서울특별시교육청", None),
+        ("SC6", "B10", "동일초등학교", "02", 1, "서울특별시교육청", None),
+        ("SC7", "J10", "없는학교", "03", 1, "경기도교육청", "경기 고양시"),
+        ("SC8", "B10", "부설방송통신중학교", "25", 0, "서울특별시교육청", "서울"),
+    ]
+    conn.executemany(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, school_name, school_level_code, is_meal_target, ju_org_nm, region_patched
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        db_seed,
+    )
+    conn.commit()
+
+    neis_rows = [
+        {"ATPT_OFCDC_SC_CODE": "J10", "SD_SCHUL_CODE": "1000001", "SCHUL_NM": "중앙초등학교", "SCHUL_KND_SC_NM": "초등학교", "ORG_RDNMA": "경기도 수원시 장안구", "ORG_RDNZC": " 16200  "},
+        {"ATPT_OFCDC_SC_CODE": "J10", "SD_SCHUL_CODE": "1000002", "SCHUL_NM": "중앙초등학교", "SCHUL_KND_SC_NM": "초등학교", "ORG_RDNMA": "경기도 성남시 분당구", "ORG_RDNZC": "13500 "},
+        {"ATPT_OFCDC_SC_CODE": "J10", "SD_SCHUL_CODE": "7530112", "SCHUL_NM": "이천고등학교", "SCHUL_KND_SC_NM": "고등학교", "ORG_RDNMA": "경기도 이천시", "ORG_RDNZC": "17300"},
+        {"ATPT_OFCDC_SC_CODE": "P10", "SD_SCHUL_CODE": "8321090", "SCHUL_NM": "상산고등학교", "SCHUL_KND_SC_NM": "고등학교", "ORG_RDNMA": "전북특별자치도 전주시 완산구", "ORG_RDNZC": "55081 "},
+        {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "2000001", "SCHUL_NM": "동일초등학교", "SCHUL_KND_SC_NM": "초등학교", "ORG_RDNMA": "서울특별시 동작구", "ORG_RDNZC": "06900"},
+        {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "2000002", "SCHUL_NM": "동일초등학교", "SCHUL_KND_SC_NM": "초등학교", "ORG_RDNMA": "서울특별시 강동구", "ORG_RDNZC": "05200"},
+    ]
+
+    db_rows = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code, is_meal_target, ju_org_nm, region_patched FROM dim_school_bridge"
+        ).fetchall()
+    ]
+    matched, review, stats = match_schools_deterministic(db_rows, neis_rows)
+    assert stats["MATCH_EXACT_3KEY"] == 2
+    assert stats["MATCH_UNIQUE_2KEY"] == 1
+    assert stats["MATCH_NORMALIZED"] == 1
+    assert stats["REVIEW_REQUIRED"] == 2
+    assert stats["UNMATCHED"] == 2
+
+    apply_bridge_updates(conn, matched, review)
+    write_review_csv(review, review_csv)
+
+    # ORG_RDNZC trailing whitespace trimmed
+    sc1 = conn.execute("SELECT sd_schul_code, neis_org_rdnzc, match_method FROM dim_school_bridge WHERE schoolinfo_code='SC1'").fetchone()
+    assert tuple(sc1) == ("1000001", "16200", "MATCH_EXACT_3KEY")
+
+    # Code 25 preserved (is_meal_target=0)
+    sc8 = conn.execute("SELECT is_meal_target, sd_schul_code, match_status FROM dim_school_bridge WHERE schoolinfo_code='SC8'").fetchone()
+    assert tuple(sc8) == (0, None, "UNMATCHED")
+
+    # Review CSV created with utf-8-sig
+    with review_csv.open("r", encoding="utf-8-sig") as f:
+        rev_rows = list(csv.DictReader(f))
+    assert len(rev_rows) == 4
+
+    # verified6 check detects 2 hits (이천고, 상산고)
+    v6 = check_verified6_matches(matched)
+    assert v6["matched"] == 2 and "이천고등학교" in v6["hits"] and "상산고등학교" in v6["hits"]
+    conn.close()
+
+    # --dry-run key masking
+    sentinel = "BRIDGE_SECRET_KEY_ABC123"
+    old_k = os.environ.get("NEIS_SCHOOL_INFO_KEY")
+    os.environ["NEIS_SCHOOL_INFO_KEY"] = sentinel
+    try:
+        dry = build_bridge(db_path=db_file, review_csv_path=review_csv, dry_run=True)
+        assert dry["status"] == "DRY_RUN"
+        assert dry["env_keys"]["NEIS_SCHOOL_INFO_KEY"] == "SET"
+        assert dry["offices_count"] == 17
+        assert sentinel not in json.dumps(dry, ensure_ascii=False)
+    finally:
+        if old_k is None:
+            os.environ.pop("NEIS_SCHOOL_INFO_KEY", None)
+        else:
+            os.environ["NEIS_SCHOOL_INFO_KEY"] = old_k
+
+
+def test_build_school_bridge_v111_jeonnam_and_dots() -> None:
+    """Verify v1.1.1 전남광주통합특별시교육청 disambiguation, region stripping, dot normalization, and F10 re-resolution."""
+    from etl.build_school_bridge import (
+        extract_region_token,
+        match_schools_deterministic,
+        normalize_name_safe,
+        resolve_atpt_code,
+    )
+
+    # 1. Explicit parenthetical markers beat substring ordering (even if stale existing_atpt='F10')
+    assert resolve_atpt_code("전남광주통합특별시교육청(전남)", existing_atpt="F10", region_patched="전남광주통합특별시 강진군") == "Q10"
+    assert resolve_atpt_code("전남광주통합특별시교육청(광주)", existing_atpt="Q10", region_patched="전남광주통합특별시 북구") == "F10"
+
+    # 2. Merged office without parenthetical uses region_patched fallback
+    assert resolve_atpt_code("전남광주통합특별시교육청", region_patched="광주광역시 서구") == "F10"
+    assert resolve_atpt_code("전남광주통합특별시교육청", region_patched="전남광주통합특별시 목포시") == "Q10"
+
+    # 3. Region prefix stripping for 3-key matching
+    assert extract_region_token("전남광주통합특별시 목포시") == "목포시"
+    assert extract_region_token("전남광주통합특별시 강진군") == "강진군"
+
+    # 4. Middle-dot / punctuation variants normalized while preserving 분교장, 캠퍼스, 부설방송통신
+    assert normalize_name_safe("이화·금란중학교") == normalize_name_safe("이화ㆍ금란중학교")
+    assert normalize_name_safe("이화·금란중학교") == normalize_name_safe("이화•금란중학교")
+    assert normalize_name_safe("이화·금란중학교") == normalize_name_safe("이화.금란중학교")
+    assert normalize_name_safe("이화·금란중학교") == normalize_name_safe("이화금란중학교")
+    assert "분교장" in normalize_name_safe("가나초등학교(분교장)")
+    assert "캠퍼스" in normalize_name_safe("다라중학교·제2캠퍼스")
+    assert "부설방송통신" in normalize_name_safe("마바중학교부설방송통신중")
+
+    # 5. End-to-end deterministic re-match of wrongly-coded F10 Jeonnam row + middle-dot B10 row
+    db_rows = [
+        {
+            "schoolinfo_code": "S140000162",
+            "atpt_code": "F10",  # wrongly coded from prior run
+            "sd_schul_code": None,
+            "school_name": "강진고등학교",
+            "school_level_code": "04",
+            "is_meal_target": 1,
+            "ju_org_nm": "전남광주통합특별시교육청(전남)",
+            "region_patched": "전남광주통합특별시 강진군",
+        },
+        {
+            "schoolinfo_code": "S010001955",
+            "atpt_code": "B10",
+            "sd_schul_code": None,
+            "school_name": "이화여자대학교사범대학부속이화·금란중학교",
+            "school_level_code": "03",
+            "is_meal_target": 1,
+            "ju_org_nm": "서울특별시교육청",
+            "region_patched": "서울특별시 서대문구",
+        },
+    ]
+    neis_rows = [
+        {
+            "ATPT_OFCDC_SC_CODE": "Q10",
+            "SD_SCHUL_CODE": "8490001",
+            "SCHUL_NM": "강진고등학교",
+            "SCHUL_KND_SC_NM": "고등학교",
+            "ORG_RDNMA": "전라남도 강진군 강진읍",
+            "ORG_RDNZC": "59225",
+        },
+        {
+            "ATPT_OFCDC_SC_CODE": "B10",
+            "SD_SCHUL_CODE": "7130123",
+            "SCHUL_NM": "이화여자대학교사범대학부속이화ㆍ금란중학교",
+            "SCHUL_KND_SC_NM": "중학교",
+            "ORG_RDNMA": "서울특별시 서대문구",
+            "ORG_RDNZC": "03760",
+        },
+    ]
+    matched, review, stats = match_schools_deterministic(db_rows, neis_rows)
+    assert len(matched) == 2 and len(review) == 0
+    assert stats["MATCH_EXACT_3KEY"] == 1
+    assert stats["MATCH_NORMALIZED"] == 1
+    by_sc = {m["schoolinfo_code"]: m for m in matched}
+    assert by_sc["S140000162"]["atpt_code"] == "Q10"
+    assert by_sc["S010001955"]["atpt_code"] == "B10"
+
+
+def test_v200_data_access_and_single_html_gate(tmp_path: Path) -> None:
+    """Verify v2.0.0 data_access/queries.py (KPIs, 17-office split, search, detail, UNMATCHED) and single render_html gate."""
+    from data_access.queries import (
+        get_guardrail_counts,
+        get_overview_kpis,
+        get_quality_rows,
+        get_regional_summary,
+        get_school_detail,
+        resolve_office_code,
+        search_schools,
+    )
+    from ui.styles import compact_html
+
+    # 1. Verify merged office resolver in data_access layer
+    assert resolve_office_code("F10", "전남광주통합특별시교육청(전남)", "전남광주통합특별시 강진군") == "Q10"
+    assert resolve_office_code("Q10", "전남광주통합특별시교육청(광주)", "전남광주통합특별시 북구") == "F10"
+    assert resolve_office_code(None, "전남광주통합특별시교육청", "광주광역시 서구") == "F10"
+    assert resolve_office_code(None, "전남광주통합특별시교육청", "전남광주통합특별시 목포시") == "Q10"
+
+    # 2. Seed lightweight DB without optional bridge match_status columns (schema backward-compat)
+    db_file = tmp_path / "v200_test.db"
+    conn = get_connection(db_file)
+    init_schema(conn)
+    conn.executemany(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES (?, ?, ?, ?)",
+        [
+            ("J10", "경기도교육청", "경기도", "경기"),
+            ("Q10", "전라남도교육청", "전라남도", "전남"),
+            ("F10", "광주광역시교육청", "광주광역시", "광주"),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+            is_meal_target, ju_org_nm, region_patched, meal_mode, serving_place,
+            student_count, staff_count, meal_ratio_pct,
+            has_zero_staff_direct_flag, high_meal_ratio_flag, unit_error_flag
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("S_GG1", "J10", "7530112", "이천고등학교", "04", 1, "경기도교육청", "경기도 이천시", "직영(단독)", "식당배식", 900, 10, 97.2, 0, 0, 0),
+            ("S_JN1", "F10", None, "강진고등학교", "04", 1, "전남광주통합특별시교육청(전남)", "전남광주통합특별시 강진군", "직영(단독)", "교실배식", 300, 0, 98.0, 1, 0, 0),
+            ("S_GJ1", "F10", "7380001", "광주과학고", "04", 1, "전남광주통합특별시교육청(광주)", "전남광주통합특별시 북구", "위탁", "식당배식", 400, 5, 105.0, 0, 1, 0),
+            ("S_NC25", "J10", None, "부설방송통신중", "25", 0, "경기도교육청", "경기도 수원시", None, None, 100, 0, None, 0, 0, 0),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO fact_school_annual (
+            schoolinfo_code, disclosure_year, metric_basis_year,
+            edu_office_amt, local_gov_amt, parent_amt, other_amt,
+            total_amt, total_amt_clean, excluded_flag, per_student_krw
+        ) VALUES (?, 2026, 2025, ?, ?, ?, 0, ?, ?, ?, ?)
+        """,
+        [
+            ("S_GG1", 800000, 200000, 100000, 1100000, 1100000, 0, 1222222.0),
+            ("S_JN1", 300000, 100000, 0, 20000000, None, 0, 66666666.0),  # G1 > 10,000,000천원
+            ("S_GJ1", 400000, 100000, 50000, 550000, 550000, 0, 1375000.0),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    kpis = get_overview_kpis(str(db_file))
+    assert kpis["total_schools"] == 4
+    assert kpis["meal_target_schools"] == 3
+    assert kpis["non_meal_code25"] == 1
+    assert kpis["matched_schools"] == 2
+    assert kpis["clean_total_thousand_krw"] == 1650000
+
+    reg = {r["atpt_code"]: r for r in get_regional_summary(str(db_file))}
+    assert set(reg.keys()) == {"J10", "Q10", "F10"}
+    assert reg["Q10"]["school_count"] == 1
+    assert reg["F10"]["school_count"] == 1
+
+    gr = get_guardrail_counts(str(db_file))
+    assert gr["g1_unit_error_count"] == 1
+    assert gr["g2_non_meal_code25_count"] == 1
+    assert gr["g3_high_meal_ratio_count"] == 1
+    assert gr["g4_zero_staff_direct_count"] == 1
+    assert gr["unmatched_count"] == 2
+
+    res = search_schools(office="Q10", match_status="UNMATCHED", query="강진", db_path=str(db_file))
+    assert res["total_count"] == 1 and res["rows"][0]["schoolinfo_code"] == "S_JN1"
+
+    detail = get_school_detail("S_GG1", str(db_file))
+    assert detail is not None and detail["total_amt_clean"] == 1100000 and detail["office_code_resolved"] == "J10"
+
+    unmatched_rows = get_quality_rows("UNMATCHED", limit=10, db_path=str(db_file))
+    assert {r["schoolinfo_code"] for r in unmatched_rows} == {"S_JN1", "S_NC25"}
+
+    # 3. Verify compact_html removes leading indentation (prevents CommonMark <pre><code> leak)
+    assert compact_html("    <div>\n        <span>OK</span>\n    </div>") == "<div><span>OK</span></div>"
+
+    # 4. Verify single unsafe_allow_html=True gate across entire v2.0.0 UI/app codebase
+    root = Path(__file__).resolve().parent.parent
+    hits = []
+    for rel in ["app.py", "ui/styles.py", "ui/components.py"]:
+        src = (root / rel).read_text(encoding="utf-8")
+        if "unsafe_allow_html=True" in src:
+            hits.append(rel)
+    assert hits == ["ui/styles.py"], f"unsafe_allow_html=True leaked outside ui/styles.py: {hits}"
