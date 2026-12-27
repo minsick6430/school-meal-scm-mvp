@@ -1005,7 +1005,7 @@ def test_v237_tab2_unified_and_chips() -> None:
     # 2. 6+6 chips labels & derived helpers
     for lbl in ["공시코드:", "교육청 코드:", "우편번호:", "매칭 방식:", "학교급:", "데이터 기준:", "1인당 연 결산:", "NEIS 연동:"]:
         assert lbl in comps, f"Missing chip label: {lbl}"
-    assert "0명 (공동조리 확인)" in comps
+    assert "0명 (공동조리)" in comps
     assert "수집 대기" in comps
     assert _format_meal_ops_label({"serving_place": "O", "is_meal_target": 1}) == "실시"
     assert _format_meal_ops_label({"serving_place": "X", "is_meal_target": 0}) == "미실시"
@@ -1013,4 +1013,33 @@ def test_v237_tab2_unified_and_chips() -> None:
     assert _short_level_label({"school_level_code": "25"}) == "방송통신중"
 
     # 3. Footer v2.3.7
-    assert "<strong>v2.3.7</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v238_tab2_opt_and_overflow() -> None:
+    """Verify v2.3.8 concise legend, concise 조리원 chip, @st.fragment isolation, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Concise 1-line legend & 0.94fr 1.48fr 1.12fr grid
+    assert "0.94fr 1.48fr 1.12fr !important;" in styles
+    assert "</span>교육청</span>" in comps and "</span>지자체</span>" in comps
+    assert "</span>보호자</span>" in comps and "</span>기타</span>" in comps
+
+    # 2. Concise 조리원 chip
+    assert "조리원:" in comps
+    assert "/인)" in comps
+    assert "0명 (공동조리)" in comps
+
+    # 3. @st.fragment isolates row click from Excel download_button
+    assert "@_st_fragment" in app
+    assert "_rerun_fragment()" in app
+    dl_pos = app.index("st.download_button(")
+    frag_pos = app.index("def _render_t2_rows_and_detail_fragment(")
+    assert dl_pos < frag_pos, "Excel download_button must stay OUTSIDE row-click fragment"
+
+    # 4. Footer v2.3.8
+    assert "<strong>v2.3.8</strong>" in comps

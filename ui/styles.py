@@ -2376,5 +2376,40 @@ GLOBAL_CSS = f"""
     row-gap: 8px !important;
   }}
 
+
+  /* ===== v2.3.8 Overflow Fixes (Legend + 조리원 Chip) & Fragment Layout ===== */
+
+  /* 1. 중앙 결산 재원 내역 3컬럼 비율 0.94fr 1.48fr 1.12fr + 1줄 축약 범례 여유 폭 확보 */
+  .scm-d2-grid {{
+    grid-template-columns: 0.94fr 1.48fr 1.12fr !important;
+  }}
+  .scm-d2-legend-grid {{
+    column-gap: 16px !important;
+    row-gap: 8px !important;
+  }}
+  .scm-d2-leg,
+  .scm-d2-leg-k,
+  .scm-d2-leg-v {{
+    font-size: 13.5px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+  }}
+  .scm-d2-chip {{
+    min-width: 0 !important;
+  }}
+  .scm-d2-ck,
+  .scm-d2-cv {{
+    font-size: 14px !important;
+    white-space: nowrap !important;
+  }}
+
+  /* 2. @st.fragment 내부 상세 카드가 테이블 카드 안에서 시각적으로 분리된 흰색 카드처럼 보이도록 정리 */
+  div[class*="st-key-t2_table_card"] .scm-d2-card {{
+    margin-top: 0.95rem !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+    border: 1px solid #E5E0D5 !important;
+    border-radius: 14px !important;
+  }}
+
 </style>
 """

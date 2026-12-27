@@ -97,6 +97,21 @@ if not Path(DB_PATH).exists():
     st.stop()
 
 
+
+if hasattr(st, "fragment"):
+    _st_fragment = st.fragment
+else:
+    def _st_fragment(fn):  # type: ignore[misc]
+        return fn
+
+
+def _rerun_fragment() -> None:
+    try:
+        st.rerun(scope="fragment")  # type: ignore[call-arg]
+    except TypeError:
+        st.rerun()
+
+
 def _render_chip_group(
     label: str,
     options: Sequence[tuple[str, str]],
@@ -507,89 +522,104 @@ with tab2:
 
         render_html('<div class="scm-t2-divider"></div>')
 
-        _page_codes = [r["schoolinfo_code"] for r in matched_list]
-        if _page_codes:
-            _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
-            _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
-            render_explorer_table_header()
-            with st.container(key="t2_rows_wrap"):
-                for _r in matched_list:
-                    _sc = str(_r["schoolinfo_code"])
-                    with st.container(key=f"t2_row_{_sc}"):
-                        render_html(
-                            build_explorer_row_html(
-                                _r,
-                                budget_p99=budget_p99,
-                                is_active=(_sc == _active_code),
+        @_st_fragment
+        def _render_t2_rows_and_detail_fragment(
+            _rows: list[dict],
+            _budget_p99: int,
+            _cur_page: int,
+            _total_pages: int,
+            _page_size: int,
+        ) -> None:
+            _page_codes = [r["schoolinfo_code"] for r in _rows]
+            if _page_codes:
+                _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
+                _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
+                if st.session_state.get("exp_detail_pick") != _active_code:
+                    st.session_state["exp_detail_pick"] = _active_code
+                render_explorer_table_header()
+                with st.container(key="t2_rows_wrap"):
+                    for _r in _rows:
+                        _sc = str(_r["schoolinfo_code"])
+                        with st.container(key=f"t2_row_{_sc}"):
+                            render_html(
+                                build_explorer_row_html(
+                                    _r,
+                                    budget_p99=_budget_p99,
+                                    is_active=(_sc == _active_code),
+                                )
                             )
-                        )
-                        if st.button(" ", key=f"t2_row_btn_{_sc}", use_container_width=True):
-                            if st.session_state.get("exp_detail_pick") != _sc:
-                                st.session_state["exp_detail_pick"] = _sc
-                                st.rerun()
-        else:
-            render_explorer_table_card(
-                rows=[],
-                total_count=0,
-                page=cur_page,
-                page_size=PAGE_SIZE,
-                budget_p99=budget_p99,
-                include_header=False,
-                selected_code=None,
-            )
+                            if st.button(" ", key=f"t2_row_btn_{_sc}", use_container_width=True):
+                                if st.session_state.get("exp_detail_pick") != _sc:
+                                    st.session_state["exp_detail_pick"] = _sc
+                                    _rerun_fragment()
+            else:
+                render_explorer_table_card(
+                    rows=[],
+                    total_count=0,
+                    page=_cur_page,
+                    page_size=_page_size,
+                    budget_p99=_budget_p99,
+                    include_header=False,
+                    selected_code=None,
+                )
 
-        # Bottom numeric pagination (center) + page size selector (right)
-        render_html('<div class="scm-t2-divider" style="margin:0.42rem 0 0.5rem 0;"></div>')
-        pg_sp, pg_mid, pg_meta, pg_sz = st.columns([0.14, 0.54, 0.14, 0.18], gap="small")
-        with pg_mid:
-            tokens = build_page_numbers(cur_page, total_pages)
-            with st.container(key="t2_pg_bar"):
-                p_cols = st.columns(len(tokens) + 2, gap="small")
-                if p_cols[0].button("이전", key="t2_pg_prev", disabled=(cur_page <= 1), use_container_width=False):
-                    st.session_state["exp_page"] = max(1, cur_page - 1)
+            # Bottom numeric pagination (center) + page size selector (right)
+            render_html('<div class="scm-t2-divider" style="margin:0.42rem 0 0.5rem 0;"></div>')
+            pg_sp, pg_mid, pg_meta, pg_sz = st.columns([0.14, 0.54, 0.14, 0.18], gap="small")
+            with pg_mid:
+                tokens = build_page_numbers(_cur_page, _total_pages)
+                with st.container(key="t2_pg_bar"):
+                    p_cols = st.columns(len(tokens) + 2, gap="small")
+                    if p_cols[0].button("이전", key="t2_pg_prev", disabled=(_cur_page <= 1), use_container_width=False):
+                        st.session_state["exp_page"] = max(1, _cur_page - 1)
+                        st.rerun()
+                    for ti, tok in enumerate(tokens, start=1):
+                        if tok == "...":
+                            with p_cols[ti]:
+                                render_html('<div class="scm-t2-pg-dots">…</div>')
+                        else:
+                            p_num = int(tok)
+                            if p_cols[ti].button(
+                                str(p_num),
+                                key=f"t2_pg_n_{p_num}",
+                                type="primary" if p_num == _cur_page else "secondary",
+                                use_container_width=False,
+                            ):
+                                if _cur_page != p_num:
+                                    st.session_state["exp_page"] = p_num
+                                    st.rerun()
+                    if p_cols[-1].button("다음", key="t2_pg_next", disabled=(_cur_page >= _total_pages), use_container_width=False):
+                        st.session_state["exp_page"] = min(_total_pages, _cur_page + 1)
+                        st.rerun()
+            with pg_meta:
+                render_html(f'<div class="scm-t2-pg-meta">Page {_cur_page:,} of {_total_pages:,}</div>')
+            with pg_sz:
+                new_sz = st.selectbox(
+                    "페이지당 행 수",
+                    options=[7, 10, 12, 15],
+                    format_func=lambda n: f"{n}개씩 보기",
+                    index=[7, 10, 12, 15].index(_page_size) if _page_size in (7, 10, 12, 15) else 0,
+                    label_visibility="collapsed",
+                    key="t2_page_size",
+                )
+                if int(new_sz) != _page_size:
+                    st.session_state["exp_page"] = 1
                     st.rerun()
-                for ti, tok in enumerate(tokens, start=1):
-                    if tok == "...":
-                        with p_cols[ti]:
-                            render_html('<div class="scm-t2-pg-dots">…</div>')
-                    else:
-                        p_num = int(tok)
-                        if p_cols[ti].button(
-                            str(p_num),
-                            key=f"t2_pg_n_{p_num}",
-                            type="primary" if p_num == cur_page else "secondary",
-                            use_container_width=False,
-                        ):
-                            if cur_page != p_num:
-                                st.session_state["exp_page"] = p_num
-                                st.rerun()
-                if p_cols[-1].button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=False):
-                    st.session_state["exp_page"] = min(total_pages, cur_page + 1)
-                    st.rerun()
-        with pg_meta:
-            render_html(f'<div class="scm-t2-pg-meta">Page {cur_page:,} of {total_pages:,}</div>')
-        with pg_sz:
-            new_sz = st.selectbox(
-                "페이지당 행 수",
-                options=[7, 10, 12, 15],
-                format_func=lambda n: f"{n}개씩 보기",
-                index=[7, 10, 12, 15].index(PAGE_SIZE) if PAGE_SIZE in (7, 10, 12, 15) else 0,
-                label_visibility="collapsed",
-                key="t2_page_size",
-            )
-            if int(new_sz) != PAGE_SIZE:
-                st.session_state["exp_page"] = 1
-                st.rerun()
 
-    # 3. Single White 3-Column Detail Drilldown Card (synced directly with clicked table row)
-    if matched_list:
-        pick_options = [r["schoolinfo_code"] for r in matched_list]
-        if st.session_state.get("exp_detail_pick") not in pick_options:
-            st.session_state["exp_detail_pick"] = pick_options[0]
-        selected_sc = str(st.session_state["exp_detail_pick"])
-        detail = get_school_detail(selected_sc, DB_PATH)
-        if detail:
-            render_school_detail_card_v2(detail)
+            # 3. Single White 3-Column Detail Drilldown Card (re-renders inside fragment on row click!)
+            if _page_codes:
+                _sel = str(st.session_state.get("exp_detail_pick") or _page_codes[0])
+                detail = get_school_detail(_sel, DB_PATH)
+                if detail:
+                    render_school_detail_card_v2(detail)
+
+        _render_t2_rows_and_detail_fragment(
+            matched_list,
+            budget_p99,
+            cur_page,
+            total_pages,
+            PAGE_SIZE,
+        )
 
 
 # ---------------------------------------------------------------------------

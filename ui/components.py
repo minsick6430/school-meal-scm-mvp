@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.7</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.8</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -956,10 +956,10 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
         fund_block = (
             f'<div class="scm-d2-bar">{"".join(segs)}</div>'
             '<div class="scm-d2-legend-grid">'
-            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청 지원</span><span class="scm-d2-leg-v">{fmt_krw_korean(e_val) if e_val > 0 else "0원"} ({e_pct:.1f}%)</span></div>'
-            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{SAGE_GREEN};"></span>지자체 지원</span><span class="scm-d2-leg-v">{fmt_krw_korean(l_val) if l_val > 0 else "0원"} ({l_pct:.1f}%)</span></div>'
-            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{BRONZE};"></span>보호자 부담</span><span class="scm-d2-leg-v">{fmt_krw_korean(p_val) if p_val > 0 else "0원"} ({p_pct:.1f}%)</span></div>'
-            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:#94A3B8;"></span>기타 지원</span><span class="scm-d2-leg-v">{fmt_krw_korean(o_val) if o_val > 0 else "0원"} ({o_pct:.1f}%)</span></div>'
+            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청</span><span class="scm-d2-leg-v">{fmt_krw_korean(e_val) if e_val > 0 else "0원"} ({e_pct:.1f}%)</span></div>'
+            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{SAGE_GREEN};"></span>지자체</span><span class="scm-d2-leg-v">{fmt_krw_korean(l_val) if l_val > 0 else "0원"} ({l_pct:.1f}%)</span></div>'
+            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{BRONZE};"></span>보호자</span><span class="scm-d2-leg-v">{fmt_krw_korean(p_val) if p_val > 0 else "0원"} ({p_pct:.1f}%)</span></div>'
+            f'<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:#94A3B8;"></span>기타</span><span class="scm-d2-leg-v">{fmt_krw_korean(o_val) if o_val > 0 else "0원"} ({o_pct:.1f}%)</span></div>'
             "</div>"
         )
     else:
@@ -988,11 +988,11 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
     stu_txt = f"{stu_n:,}명" if stu_n > 0 else "-"
     if stf_n > 0:
         if stu_n > 0:
-            stf_txt = f"{stf_n:,}명 (1인당 {stu_n / stf_n:.1f}명)"
+            stf_txt = f"{stf_n:,}명 ({stu_n / stf_n:.1f}/인)"
         else:
             stf_txt = f"{stf_n:,}명"
     elif "직영" in meal_mode_raw and is_target:
-        stf_txt = "0명 (공동조리 확인)"
+        stf_txt = "0명 (공동조리)"
     else:
         stf_txt = "-"
 
@@ -1044,7 +1044,7 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
               <div class="scm-d2-col-title">급식 운영 · 실시간 연동</div>
               <div class="scm-d2-chips">
                 <div class="scm-d2-chip"><span class="scm-d2-ck">운영 형태:</span><span class="scm-d2-cv">{mode_chip}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">조리원수:</span><span class="scm-d2-cv">{html.escape(stf_txt)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">조리원:</span><span class="scm-d2-cv">{html.escape(stf_txt)}</span></div>
                 <div class="scm-d2-chip"><span class="scm-d2-ck">학생수:</span><span class="scm-d2-cv">{html.escape(stu_txt)}</span></div>
                 <div class="scm-d2-chip"><span class="scm-d2-ck">급식 운영:</span><span class="scm-d2-cv">{html.escape(meal_ops_txt)}</span></div>
                 <div class="scm-d2-chip"><span class="scm-d2-ck">1인당 연 결산:</span><span class="scm-d2-cv">{html.escape(per_stu_txt)}</span></div>
