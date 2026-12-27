@@ -1,23 +1,25 @@
-"""Design tokens, global CSS, and centralized HTML rendering gate for v2.1.0."""
+"""Design tokens, global CSS, and centralized HTML rendering gate for v2.1.1 UI polish."""
 from __future__ import annotations
 
 import re
 
-# Warm Ivory / Forest Green palette (v2.1.0 approved mockup contrast restored)
+# Warm Ivory / Forest Green palette (1:1 matched to approved mockup)
 BG_IVORY = "#F7F3EC"
 FOREST_GREEN = "#2C6E49"
 SAGE_GREEN = "#86A789"
 BRONZE = "#A67C52"
-SLATE_TEXT = "#222B25"
+SLATE_TEXT = "#1F2A22"
 MUTED_TEXT = "#5C6860"
-CARD_BORDER = "#E4DED3"
+CARD_BORDER = "#E5E0D5"
 TAB_BORDER = "#E3DDD1"
-DOT_CORAL = "#E06D44"
-DOT_AMBER = "#E5A93B"
-SOFT_GREEN_BG = "#EDF4F0"
+DOT_CORAL = "#D96B52"
+DOT_AMBER = "#DDA04B"
+DOT_GREEN = "#4F9A65"
+SOFT_GREEN_BG = "#E8F1EC"
 SOFT_AMBER_BG = "#FBF3E2"
-SOFT_CORAL_BG = "#FBECE6"
+SOFT_CORAL_BG = "#FBECE8"
 SOFT_GRAY_BG = "#F2EFE8"
+CREAM_PILL_BG = "#F5EFE3"
 
 
 def compact_html(raw: str) -> str:
@@ -50,101 +52,130 @@ GLOBAL_CSS = f"""
 
   header[data-testid="stHeader"] {{
     background: transparent !important;
-    height: 0.4rem !important;
+    height: 0.35rem !important;
   }}
 
   .block-container {{
     max-width: 1240px !important;
-    padding-top: 1.05rem !important;
-    padding-bottom: 1.8rem !important;
+    padding-top: 0.45rem !important;
+    padding-bottom: 1.5rem !important;
     padding-left: 1.5rem !important;
     padding-right: 1.5rem !important;
   }}
 
-  /* Slim Top Bar */
+  /* 1. Flat White Top Header Bar (no floating shadow card) */
   .scm-topbar {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     background: #FFFFFF;
-    border: 1px solid {CARD_BORDER};
-    border-radius: 14px;
-    padding: 0.85rem 1.2rem;
-    margin-bottom: 0.85rem;
-    box-shadow: 0 2px 8px rgba(34, 43, 37, 0.03);
+    border-bottom: 1px solid {TAB_BORDER};
+    padding: 0.72rem 1.25rem;
+    margin: -0.45rem -1.5rem 0.25rem -1.5rem;
     gap: 1rem;
     flex-wrap: wrap;
   }}
   .scm-brand {{
     display: flex;
     align-items: center;
-    gap: 0.72rem;
+    gap: 0.6rem;
   }}
   .scm-brand-icon {{
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: {SOFT_GREEN_BG};
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid #C9DFD2;
     flex-shrink: 0;
   }}
   .scm-brand-title {{
-    font-size: 1.12rem;
+    font-size: 1.15rem;
     font-weight: 800;
     color: {SLATE_TEXT};
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     line-height: 1.2;
+    white-space: nowrap;
   }}
-  .scm-brand-sub {{
-    font-size: 0.76rem;
-    color: {MUTED_TEXT};
-    margin-top: 2px;
-  }}
-  .scm-top-badges {{
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-  }}
-  .scm-badge {{
+  .scm-version-pill {{
     display: inline-flex;
     align-items: center;
-    gap: 0.32rem;
-    padding: 0.28rem 0.65rem;
+    padding: 0.16rem 0.56rem;
+    border-radius: 999px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    background: {SOFT_GREEN_BG};
+    color: {FOREST_GREEN};
+    border: 1px solid #C8DDD0;
+    white-space: nowrap;
+  }}
+  .scm-top-right {{
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }}
+  .scm-cream-badge {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.34rem;
+    padding: 0.26rem 0.68rem;
     border-radius: 999px;
     font-size: 0.72rem;
     font-weight: 600;
-    border: 1px solid {CARD_BORDER};
-    background: {BG_IVORY};
+    background: {CREAM_PILL_BG};
+    color: #5E503F;
+    border: 1px solid #E5DAC8;
+    white-space: nowrap;
+  }}
+  .scm-top-sep {{
+    width: 1px;
+    height: 14px;
+    background: #DED7CA;
+    display: inline-block;
+  }}
+  .scm-top-meta {{
+    font-size: 0.74rem;
+    font-weight: 500;
     color: {MUTED_TEXT};
     white-space: nowrap;
   }}
-  .scm-badge-green {{
-    background: {SOFT_GREEN_BG};
-    color: {FOREST_GREEN};
-    border-color: #C2DEC9;
+  .scm-bell-wrap {{
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+  }}
+  .scm-bell-count {{
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    background: {DOT_CORAL};
+    color: #FFFFFF;
+    font-size: 0.58rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 999px;
+    border: 1.5px solid #FFFFFF;
   }}
 
-  /* Horizontal underline 5-tab bar */
+  /* 2. Horizontal underline 5-tab bar */
   .stTabs [data-baseweb="tab-list"] {{
-    gap: 0.3rem;
-    border-bottom: 1.5px solid {TAB_BORDER};
+    gap: 0.35rem;
+    border-bottom: 1px solid {TAB_BORDER};
     padding-bottom: 0;
-    margin-bottom: 1rem;
+    margin-bottom: 0.95rem;
     background: transparent;
   }}
   .stTabs [data-baseweb="tab"] {{
     background: transparent !important;
     border: none !important;
-    padding: 0.58rem 0.95rem 0.66rem 0.95rem !important;
+    padding: 0.56rem 0.95rem 0.64rem 0.95rem !important;
     font-size: 0.9rem !important;
     font-weight: 600 !important;
     color: {MUTED_TEXT} !important;
     border-bottom: 2.5px solid transparent !important;
-    margin-bottom: -1.5px !important;
+    margin-bottom: -1px !important;
     border-radius: 0 !important;
   }}
   .stTabs [aria-selected="true"] {{
@@ -156,7 +187,7 @@ GLOBAL_CSS = f"""
     display: none !important;
   }}
 
-  /* Interactive Filter Chip Buttons (st.button primary = active Forest Green, secondary = clean white chip) */
+  /* Interactive Filter Chip Buttons (Tabs 2 & 3 preserved) */
   div.stButton > button {{
     border-radius: 999px !important;
     padding: 0.28rem 0.68rem !important;
@@ -197,7 +228,7 @@ GLOBAL_CSS = f"""
     letter-spacing: -0.01em;
   }}
 
-  /* KPI Grid (4 cards) */
+  /* 3. KPI Grid — inline left icon, crisp white card, single-line subtitle */
   .scm-kpi-grid {{
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -212,65 +243,59 @@ GLOBAL_CSS = f"""
   .scm-kpi-card {{
     background: #FFFFFF;
     border: 1px solid {CARD_BORDER};
-    border-radius: 14px;
-    padding: 0.98rem 1.08rem;
-    box-shadow: 0 2px 8px rgba(34, 43, 37, 0.03);
+    border-radius: 12px;
+    padding: 0.96rem 1.08rem 0.92rem 1.08rem;
+    box-shadow: 0 1px 4px rgba(31, 42, 34, 0.03);
     display: flex;
     flex-direction: column;
-    gap: 0.36rem;
-    min-height: 116px;
+    gap: 0.34rem;
   }}
   .scm-kpi-head {{
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.42rem;
   }}
   .scm-kpi-label {{
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
-    color: {MUTED_TEXT};
-  }}
-  .scm-kpi-icon {{
-    width: 31px;
-    height: 31px;
-    border-radius: 9px;
-    background: {SOFT_GREEN_BG};
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    color: #3E4A42;
+    white-space: nowrap;
   }}
   .scm-kpi-value {{
-    font-size: 1.58rem;
+    font-size: 1.62rem;
     font-weight: 800;
     color: {SLATE_TEXT};
     letter-spacing: -0.025em;
-    line-height: 1.15;
+    line-height: 1.18;
+    margin-top: 0.05rem;
+    white-space: nowrap;
   }}
   .scm-kpi-sub {{
     font-size: 0.72rem;
     color: {MUTED_TEXT};
-    line-height: 1.32;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }}
 
   /* Generic White Card */
   .scm-card {{
     background: #FFFFFF;
     border: 1px solid {CARD_BORDER};
-    border-radius: 14px;
-    padding: 1.05rem 1.15rem;
-    box-shadow: 0 2px 8px rgba(34, 43, 37, 0.03);
-    margin-bottom: 0.9rem;
+    border-radius: 12px;
+    padding: 1.02rem 1.18rem;
+    box-shadow: 0 1px 4px rgba(31, 42, 34, 0.03);
+    margin-bottom: 0.78rem;
   }}
   .scm-card-head {{
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-bottom: 0.78rem;
-    padding-bottom: 0.62rem;
-    border-bottom: 1px solid #EFEAE0;
+    margin-bottom: 0.72rem;
+    padding-bottom: 0.56rem;
+    border-bottom: 1px solid #EFECE5;
   }}
   .scm-card-title {{
     font-size: 0.98rem;
@@ -279,112 +304,181 @@ GLOBAL_CSS = f"""
     letter-spacing: -0.015em;
   }}
   .scm-card-sub {{
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     color: {MUTED_TEXT};
     margin-top: 2px;
   }}
 
-  /* Regional Horizontal Bar Rows */
-  .scm-bar-list {{
+  /* 4. Regional Rectangular Bars with vertical gridlines & X-axis ticks (no background track) */
+  .scm-chart-area {{
+    position: relative;
+    padding-top: 0.15rem;
+  }}
+  .scm-bar-grid {{
+    position: relative;
+  }}
+  .scm-gridlines {{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 52px;
+    right: 68px;
+    pointer-events: none;
+    z-index: 0;
+  }}
+  .scm-gridline {{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #EFECE5;
+  }}
+  .scm-bar-rows {{
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 0.54rem;
+    gap: 0.52rem;
   }}
   .scm-bar-row {{
-    display: grid;
-    grid-template-columns: 72px 1fr 124px;
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
+    height: 20px;
   }}
   .scm-bar-label {{
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: {SLATE_TEXT};
+    width: 52px;
+    flex-shrink: 0;
+    font-size: 0.81rem;
+    font-weight: 600;
+    color: #313D35;
+    padding-right: 8px;
+    text-align: left;
     white-space: nowrap;
   }}
-  .scm-bar-track {{
-    width: 100%;
-    height: 16px;
-    border-radius: 999px;
-    background: #EFE9DD;
-    overflow: hidden;
+  .scm-bar-canvas {{
+    position: relative;
+    flex: 1;
+    height: 15px;
+    margin-right: 68px;
     display: flex;
+    align-items: center;
   }}
-  .scm-bar-fill-direct {{
-    height: 100%;
+  .scm-bar-seg-direct {{
+    height: 15px;
     background: {FOREST_GREEN};
-    border-radius: 999px 0 0 999px;
+    border-radius: 2px 0 0 2px;
+    flex-shrink: 0;
   }}
-  .scm-bar-fill-consign {{
-    height: 100%;
-    background: {BRONZE};
+  .scm-bar-seg-only {{
+    border-radius: 2px;
   }}
-  .scm-bar-metric {{
-    text-align: right;
-    font-size: 0.76rem;
-    color: {SLATE_TEXT};
+  .scm-bar-seg-consign {{
+    height: 15px;
+    background: {SAGE_GREEN};
+    border-radius: 0 2px 2px 0;
+    flex-shrink: 0;
+  }}
+  .scm-bar-val {{
+    margin-left: 8px;
+    font-size: 0.78rem;
     font-weight: 700;
+    color: {SLATE_TEXT};
     white-space: nowrap;
+    flex-shrink: 0;
   }}
-  .scm-bar-metric span {{
+  .scm-xaxis {{
+    position: relative;
+    height: 20px;
+    margin-top: 0.45rem;
+    margin-left: 52px;
+    margin-right: 68px;
+    border-top: 1px solid #DFDAD0;
+  }}
+  .scm-tick {{
+    position: absolute;
+    top: 4px;
+    transform: translateX(-50%);
+    font-size: 0.68rem;
     color: {MUTED_TEXT};
-    font-weight: 500;
+    white-space: nowrap;
   }}
   .scm-legend {{
     display: flex;
     align-items: center;
-    gap: 0.8rem;
-    font-size: 0.72rem;
-    color: {MUTED_TEXT};
+    gap: 0.85rem;
+    font-size: 0.73rem;
+    color: #3E4A42;
     font-weight: 600;
     white-space: nowrap;
   }}
   .scm-dot {{
     display: inline-block;
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 999px;
-    margin-right: 4px;
+    margin-right: 5px;
     vertical-align: middle;
+    flex-shrink: 0;
   }}
 
-  /* Guardrail Rows — crisp white cards for contrast on Warm Ivory */
+  /* 5. Guardrail Rows — flat hairline-divided list inside single white card */
   .scm-gr-list {{
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
   }}
   .scm-gr-row {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.55rem;
-    background: #FFFFFF;
-    border: 1px solid #DFD8CA;
-    border-radius: 10px;
-    padding: 0.58rem 0.76rem;
-    box-shadow: 0 1px 3px rgba(34, 43, 37, 0.03);
+    padding: 0.66rem 0.1rem;
+    border-bottom: 1px solid #EFECE5;
+  }}
+  .scm-gr-row:last-child {{
+    border-bottom: none;
+    padding-bottom: 0.2rem;
+  }}
+  .scm-gr-row:first-child {{
+    padding-top: 0.25rem;
   }}
   .scm-gr-left {{
     display: flex;
     align-items: center;
-    gap: 0.52rem;
+    gap: 0.48rem;
     min-width: 0;
   }}
+  .scm-gr-chip {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.14rem 0.48rem;
+    border-radius: 5px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }}
+  .scm-gr-chip-coral {{ background: {SOFT_CORAL_BG}; color: #B44830; }}
+  .scm-gr-chip-amber {{ background: {SOFT_AMBER_BG}; color: #9A6612; }}
+  .scm-gr-chip-green {{ background: {SOFT_GREEN_BG}; color: {FOREST_GREEN}; }}
+  .scm-gr-chip-gray  {{ background: {SOFT_GRAY_BG}; color: {MUTED_TEXT}; }}
   .scm-gr-text {{
-    font-size: 0.79rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
     color: {SLATE_TEXT};
-    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }}
   .scm-gr-count {{
-    font-size: 0.78rem;
+    font-size: 0.82rem;
     font-weight: 800;
     color: {SLATE_TEXT};
     white-space: nowrap;
+    flex-shrink: 0;
   }}
 
-  /* So What Impact Cards (Tab 5) */
+  /* So What Impact Cards (Tab 5 preserved) */
   .scm-impact-grid {{
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -538,20 +632,20 @@ GLOBAL_CSS = f"""
   .scm-kv-k {{ color: {MUTED_TEXT}; font-weight: 500; }}
   .scm-kv-v {{ color: {SLATE_TEXT}; font-weight: 700; text-align: right; }}
 
-  /* Footer Strip */
+  /* 6. Subtle Full-Width Single-Line Footer Strip */
   .scm-footer {{
-    margin-top: 0.85rem;
-    background: #FFFFFF;
+    margin-top: 0.78rem;
+    background: #FAF8F3;
     border: 1px solid {CARD_BORDER};
-    border-radius: 12px;
-    padding: 0.65rem 1.05rem;
+    border-radius: 10px;
+    padding: 0.6rem 1.05rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.8rem;
     flex-wrap: wrap;
-    font-size: 0.74rem;
-    color: {MUTED_TEXT};
+    font-size: 0.73rem;
+    color: #4B5750;
   }}
   .scm-footer strong {{
     color: {SLATE_TEXT};

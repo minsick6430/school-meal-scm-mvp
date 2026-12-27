@@ -1,4 +1,4 @@
-"""Reusable inline SVG icons and UI components for school-meal-scm-mvp v2.1.0.
+"""Reusable inline SVG icons and UI components for school-meal-scm-mvp v2.1.1.
 
 All HTML output routes strictly through ui.styles.render_html().
 """
@@ -8,37 +8,80 @@ import html
 from typing import Any, Sequence
 
 from ui.styles import (
-    BRONZE,
     DOT_AMBER,
     DOT_CORAL,
+    DOT_GREEN,
     FOREST_GREEN,
     MUTED_TEXT,
+    SAGE_GREEN,
     SLATE_TEXT,
-    SOFT_AMBER_BG,
-    SOFT_GREEN_BG,
     render_html,
 )
 
-# Inline SVG Icon Library (1.8px stroke line art)
+# Inline SVG Icon Library (crisp 1.65px stroke line art)
 _SVG_PATHS: dict[str, str] = {
-    "school": '<path d="M12 3L3 8l9 5 9-5-9-5z"/><path d="M5 10.5V17l7 4 7-4v-6.5"/><path d="M12 13v8"/>',
-    "won": '<circle cx="12" cy="12" r="9"/><path d="M8 8l2 8 2-6 2 6 2-8"/><path d="M7.5 11.5h9"/><path d="M7.5 14h9"/>',
-    "bridge": '<path d="M4 16V10a8 8 0 0 1 16 0v6"/><path d="M2 16h20"/><path d="M8 16v-4"/><path d="M16 16v-4"/>',
-    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/>',
+    # Header left: school building + fork & spoon line-art
+    "brand_school_meal": (
+        '<path d="M5 10.5V5.5M3.6 5.5v3a1.4 1.4 0 0 0 2.8 0v-3"/>'
+        '<path d="M5 10.5V19"/>'
+        '<path d="M9 11l5-3.2L19 11"/>'
+        '<path d="M14 7.8V5.2M14 5.2h2.2v1.3H14"/>'
+        '<path d="M10 11v8h8v-8"/>'
+        '<path d="M12.8 19v-3.5h2.4V19"/>'
+        '<line x1="11.6" y1="13" x2="12.6" y2="13"/>'
+        '<line x1="15.4" y1="13" x2="16.4" y2="13"/>'
+        '<path d="M21 19v-6.5"/>'
+        '<ellipse cx="21" cy="10.2" rx="1.4" ry="2.2"/>'
+        '<line x1="2" y1="19" x2="23" y2="19"/>'
+    ),
+    # KPI 1: school building outline
+    "school": (
+        '<path d="M3 20h18"/>'
+        '<path d="M5 20v-8.5l7-4.5 7 4.5V20"/>'
+        '<path d="M12 7V3.5M12 3.5h3v2h-3"/>'
+        '<path d="M10 20v-4.5h4V20"/>'
+        '<rect x="7.4" y="12.5" width="2" height="2" rx="0.3"/>'
+        '<rect x="14.6" y="12.5" width="2" height="2" rx="0.3"/>'
+        '<circle cx="12" cy="10.4" r="1.1"/>'
+    ),
+    # KPI 2: banknote (₩) + stacked coins
+    "won": (
+        '<rect x="2.5" y="6.5" width="15" height="10" rx="1.6"/>'
+        '<path d="M6.4 9.2l1.2 4.6 1.4-3.4 1.4 3.4 1.2-4.6"/>'
+        '<line x1="5.7" y1="11.3" x2="12.3" y2="11.3"/>'
+        '<ellipse cx="18.2" cy="14.2" rx="3.2" ry="1.4"/>'
+        '<path d="M15 14.2v2.4c0 .8 1.4 1.4 3.2 1.4s3.2-.6 3.2-1.4v-2.4"/>'
+        '<path d="M15 16.6v2.1c0 .8 1.4 1.4 3.2 1.4s3.2-.6 3.2-1.4v-2.1"/>'
+    ),
+    # KPI 3: database cylinder + checkmark badge
+    "bridge": (
+        '<ellipse cx="10.5" cy="5.8" rx="6.5" ry="2.4"/>'
+        '<path d="M4 5.8v5.2c0 1.3 2.9 2.4 6.5 2.4 1.1 0 2.1-.1 3-.3"/>'
+        '<path d="M4 11v5.2c0 1.3 2.9 2.4 6.5 2.4.8 0 1.5-.1 2.2-.2"/>'
+        '<path d="M17 5.8v4.2"/>'
+        '<circle cx="17.2" cy="16.8" r="4.2"/>'
+        '<path d="M15.3 16.8l1.3 1.3 2.6-2.7"/>'
+    ),
+    # KPI 4: cook / chef wearing toque hat
+    "users": (
+        '<path d="M7.6 9.8a2.3 2.3 0 0 1-.5-4.3 2.8 2.8 0 0 1 5.2-1.2 2.8 2.8 0 0 1 4.6 1.2 2.3 2.3 0 0 1-.5 4.3"/>'
+        '<path d="M8 9.8h8v1.9H8z"/>'
+        '<path d="M8.8 11.7v1.1a3.2 3.2 0 0 0 6.4 0v-1.1"/>'
+        '<path d="M5.2 20.5a6.8 6.8 0 0 1 13.6 0"/>'
+    ),
     "alert": '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     "percent": '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
-    "lock": '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    "bell": '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    "lock": '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+    "bell": '<path d="M18 8.5a6 6 0 0 0-12 0c0 6.8-2.8 8.8-2.8 8.8h17.6S18 15.3 18 8.5"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0"/>',
     "info": '<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
 }
 
-
-def svg_icon(name: str, color: str = FOREST_GREEN, size: int = 17) -> str:
+def svg_icon(name: str, color: str = FOREST_GREEN, size: int = 16) -> str:
     inner = _SVG_PATHS.get(name, _SVG_PATHS["info"])
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
-        f'stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        f'stroke="{color}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'
         f"{inner}</svg>"
     )
 
@@ -60,42 +103,49 @@ def status_pill(text: str, tone: str = "gray") -> str:
     return f'<span class="scm-pill scm-pill-{safe_tone}">{html.escape(str(text))}</span>'
 
 
-def render_top_bar(title: str, subtitle: str, badges: Sequence[tuple[str, str, str]] = ()) -> None:
-    badge_html = "".join(
-        f'<span class="scm-badge {"scm-badge-green" if tone == "green" else ""}">'
-        f"{svg_icon(icon, FOREST_GREEN if tone == 'green' else MUTED_TEXT, 12)}"
-        f"{html.escape(label)}</span>"
-        for label, icon, tone in badges
-    )
+def render_top_bar(
+    title: str,
+    version_badge: str = "v2.1 · 실데이터",
+    status_badge: str = "읽기 전용 · 2026 공시/NEIS",
+    date_text: str = "2026.12.27",
+    bell_count: int = 6,
+) -> None:
+    """Flat white top header bar matching approved mockup."""
     render_html(
         f"""
         <div class="scm-topbar">
           <div class="scm-brand">
-            <div class="scm-brand-icon">{svg_icon("school", FOREST_GREEN, 20)}</div>
-            <div>
-              <div class="scm-brand-title">{html.escape(title)}</div>
-              <div class="scm-brand-sub">{html.escape(subtitle)}</div>
-            </div>
+            <span class="scm-brand-icon">{svg_icon("brand_school_meal", FOREST_GREEN, 26)}</span>
+            <span class="scm-brand-title">{html.escape(title)}</span>
+            <span class="scm-version-pill">{html.escape(version_badge)}</span>
           </div>
-          <div class="scm-top-badges">{badge_html}</div>
+          <div class="scm-top-right">
+            <span class="scm-cream-badge">{svg_icon("lock", "#8E7A61", 12)}{html.escape(status_badge)}</span>
+            <span class="scm-top-sep"></span>
+            <span class="scm-top-meta">{html.escape(date_text)}</span>
+            <span class="scm-bell-wrap">
+              {svg_icon("bell", "#4B5750", 16)}
+              <span class="scm-bell-count">{int(bell_count)}</span>
+            </span>
+          </div>
         </div>
         """
     )
 
 
 def render_kpi_grid(cards: Sequence[dict[str, str]]) -> None:
+    """4-column KPI grid with small inline left outline icon and single-line subtitle."""
     items_html = []
     for c in cards:
         icon_name = c.get("icon", "info")
-        icon_color = c.get("icon_color", FOREST_GREEN)
-        icon_bg = c.get("icon_bg", SOFT_AMBER_BG if icon_color == BRONZE else SOFT_GREEN_BG)
+        icon_color = c.get("icon_color", MUTED_TEXT)
         value_color = c.get("value_color", SLATE_TEXT)
         items_html.append(
             f"""
             <div class="scm-kpi-card">
               <div class="scm-kpi-head">
+                {svg_icon(icon_name, icon_color, 22)}
                 <div class="scm-kpi-label">{html.escape(c.get("label", ""))}</div>
-                <div class="scm-kpi-icon" style="background:{icon_bg};">{svg_icon(icon_name, icon_color, 16)}</div>
               </div>
               <div class="scm-kpi-value" style="color:{value_color};">{html.escape(c.get("value", "-"))}</div>
               <div class="scm-kpi-sub">{html.escape(c.get("sub", ""))}</div>
@@ -112,7 +162,7 @@ def render_callout(title: str, body: str, tone: str = "info") -> None:
     render_html(
         f"""
         <div class="scm-callout scm-callout-{safe_tone}">
-          <div>{svg_icon(icon_name, icon_color, 16)}</div>
+          <div>{svg_icon(icon_name, icon_color, 22)}</div>
           <div>
             <div class="scm-callout-title">{html.escape(title)}</div>
             <div class="scm-callout-body">{body}</div>
@@ -124,54 +174,96 @@ def render_callout(title: str, body: str, tone: str = "info") -> None:
 
 def render_regional_bars(
     rows: Sequence[dict[str, Any]],
-    title: str = "17개 시도교육청 학교 수 · 직영 비중",
-    subtitle: str = "전체 학교 수 기준 정렬 (막대 내 직영 · 위탁 비율)",
+    title: str = "시도교육청 학교 수 · 직영 비중",
+    subtitle: str = "",
     max_scale: int | None = None,
+    direct_pct_overall: float | None = None,
 ) -> None:
+    """Mockup-style rectangular bars on pure white background with vertical gridlines & inline end labels."""
     if not rows:
         render_callout(title, "표시할 시도교육청 집계 데이터가 없습니다.", "warn")
         return
 
-    max_cnt = max_scale if max_scale and max_scale > 0 else (max(int(r.get("school_count", 0)) for r in rows) or 1)
+    raw_max = max_scale if max_scale and max_scale > 0 else (max(int(r.get("school_count", 0)) for r in rows) or 1)
+    # Clean axis ceiling rounded up to nearest 500 (e.g., 2577 -> 2600 or 2700, ticks at 0..2500)
+    axis_step = 500
+    tick_max = ((raw_max // axis_step) * axis_step) if raw_max >= axis_step else axis_step
+    axis_max = max(raw_max, tick_max)
+    ticks = list(range(0, tick_max + 1, axis_step))
+    if ticks[-1] < raw_max and (raw_max - ticks[-1]) > axis_step * 0.6:
+        ticks.append(tick_max + axis_step)
+        axis_max = ticks[-1]
+
+    gridlines_html = "".join(
+        f'<div class="scm-gridline" style="left:{round((t / axis_max) * 100.0, 2)}%;"></div>'
+        for t in ticks
+    )
+    ticks_html = "".join(
+        f'<span class="scm-tick" style="left:{round((t / axis_max) * 100.0, 2)}%;">{t:,}</span>'
+        for t in ticks
+    )
+
     bar_rows_html = []
     for r in rows:
         sc = int(r.get("school_count", 0))
         direct_pct = float(r.get("direct_pct", 0.0))
-        track_pct = max(4.0, (sc / max_cnt) * 100.0)
-        direct_w = round(track_pct * (direct_pct / 100.0), 2)
-        consign_w = round(max(0.0, track_pct - direct_w), 2)
+        total_w = round((sc / axis_max) * 100.0, 2)
+        direct_w = round(total_w * (direct_pct / 100.0), 2)
+        consign_w = round(max(0.0, total_w - direct_w), 2)
+        has_consign = consign_w >= 0.35
+        only_cls = "" if has_consign else " scm-bar-seg-only"
         consign_html = (
-            f'<div class="scm-bar-fill-consign" style="width:{consign_w}%"></div>'
-            if consign_w >= 0.4
+            f'<div class="scm-bar-seg-consign" style="width:{consign_w}%;"></div>'
+            if has_consign
             else ""
         )
         bar_rows_html.append(
             f"""
             <div class="scm-bar-row">
               <div class="scm-bar-label">{html.escape(str(r.get("short_name", "-")))}</div>
-              <div class="scm-bar-track">
-                <div class="scm-bar-fill-direct" style="width:{direct_w}%"></div>
+              <div class="scm-bar-canvas">
+                <div class="scm-bar-seg-direct{only_cls}" style="width:{direct_w}%;"></div>
                 {consign_html}
+                <div class="scm-bar-val">{sc:,}교</div>
               </div>
-              <div class="scm-bar-metric">{sc:,}교 <span>· 직영 {direct_pct:.1f}%</span></div>
             </div>
             """
         )
 
+    if direct_pct_overall is not None:
+        consign_pct_overall = max(0.0, round(100.0 - direct_pct_overall, 1))
+        legend_html = (
+            f'<div class="scm-legend">'
+            f'<span><span class="scm-dot" style="background:{FOREST_GREEN}"></span>직영 {direct_pct_overall:.1f}%</span>'
+            f'<span><span class="scm-dot" style="background:{SAGE_GREEN}"></span>위탁 {consign_pct_overall:.1f}%</span>'
+            f"</div>"
+        )
+    else:
+        legend_html = (
+            f'<div class="scm-legend">'
+            f'<span><span class="scm-dot" style="background:{FOREST_GREEN}"></span>직영</span>'
+            f'<span><span class="scm-dot" style="background:{SAGE_GREEN}"></span>위탁</span>'
+            f"</div>"
+        )
+
+    sub_html = f'<div class="scm-card-sub">{html.escape(subtitle)}</div>' if subtitle else ""
     render_html(
         f"""
         <div class="scm-card">
           <div class="scm-card-head">
             <div>
               <div class="scm-card-title">{html.escape(title)}</div>
-              <div class="scm-card-sub">{html.escape(subtitle)}</div>
+              {sub_html}
             </div>
-            <div class="scm-legend">
-              <span><span class="scm-dot" style="background:{FOREST_GREEN}"></span>직영</span>
-              <span><span class="scm-dot" style="background:{BRONZE}"></span>위탁·기타</span>
-            </div>
+            {legend_html}
           </div>
-          <div class="scm-bar-list">{"".join(bar_rows_html)}</div>
+          <div class="scm-chart-area">
+            <div class="scm-bar-grid">
+              <div class="scm-gridlines">{gridlines_html}</div>
+              <div class="scm-bar-rows">{"".join(bar_rows_html)}</div>
+            </div>
+            <div class="scm-xaxis">{ticks_html}</div>
+          </div>
         </div>
         """
     )
@@ -180,37 +272,44 @@ def render_regional_bars(
 def render_guardrail_card(
     items: Sequence[dict[str, Any]],
     title: str = "데이터 품질 · 브리지 가드레일",
-    subtitle: str = "G1–G6 자동 탐지 및 NEIS 매칭 감시",
+    subtitle: str = "",
     badge_text: str = "6항목 감시",
 ) -> None:
+    """Flat hairline-divided list inside a single white card (no nested boxes)."""
+    dot_color_map = {
+        "coral": DOT_CORAL,
+        "amber": DOT_AMBER,
+        "green": DOT_GREEN,
+        "gray": "#98A29C",
+    }
     rows_html = []
     for it in items:
-        pill = status_pill(it.get("badge", "감시"), it.get("tone", "amber"))
-        dot_color = DOT_CORAL if it.get("tone") == "coral" else (FOREST_GREEN if it.get("tone") == "green" else DOT_AMBER)
+        dot_tone = str(it.get("dot_tone") or it.get("tone") or "amber")
+        chip_tone = str(it.get("tone") or "amber")
+        dot_hex = dot_color_map.get(dot_tone, DOT_AMBER)
         rows_html.append(
             f"""
             <div class="scm-gr-row">
               <div class="scm-gr-left">
-                {pill}
+                <span class="scm-dot" style="background:{dot_hex}; margin-right:0;"></span>
+                <span class="scm-gr-chip scm-gr-chip-{chip_tone}">{html.escape(str(it.get("badge", "감시")))}</span>
                 <span class="scm-gr-text">{html.escape(str(it.get("label", "")))}</span>
               </div>
-              <div class="scm-gr-count">
-                {html.escape(str(it.get("count_text", "-")))}
-                <span class="scm-dot" style="background:{dot_color}; margin-left:6px; margin-right:0;"></span>
-              </div>
+              <div class="scm-gr-count">{html.escape(str(it.get("count_text", "-")))}</div>
             </div>
             """
         )
 
+    sub_html = f'<div class="scm-card-sub">{html.escape(subtitle)}</div>' if subtitle else ""
     render_html(
         f"""
         <div class="scm-card">
           <div class="scm-card-head">
             <div>
               <div class="scm-card-title">{html.escape(title)}</div>
-              <div class="scm-card-sub">{html.escape(subtitle)}</div>
+              {sub_html}
             </div>
-            {status_pill(badge_text, "coral" if any(i.get("tone") == "coral" and i.get("active", False) for i in items) else "green")}
+            {status_pill(badge_text, "green")}
           </div>
           <div class="scm-gr-list">{"".join(rows_html)}</div>
         </div>
@@ -332,4 +431,4 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.1.0</strong> · Read-Only Snapshot</div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.1.1</strong></div></div>')

@@ -132,12 +132,10 @@ footer_meta = get_footer_metadata(DB_PATH)
 
 render_top_bar(
     title="전국 학교급식 SCM 컨트롤타워",
-    subtitle="2026 공시 · 2025 결산 · NEIS 실증 연동 (Layer A/B 엄격 분리)",
-    badges=[
-        ("읽기 전용 스냅샷", "lock", "green"),
-        ("감시 6항목", "bell", "gray"),
-        (f"매칭 {kpis['match_rate_pct']:.2f}%", "bridge", "green"),
-    ],
+    version_badge="v2.1 · 실데이터",
+    status_badge="읽기 전용 · 2026 공시/NEIS",
+    date_text="2026.12.27",
+    bell_count=6,
 )
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs(
@@ -151,7 +149,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 )
 
 # ---------------------------------------------------------------------------
-# Tab 1: 종합 상황판 (restored mockup contrast + Top 10 / 17 expander + fixed KPIs)
+# Tab 1: 종합 상황판 (1:1 approved mockup visual polish — live DB values)
 # ---------------------------------------------------------------------------
 with tab1:
     render_kpi_grid(
@@ -159,118 +157,115 @@ with tab1:
             {
                 "label": "급식 대상 학교",
                 "value": f"{kpis['meal_target_schools']:,}개교",
-                "sub": f"전체 {kpis['total_schools']:,}교 중 비급식(코드 25) {kpis['non_meal_code25']:,}교 분리",
+                "sub": f"전체 {kpis['total_schools']:,}교 · 방송통신중 {kpis['non_meal_code25']:,}교 분리",
                 "icon": "school",
-                "icon_color": FOREST_GREEN,
-                "icon_bg": SOFT_GREEN_BG,
+                "icon_color": "#4E5B53",
             },
             {
                 "label": "2025 결산 총액(정제)",
                 "value": f"{kpis['clean_total_jo_krw']:.2f}조 원",
-                "sub": f"100억 원 초과 오기재 제외 · {kpis['clean_school_count']:,}개교 합산",
+                "sub": f"단위 오류 {guardrails['g1_unit_error_count']:,}교 격리",
                 "icon": "won",
-                "icon_color": FOREST_GREEN,
-                "icon_bg": SOFT_GREEN_BG,
+                "icon_color": "#4E5B53",
             },
             {
                 "label": "NEIS 코드 매칭률",
                 "value": f"{kpis['match_rate_pct']:.2f}%",
                 "value_color": FOREST_GREEN,
-                "sub": f"{kpis['matched_schools']:,} / {kpis['total_schools']:,}교 브리지 연동",
+                "sub": f"{kpis['matched_schools']:,} / {kpis['total_schools']:,}교 완료",
                 "icon": "bridge",
-                "icon_color": FOREST_GREEN,
-                "icon_bg": SOFT_GREEN_BG,
+                "icon_color": "#4E5B53",
             },
             {
                 "label": "조리원 1인당 학생",
-                "value": f"{kpis['gyeonggi_stu_per_staff']:.1f}명",
+                "value": f"경기 {kpis['gyeonggi_stu_per_staff']:.1f}명",
                 "value_color": BRONZE,
-                "sub": f"경기 기준 · 전국 {kpis['national_stu_per_staff']:.1f}명 (인력>0교, 전체학생÷조리인력)",
+                "sub": f"전국 평균 {kpis['national_stu_per_staff']:.1f}명 · 인력>0교",
                 "icon": "users",
-                "icon_color": BRONZE,
-                "icon_bg": SOFT_AMBER_BG,
+                "icon_color": "#4E5B53",
             },
         ]
     )
 
-    col_left, col_right = st.columns([1.85, 1.0], gap="medium")
+    col_left, col_right = st.columns([1.82, 1.0], gap="medium")
     with col_left:
         max_school_scale = max((int(r["school_count"]) for r in regional_rows), default=1)
         top10 = regional_rows[:10]
         render_regional_bars(
             top10,
-            title="시도교육청 학교 수 · 직영 비중 (상위 10개)",
-            subtitle="실제 DB 17개 시도 집계 · 전남(Q10) / 광주(F10) 분리",
+            title="17개 시도교육청 학교 수 · 직영 비중",
+            subtitle="",
             max_scale=max_school_scale,
+            direct_pct_overall=kpis["direct_pct"],
         )
         if len(regional_rows) > 10:
             with st.expander(f"전체 17개 시도교육청 보기 ({len(regional_rows)}개 시도)", expanded=False):
                 render_regional_bars(
                     regional_rows,
                     title="전체 17개 시도교육청 학교 수 · 직영 비중",
-                    subtitle="전체 시도 기준 정렬",
+                    subtitle="",
                     max_scale=max_school_scale,
+                    direct_pct_overall=kpis["direct_pct"],
                 )
 
     with col_right:
         gr_items = [
             {
                 "badge": "단위 오류",
-                "label": "G1 · 100억 원 초과 오기재 격리",
+                "label": "100억 초과",
                 "count_text": f"{guardrails['g1_unit_error_count']:,}교",
-                "tone": "coral" if guardrails["g1_unit_error_count"] > 0 else "green",
-                "active": guardrails["g1_unit_error_count"] > 0,
+                "tone": "coral",
+                "dot_tone": "coral",
             },
             {
                 "badge": "비급식",
-                "label": "G2 · 학교급코드 25 분리 보존",
-                "count_text": f"{guardrails['g2_non_meal_code25_count']:,}교",
-                "tone": "gray",
-                "active": False,
+                "label": "방송통신중",
+                "count_text": f"{guardrails['g2_non_meal_code25_count']:,}교 보존",
+                "tone": "amber",
+                "dot_tone": "amber",
             },
             {
                 "badge": "검증 유지",
-                "label": "G3 · 급식비율 100% 초과 유지",
+                "label": "급식비율 >100%",
                 "count_text": f"{guardrails['g3_high_meal_ratio_count']:,}교",
-                "tone": "amber" if guardrails["g3_high_meal_ratio_count"] > 0 else "green",
-                "active": guardrails["g3_high_meal_ratio_count"] > 0,
+                "tone": "green",
+                "dot_tone": "green",
             },
             {
                 "badge": "공동조리",
-                "label": "G4 · 직영 조리인력 0명 추정",
+                "label": "직영 인력 0명",
                 "count_text": f"{guardrails['g4_zero_staff_direct_count']:,}교",
-                "tone": "amber" if guardrails["g4_zero_staff_direct_count"] > 0 else "green",
-                "active": guardrails["g4_zero_staff_direct_count"] > 0,
+                "tone": "amber",
+                "dot_tone": "amber",
             },
             {
                 "badge": "지역 보정",
-                "label": "지역명 결측 자동 보정",
+                "label": "결측 보정",
                 "count_text": f"{guardrails['region_patched_count']:,}교",
-                "tone": "coral" if guardrails["region_patched_count"] > 0 else "green",
-                "active": guardrails["region_patched_count"] > 0,
+                "tone": "green",
+                "dot_tone": "green",
             },
             {
                 "badge": "미매칭",
-                "label": "NEIS 미매칭 (폐교·구교명 검토)",
+                "label": "폐교·구교명",
                 "count_text": f"{guardrails['unmatched_count']:,}교",
-                "tone": "coral" if guardrails["unmatched_count"] > 0 else "green",
-                "active": guardrails["unmatched_count"] > 0,
+                "tone": "coral",
+                "dot_tone": "coral",
             },
         ]
         render_guardrail_card(
             gr_items,
             title="데이터 품질 · 브리지 가드레일",
-            subtitle="G1–G6 자동 탐지 · 보존 규칙",
+            subtitle="",
             badge_text="6항목 감시",
         )
 
-    cls_tag = "실DB 집계" if kpis["classroom_source"] == "live_db" else "검증 기준선"
     render_footer_strip(
         [
-            f"전국 직영 비중 <strong>{kpis['direct_pct']:.1f}%</strong>",
-            f"경기 교실배식 <strong>{kpis['gyeonggi_classroom_pct']:.1f}%</strong> (전국 {kpis['national_classroom_pct']:.1f}% · {cls_tag})",
-            f"최근 ETL: <strong>{html.escape(footer_meta['last_pipeline'])}</strong> ({html.escape(footer_meta['last_run_at'])})",
-            "재원: 교육청·지자체·보호자·기타",
+            f"전국 직영 <strong>{kpis['direct_pct']:.1f}%</strong>",
+            f"경기 교실배식 <strong>{kpis['gyeonggi_classroom_pct']:.1f}%</strong>",
+            "재원 비중: 교육청 / 지자체 / 보호자 / 기타",
+            f"기준시점: 2025 결산 / 2026 공시 / 최근 ETL {html.escape(footer_meta['last_run_at'])}",
         ]
     )
 
