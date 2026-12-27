@@ -737,15 +737,16 @@ GLOBAL_CSS = f"""
     padding: 0.35rem 0.55rem 0.45rem 0.55rem !important;
   }}
 
-  /* 1. 시도교육청 chips — direct .st-key-t2_sido_* selectors (guaranteed match) */
-  [class*="st-key-t2_sido_"] button {{
-    border-radius: 8px !important;
-    padding: 0.25rem 0.45rem !important;
+  /* 1. 시도교육청 chips — high-specificity override (rounded rect 8px, compact rows) */
+  div[class*="st-key-t2_sido_"] div.stButton > button,
+  div[class*="st-key-t2_sido_"] > div.stButton > button {{
+    border-radius: 7px !important;
+    padding: 0.24rem 0.48rem !important;
     font-size: 13px !important;
     font-weight: 600 !important;
-    min-height: 2.02rem !important;
+    min-height: 2.0rem !important;
     border: 1px solid #DDD7CB !important;
-    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
     color: #3F3E38 !important;
     box-shadow: none !important;
     white-space: nowrap !important;
@@ -753,66 +754,92 @@ GLOBAL_CSS = f"""
     text-overflow: clip !important;
     transition: all 0.12s ease !important;
   }}
-  [class*="st-key-t2_sido_"] button:hover {{
+  div[class*="st-key-t2_sido_"] div.stButton > button:hover,
+  div[class*="st-key-t2_sido_"] > div.stButton > button:hover {{
     border-color: {FOREST_GREEN} !important;
     color: {FOREST_GREEN} !important;
-    background: {SOFT_GREEN_BG} !important;
+    background-color: {SOFT_GREEN_BG} !important;
   }}
-  [class*="st-key-t2_sido_"] button[kind="primary"] {{
-    background: {FOREST_GREEN} !important;
+  div[class*="st-key-t2_sido_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_sido_"] > div.stButton > button[kind="primary"] {{
+    background-color: {FOREST_GREEN} !important;
     border-color: {FOREST_GREEN} !important;
     color: #FFFFFF !important;
     font-weight: 700 !important;
     box-shadow: 0 1px 3px rgba(44, 110, 73, 0.24) !important;
   }}
-  [class*="st-key-t2_sido_"] button[kind="primary"]:hover {{
-    background: #245B3C !important;
+  div[class*="st-key-t2_sido_"] div.stButton > button[kind="primary"]:hover,
+  div[class*="st-key-t2_sido_"] > div.stButton > button[kind="primary"]:hover {{
+    background-color: #245B3C !important;
     border-color: #245B3C !important;
     color: #FFFFFF !important;
   }}
+  div[class*="st-key-t2_sido_wrap"] [data-testid="stVerticalBlock"] {{
+    gap: 0.35rem !important;
+  }}
 
-  /* 2. Cream-track segmented controls — direct .st-key-t2_track_* & .st-key-t2_lvl/meal/match_* */
-  [class*="st-key-t2_track_"] {{
+  /* 2. Cream-track segmented controls — high-specificity white active pill + zero ellipsis */
+  div[class*="st-key-t2_track_"] {{
     background: #F4F0E8 !important;
     border: 1px solid #E9E2D5 !important;
     border-radius: 10px !important;
     padding: 3px 4px !important;
     gap: 0 !important;
   }}
-  [class*="st-key-t2_track_"] [data-testid="stHorizontalBlock"] {{
-    gap: 2px !important;
+  div[class*="st-key-t2_track_"] [data-testid="stHorizontalBlock"] {{
+    gap: 3px !important;
   }}
-  [class*="st-key-t2_lvl_"] button,
-  [class*="st-key-t2_meal_"] button,
-  [class*="st-key-t2_match_"] button {{
+  div[class*="st-key-t2_lvl_"] div.stButton > button,
+  div[class*="st-key-t2_meal_"] div.stButton > button,
+  div[class*="st-key-t2_match_"] div.stButton > button,
+  div[class*="st-key-t2_lvl_"] > div.stButton > button,
+  div[class*="st-key-t2_meal_"] > div.stButton > button,
+  div[class*="st-key-t2_match_"] > div.stButton > button {{
     border-radius: 7px !important;
     border: 1px solid transparent !important;
-    background: transparent !important;
+    background-color: transparent !important;
     color: {MUTED_TEXT} !important;
-    font-size: 12.5px !important;
+    font-size: 13px !important;
     font-weight: 600 !important;
-    padding: 0.24rem 0.2rem !important;
-    min-height: 1.9rem !important;
+    padding: 0.28rem 0.65rem !important;
+    min-height: 1.98rem !important;
+    min-width: max-content !important;
     box-shadow: none !important;
     white-space: nowrap !important;
     overflow: visible !important;
     text-overflow: clip !important;
   }}
-  [class*="st-key-t2_lvl_"] button:hover,
-  [class*="st-key-t2_meal_"] button:hover,
-  [class*="st-key-t2_match_"] button:hover {{
-    background: rgba(255, 255, 255, 0.65) !important;
+  div[class*="st-key-t2_lvl_"] div.stButton > button:hover,
+  div[class*="st-key-t2_meal_"] div.stButton > button:hover,
+  div[class*="st-key-t2_match_"] div.stButton > button:hover,
+  div[class*="st-key-t2_lvl_"] > div.stButton > button:hover,
+  div[class*="st-key-t2_meal_"] > div.stButton > button:hover,
+  div[class*="st-key-t2_match_"] > div.stButton > button:hover {{
+    background-color: rgba(255, 255, 255, 0.7) !important;
     color: {SLATE_TEXT} !important;
     border-color: transparent !important;
   }}
-  [class*="st-key-t2_lvl_"] button[kind="primary"],
-  [class*="st-key-t2_meal_"] button[kind="primary"],
-  [class*="st-key-t2_match_"] button[kind="primary"] {{
-    background: #FFFFFF !important;
+  div[class*="st-key-t2_lvl_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_meal_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_match_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_lvl_"] > div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_meal_"] > div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_match_"] > div.stButton > button[kind="primary"] {{
+    background-color: #FFFFFF !important;
     border: 1px solid #E2DBD0 !important;
     color: {FOREST_GREEN} !important;
     font-weight: 700 !important;
-    box-shadow: 0 1px 3px rgba(31, 42, 34, 0.09) !important;
+    box-shadow: 0 1px 3px rgba(31, 42, 34, 0.1) !important;
+  }}
+  div[class*="st-key-t2_lvl_"] div.stButton > button[kind="primary"]:hover,
+  div[class*="st-key-t2_meal_"] div.stButton > button[kind="primary"]:hover,
+  div[class*="st-key-t2_match_"] div.stButton > button[kind="primary"]:hover,
+  div[class*="st-key-t2_lvl_"] > div.stButton > button[kind="primary"]:hover,
+  div[class*="st-key-t2_meal_"] > div.stButton > button[kind="primary"]:hover,
+  div[class*="st-key-t2_match_"] > div.stButton > button[kind="primary"]:hover {{
+    background-color: #FFFFFF !important;
+    border-color: #D7CEBE !important;
+    color: {FOREST_GREEN} !important;
   }}
 
   /* Pagination & CSV button compact styles */
@@ -995,5 +1022,59 @@ GLOBAL_CSS = f"""
     font-size: 13px;
     padding: 0.28rem 0;
   }}
+
+  /* 10-block segmented budget mini-bar (matches 02829d60.png mockup 1:1) */
+  .scm-seg10-wrap {{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    white-space: nowrap;
+  }}
+  .scm-seg10-val {{
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: {SLATE_TEXT};
+  }}
+  .scm-seg10 {{
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }}
+  .scm-seg10-b {{
+    width: 6px;
+    height: 11px;
+    border-radius: 2px;
+    background: #E8E3D9;
+    display: inline-block;
+  }}
+  .scm-seg10-on {{
+    background: {FOREST_GREEN};
+  }}
+  /* Taller mockup-style stacked funding bar */
+  .scm-fund-bar {{
+    height: 28px !important;
+    border-radius: 8px !important;
+  }}
+  .scm-fund-seg {{
+    font-size: 12px !important;
+  }}
+  /* Natural width wrapping for filter tracks so buttons never truncate */
+  div[class*="st-key-t2_track_"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+  }}
+  div[class*="st-key-t2_track_"] [data-testid="column"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_sido_wrap"] [data-testid="column"] {{
+    min-width: 0 !important;
+  }}
+
 </style>
 """

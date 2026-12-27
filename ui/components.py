@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.2.1</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.2.2</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -478,11 +478,15 @@ def render_explorer_table_card(
             badge_txt = "REVIEW" if st_val == "REVIEW_REQUIRED" else st_val
             amt = r.get("total_amt_clean")
             if amt is not None and int(amt) > 0:
-                pct = min(100.0, max(2.0, round(int(amt) * 100.0 / scale, 1)))
+                filled = max(1, min(10, int(round(int(amt) * 10.0 / scale))))
+                blocks = "".join(
+                    f'<span class="scm-seg10-b{" scm-seg10-on" if i < filled else ""}"></span>'
+                    for i in range(10)
+                )
                 amt_cell = (
-                    f'<div class="scm-mini-amt-wrap">'
-                    f'<span class="scm-mini-amt-val">{int(amt):,}</span>'
-                    f'<div class="scm-mini-bar-track"><div class="scm-mini-bar-fill" style="width:{pct}%;"></div></div>'
+                    f'<div class="scm-seg10-wrap">'
+                    f'<span class="scm-seg10-val">{int(amt):,}</span>'
+                    f'<span class="scm-seg10">{blocks}</span>'
                     f"</div>"
                 )
             elif amt == 0:
