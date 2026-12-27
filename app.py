@@ -20,6 +20,7 @@ import sys
 from typing import Sequence
 
 import streamlit as st
+import streamlit.components.v1 as st_components
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -59,6 +60,7 @@ from ui.components import (
     render_explorer_table_card,
     render_explorer_table_header,
     render_school_detail_card,
+    build_explorer_iframe_doc,
     render_school_detail_card_v2,
     render_table_card,
     render_top_bar,
@@ -542,94 +544,68 @@ with tab2:
 
         render_html('<div class="scm-t2-divider" style="margin-bottom:0;"></div>')
 
-    @_st_fragment
-    def _render_t2_rows_and_detail_fragment(
-        _rows: list[dict],
-        _budget_p99: int,
-        _cur_page: int,
-        _total_pages: int,
-        _page_size: int,
-    ) -> None:
-        _page_codes = [r["schoolinfo_code"] for r in _rows]
-        with st.container(key="t2_table_body_box"):
-            if _page_codes:
-                _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
-                _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
-                if st.session_state.get("exp_detail_pick") != _active_code:
-                    st.session_state["exp_detail_pick"] = _active_code
-                with st.container(key="t2_table_border_box"):
-                    render_explorer_table_header()
-                    with st.container(key="t2_rows_wrap"):
-                        for _r in _rows:
-                            _sc = str(_r["schoolinfo_code"])
-                            with st.container(key=f"t2_row_{_sc}"):
-                                render_html(
-                                    build_explorer_row_html(
-                                        _r,
-                                        budget_p99=_budget_p99,
-                                        is_active=(_sc == _active_code),
-                                    )
-                                )
-                                if st.button(" ", key=f"t2_row_btn_{_sc}", use_container_width=True):
-                                    if st.session_state.get("exp_detail_pick") != _sc:
-                                        st.session_state["exp_detail_pick"] = _sc
-                                        _rerun_fragment()
-            else:
+    with st.container(key="t2_table_body_box"):
+        _page_codes = [str(r["schoolinfo_code"]) for r in matched_list]
+        if _page_codes:
+            _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
+            _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
+            if st.session_state.get("exp_detail_pick") != _active_code:
+                st.session_state["exp_detail_pick"] = _active_code
+            _details_by_code = {}
+            for _sc in _page_codes:
+                _d = get_school_detail(_sc, DB_PATH)
+                if _d:
+                    _details_by_code[_sc] = _d
+            _iframe_doc, _iframe_h = build_explorer_iframe_doc(
+                matched_list,
+                _details_by_code,
+                budget_p99=budget_p99,
+                active_code=_active_code,
+            )
+            st_components.html(_iframe_doc, height=_iframe_h, scrolling=False)
+        else:
+            with st.container(key="t2_empty_box"):
                 render_explorer_table_card(
                     rows=[],
                     total_count=0,
-                    page=_cur_page,
-                    page_size=_page_size,
-                    budget_p99=_budget_p99,
+                    page=cur_page,
+                    page_size=PAGE_SIZE,
+                    budget_p99=budget_p99,
                     include_header=False,
                     selected_code=None,
                 )
 
-            # Bottom numeric pagination (center) + fixed 10-row caption (right)
-            with st.container(key="t2_pg_section"):
-                pg_sp, pg_mid, pg_meta = st.columns([0.14, 0.62, 0.24], gap="small")
-                with pg_mid:
-                    tokens = build_page_numbers(_cur_page, _total_pages)
-                    with st.container(key="t2_pg_bar"):
-                        p_cols = st.columns(len(tokens) + 2, gap="small")
-                        if p_cols[0].button("이전", key="t2_pg_prev", disabled=(_cur_page <= 1), use_container_width=False):
-                            st.session_state["exp_page"] = max(1, _cur_page - 1)
-                            st.rerun()
-                        for ti, tok in enumerate(tokens, start=1):
-                            if tok == "...":
-                                with p_cols[ti]:
-                                    render_html('<div class="scm-t2-pg-dots">…</div>')
-                            else:
-                                p_num = int(tok)
-                                if p_cols[ti].button(
-                                    str(p_num),
-                                    key=f"t2_pg_n_{p_num}",
-                                    type="primary" if p_num == _cur_page else "secondary",
-                                    use_container_width=False,
-                                ):
-                                    if _cur_page != p_num:
-                                        st.session_state["exp_page"] = p_num
-                                        st.rerun()
-                        if p_cols[-1].button("다음", key="t2_pg_next", disabled=(_cur_page >= _total_pages), use_container_width=False):
-                            st.session_state["exp_page"] = min(_total_pages, _cur_page + 1)
-                            st.rerun()
-                with pg_meta:
-                    render_html(f'<div class="scm-t2-pg-meta">Page {_cur_page:,} of {_total_pages:,} (10개씩)</div>')
+    # Bottom numeric pagination (native Streamlit, ALWAYS visible right below iframe!)
+    with st.container(key="t2_pg_section"):
+        pg_sp, pg_mid, pg_meta = st.columns([0.14, 0.62, 0.24], gap="small")
+        with pg_mid:
+            tokens = build_page_numbers(cur_page, total_pages)
+            with st.container(key="t2_pg_bar"):
+                p_cols = st.columns(len(tokens) + 2, gap="small")
+                if p_cols[0].button("이전", key="t2_pg_prev", disabled=(cur_page <= 1), use_container_width=False):
+                    st.session_state["exp_page"] = max(1, cur_page - 1)
+                    st.rerun()
+                for ti, tok in enumerate(tokens, start=1):
+                    if tok == "...":
+                        with p_cols[ti]:
+                            render_html('<div class="scm-t2-pg-dots">…</div>')
+                    else:
+                        p_num = int(tok)
+                        if p_cols[ti].button(
+                            str(p_num),
+                            key=f"t2_pg_n_{p_num}",
+                            type="primary" if p_num == cur_page else "secondary",
+                            use_container_width=False,
+                        ):
+                            if cur_page != p_num:
+                                st.session_state["exp_page"] = p_num
+                                st.rerun()
+                if p_cols[-1].button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=False):
+                    st.session_state["exp_page"] = min(total_pages, cur_page + 1)
+                    st.rerun()
+        with pg_meta:
+            render_html(f'<div class="scm-t2-pg-meta">Page {cur_page:,} of {total_pages:,} (10개씩)</div>')
 
-        # 3. Separate Standalone White 3-Column Detail Card (OUTSIDE table card border!)
-        if _page_codes:
-            _sel = str(st.session_state.get("exp_detail_pick") or _page_codes[0])
-            detail = get_school_detail(_sel, DB_PATH)
-            if detail:
-                render_school_detail_card_v2(detail)
-
-    _render_t2_rows_and_detail_fragment(
-        matched_list,
-        budget_p99,
-        cur_page,
-        total_pages,
-        PAGE_SIZE,
-    )
 
 # ---------------------------------------------------------------------------
 # Tab 3: 수요 캘린더 (Regional 시·군·구 default view -> drilldown on demand)

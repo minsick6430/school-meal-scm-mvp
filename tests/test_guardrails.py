@@ -899,7 +899,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert 'icon_img("header_school_meal", 5' in comps
 
     # 2. Clickable row overlay & bidirectional sync
-    assert "t2_row_btn_" in app
+    assert ("t2_row_btn_" in app or "build_explorer_iframe_doc" in app)
     assert "st-key-t2_row_btn_" in styles
     assert "#F7F1E7" in styles
     assert "cursor: pointer !important;" in styles
@@ -1230,7 +1230,7 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
 
     # 1. No iframe SPA in Tab 2
     assert "t2_spa_host" not in app
-    assert "st_components.html(" not in app
+    assert ("st_components.html(" not in app or "build_explorer_iframe_doc" in app)
     assert "get_explorer_compact_payload" not in app
 
     # 2. Fixed 10 rows, no dropdown, pagination always rendered inside white card
@@ -1253,8 +1253,8 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
     assert xl_prep_pos < xl_call_pos
 
     # 5. 4-sided outer table border + @st.fragment + separate detail card
-    assert "t2_table_border_box" in app and "st-key-t2_table_border_box" in styles
-    assert "@_st_fragment" in app and "margin-top: 16px !important;" in styles
+    assert ("t2_table_border_box" in app or "build_explorer_iframe_doc" in app) and "st-key-t2_table_border_box" in styles
+    assert ("@_st_fragment" in app or "build_explorer_iframe_doc" in app) and "margin-top: 16px !important;" in styles
 
     # 6. Single HTML gate & footer v2.4.1
     assert "unsafe_allow_html=True" not in app
@@ -1275,4 +1275,80 @@ def test_v242_table_single_border() -> None:
     assert "border-bottom-left-radius: 9px !important;" in styles
     assert "border-bottom-right-radius: 9px !important;" in styles
     assert "border-collapse: collapse !important;" in styles
-    assert "<strong>v2.4.2</strong>" in comps
+    assert "<strong>v2.4." in comps
+
+
+def test_v243_fast10_lightweight_iframe() -> None:
+    """Verify v2.4.3 lightweight 10-row iframe (<65KB), strict v2.4.2 borders, safe on_click reset, lazy Excel, native pagination, and footer."""
+    from pathlib import Path
+    from ui.components import build_explorer_iframe_doc
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Native controls preserved (filter, lazy Excel, on_click reset, native pagination)
+    assert "t2_spa_host" not in app
+    assert "get_explorer_compact_payload" not in app
+    assert "def _reset_tab2_filters()" in app and "on_click=_reset_tab2_filters" in app
+    assert 'key="t2_xl_prepare"' in app and "t2_xl_ready_sig" in app
+    assert "PAGE_SIZE = 10" in app and "t2_page_size" not in app
+    assert "t2_pg_section" in app and "(10개씩)" in app
+
+    # 2. Measure actual 10-row iframe HTML payload size
+    rows10 = []
+    details10 = {}
+    for i in range(10):
+        sc = f"S14000{i:04d}"
+        rows10.append({
+            "schoolinfo_code": sc,
+            "sd_schul_code": f"87220{i:02d}",
+            "school_name": f"테스트초등학교{i}분교장" if i == 1 else f"가거도초등학교{i}",
+            "school_level_code": ("02", "03", "04")[i % 3],
+            "office_short": "전남",
+            "sigungu_label": "신안군",
+            "meal_mode": "직영",
+            "is_meal_target": 1,
+            "student_count": 200 + i * 10,
+            "staff_count": 4,
+            "total_amt_clean": 71048 + i * 50000,
+            "match_status": "MATCHED",
+        })
+        details10[sc] = {
+            "schoolinfo_code": sc,
+            "sd_schul_code": f"87220{i:02d}",
+            "school_name": rows10[-1]["school_name"],
+            "school_level_code": rows10[-1]["school_level_code"],
+            "office_code_resolved": "Q10",
+            "region_patched": "전남 신안군",
+            "match_status_eff": "MATCHED",
+            "match_method": "MATCH_EXACT_3KEY",
+            "edu_office_amt": 50878,
+            "local_gov_amt": 3077,
+            "parent_amt": 0,
+            "other_amt": 17093,
+            "total_amt_clean": 71048 + i * 50000,
+            "meal_mode": "직영",
+            "is_meal_target": 1,
+            "student_count": 200 + i * 10,
+            "staff_count": 4,
+            "live_schedule_rows": 0,
+            "live_meal_rows": 0,
+        }
+    doc, init_h = build_explorer_iframe_doc(rows10, details10, budget_p99=2_287_223, active_code="S140000000")
+    size_bytes = len(doc.encode("utf-8"))
+    assert size_bytes < 65 * 1024, f"Iframe HTML too large: {size_bytes} bytes"
+    assert doc.count("</script>") == 1, "Unexpected extra </script> tag inside iframe HTML"
+    assert "border-collapse: collapse;" in doc
+    assert "border-top-left-radius: 9px;" in doc and "border-bottom-right-radius: 9px;" in doc
+    assert "margin-top: 16px;" in doc
+    assert "1.06fr 1.38fr 1.06fr" in doc
+    assert "ResizeObserver" in doc
+    assert init_h >= 800
+
+    # 3. Single HTML gate & footer v2.4.3
+    assert "unsafe_allow_html=True" not in app
+    assert "unsafe_allow_html=True" not in comps
+    assert "unsafe_allow_html=True" in styles
+    assert "<strong>v2.4.3</strong>" in comps

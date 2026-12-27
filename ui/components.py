@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.4.2</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.4.3</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -1220,8 +1220,8 @@ def build_explorer_iframe_doc(
     }}
     table.scm-t2-table {{
       width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
+      border: none;
+      border-collapse: collapse;
       table-layout: fixed;
       background: #FFFFFF;
       margin: 0;
@@ -1233,11 +1233,15 @@ def build_explorer_iframe_doc(
       font-weight: 700;
       text-align: left;
       padding: 11px 10px;
+      border: none;
+      border-right: 1px solid #EFECE5;
       border-bottom: 1px solid #E5DFD3;
       white-space: nowrap;
       line-height: 1.25;
       letter-spacing: -0.015em;
     }}
+    table.scm-t2-table thead th:first-child {{ border-top-left-radius: 9px; }}
+    table.scm-t2-table thead th:last-child {{ border-right: none; border-top-right-radius: 9px; }}
     table.scm-t2-table tbody tr {{
       background: #FFFFFF;
       cursor: pointer;
@@ -1253,13 +1257,16 @@ def build_explorer_iframe_doc(
       font-size: 14px;
       color: {SLATE_TEXT};
       padding: 10px 10px;
+      border: none;
+      border-right: 1px solid #EFECE5;
       border-bottom: 1px solid #EFECE5;
       vertical-align: middle;
       line-height: 1.32;
     }}
-    table.scm-t2-table tbody tr:last-child td {{
-      border-bottom: none;
-    }}
+    table.scm-t2-table tbody td:last-child {{ border-right: none; }}
+    table.scm-t2-table tbody tr:last-child td {{ border-bottom: none; }}
+    table.scm-t2-table tbody tr:last-child td:first-child {{ border-bottom-left-radius: 9px; }}
+    table.scm-t2-table tbody tr:last-child td:last-child {{ border-bottom-right-radius: 9px; }}
     table.scm-t2-table td.num,
     table.scm-t2-table th.num {{
       text-align: right;

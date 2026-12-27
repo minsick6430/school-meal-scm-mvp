@@ -2692,5 +2692,37 @@ GLOBAL_CSS = f"""
     border-bottom-right-radius: 9px !important;
   }}
 
+  /* ===== v2.4.3 Fast-10 Lightweight Iframe Host + Crisp Standalone Pagination Bar ===== */
+  div[class*="st-key-t2_table_body_box"] {{
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: -1rem 0 0 0 !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] iframe {{
+    display: block !important;
+    width: 100% !important;
+    border: none !important;
+    margin: 0 !important;
+  }}
+  div[class*="st-key-t2_pg_section"] {{
+    margin-top: 10px !important;
+    padding: 12px 18px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-top: 1px solid #EFECE5 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(40, 36, 28, 0.03) !important;
+  }}
+  div[class*="st-key-t2_pg_section"] .scm-t2-pg-meta {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    min-height: 36px !important;
+    white-space: nowrap !important;
+  }}
+
 </style>
 """
