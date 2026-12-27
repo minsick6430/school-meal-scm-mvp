@@ -41,8 +41,17 @@ GLOBAL_CSS = f"""
 <style>
   @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");
 
-  html, body, .stApp, .stApp *, [class*="css"], button, input, select, textarea {{
-    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+  html, body, .scm-topbar, .scm-kpi-card, .scm-card, .scm-bento-card, .scm-footer, .scm-callout, .scm-impact-card,
+  .stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp button, .stApp label, .stApp input, .stApp table {{
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }}
+  /* Explicitly restore Streamlit built-in Material Symbols icon font (fixes _arrow_right expander overlap) */
+  [data-testid="stIconMaterial"],
+  .material-symbols-rounded,
+  [data-testid="stExpanderToggleIcon"],
+  [data-testid="stExpander"] summary span[data-testid="stIconMaterial"] {{
+    font-family: "Material Symbols Rounded", "Material Icons" !important;
+    font-weight: normal !important;
   }}
   html, body, [class*="css"] {{
     color: {SLATE_TEXT};
@@ -255,7 +264,7 @@ GLOBAL_CSS = f"""
   .scm-kpi-head {{
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
   }}
   .scm-kpi-label {{
     font-size: 0.8rem;
