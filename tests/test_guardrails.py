@@ -1260,4 +1260,19 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4.1</strong>" in comps
+    assert "<strong>v2.4." in comps
+
+
+def test_v242_table_single_border() -> None:
+    """Verify v2.4.2 single 4-sided outer border, 9px inner corner radii, zero double borders, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+
+    assert "border-top-left-radius: 9px !important;" in styles
+    assert "border-top-right-radius: 9px !important;" in styles
+    assert "border-bottom-left-radius: 9px !important;" in styles
+    assert "border-bottom-right-radius: 9px !important;" in styles
+    assert "border-collapse: collapse !important;" in styles
+    assert "<strong>v2.4.2</strong>" in comps

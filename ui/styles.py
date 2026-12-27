@@ -2629,5 +2629,68 @@ GLOBAL_CSS = f"""
     border-color: #C7BFB0 !important;
   }}
 
+  /* ===== v2.4.2 Crisp Single 4-Sided Outer Table Border (Zero Corner Poke / Double Line) ===== */
+  div[class*="st-key-t2_table_border_box"] {{
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    background: #FFFFFF !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin-top: 12px !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] .scm-table-wrap,
+  div[class*="st-key-t2_table_border_box"] .scm-t2-hdr-wrap,
+  div[class*="st-key-t2_table_border_box"] .scm-t2-row-wrap {{
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] table.scm-t2-table {{
+    width: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+    box-sizing: border-box !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] table.scm-t2-table thead th {{
+    border-top: none !important;
+    border-left: none !important;
+    border-right: 1px solid #EFECE5 !important;
+    border-bottom: 1px solid #E5DFD3 !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] table.scm-t2-table thead th:first-child {{
+    border-top-left-radius: 9px !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] table.scm-t2-table thead th:last-child {{
+    border-right: none !important;
+    border-top-right-radius: 9px !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] table.scm-t2-table tbody td {{
+    border-top: none !important;
+    border-left: none !important;
+    border-right: 1px solid #EFECE5 !important;
+    border-bottom: 1px solid #EFECE5 !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] table.scm-t2-table tbody td:last-child {{
+    border-right: none !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] div[class*="st-key-t2_row_"]:last-child table.scm-t2-table tbody td {{
+    border-bottom: none !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] div[class*="st-key-t2_row_"]:last-child table.scm-t2-table tbody td:first-child {{
+    border-bottom-left-radius: 9px !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] div[class*="st-key-t2_row_"]:last-child table.scm-t2-table tbody td:last-child {{
+    border-bottom-right-radius: 9px !important;
+  }}
+
 </style>
 """
