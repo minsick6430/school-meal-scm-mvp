@@ -2566,5 +2566,68 @@ GLOBAL_CSS = f"""
     margin: 0 !important;
   }}
 
+  /* ===== v2.4.1 Safe Native Streamlit Recovery + Crisp Table Border + Fixed 10 Rows ===== */
+
+  /* Restore seamless white table card bottom (v2.3.9 layout) */
+  div[class*="st-key-t2_table_body_box"] {{
+    background-color: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-top: none !important;
+    border-radius: 0 0 14px 14px !important;
+    padding: 0 1.35rem 1.0rem 1.35rem !important;
+    margin: -1rem 0 0 0 !important;
+    box-shadow: 0 4px 12px rgba(40, 36, 28, 0.04) !important;
+  }}
+
+  /* 4-sided rounded outer border wrapping header + rows (fixes clipped bottom border) */
+  div[class*="st-key-t2_table_border_box"] {{
+    margin-top: 12px !important;
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    background: #FFFFFF !important;
+    box-sizing: border-box !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] .scm-table-wrap {{
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+  }}
+  div[class*="st-key-t2_table_border_box"] div[class*="st-key-t2_row_"]:last-child table.scm-t2-table tbody td {{
+    border-bottom: none !important;
+  }}
+
+  /* Pagination bar inside white card with top spacing & divider */
+  div[class*="st-key-t2_pg_section"] {{
+    margin-top: 10px !important;
+    padding-top: 12px !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-bottom: 0 !important;
+    border: none !important;
+    border-top: 1px solid #EFECE5 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }}
+
+  /* Lazy Excel prepare button matches t2_csv_dl button styling */
+  div[class*="st-key-t2_xl_prepare"] button {{
+    background: #FFFFFF !important;
+    border: 1px solid #DDD6CA !important;
+    border-radius: 8px !important;
+    color: {SLATE_TEXT} !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    padding: 0 13px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    white-space: nowrap !important;
+  }}
+  div[class*="st-key-t2_xl_prepare"] button:hover {{
+    background: #FAF6EE !important;
+    border-color: #C7BFB0 !important;
+  }}
+
 </style>
 """

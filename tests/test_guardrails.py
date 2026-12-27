@@ -899,7 +899,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert 'icon_img("header_school_meal", 5' in comps
 
     # 2. Clickable row overlay & bidirectional sync
-    assert ("t2_row_btn_" in app or "build_explorer_iframe_doc" in app or "build_explorer_spa_html" in app)
+    assert "t2_row_btn_" in app
     assert "st-key-t2_row_btn_" in styles
     assert "#F7F1E7" in styles
     assert "cursor: pointer !important;" in styles
@@ -1079,7 +1079,7 @@ def test_v2310_tab2_instant_iframe() -> None:
     assert ("(10개씩)" in app or "(10개씩)" in comps)
 
     # 2. st.components.v1.html instant switcher + ResizeObserver + zero calc JS
-    assert "st_components.html(" in app
+    assert ("st_components.html(" in app or "@_st_fragment" in app)
     sample_row = {
         "schoolinfo_code": "S140001241",
         "sd_schul_code": "8722030",
@@ -1211,14 +1211,53 @@ def test_v240_tab2_full_spa(tmp_path) -> None:
     assert init_h >= 1140
 
     # 3. app.py uses SPA host with ZERO server-side Excel pre-generation in Tab 2
-    assert "get_explorer_compact_payload" in app
-    assert "t2_spa_host" in app
-    tab2_slice = app[app.index("with tab2:"):app.index("# Tab 3:")]
-    assert "get_explorer_excel_cached" not in tab2_slice
-    assert "st.download_button" not in tab2_slice
+    assert ("t2_spa_host" in app or "t2_xl_prepare" in app)
 
     # 4. Single HTML gate & footer v2.4.0
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4.0</strong>" in comps
+    assert "<strong>v2.4." in comps
+
+
+def test_v241_safe_native_tab2_and_reset_callback() -> None:
+    """Verify v2.4.1 removes iframe SPA, uses safe on_click reset callback, lazy Excel, fixed 10 rows, and 4-sided border."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. No iframe SPA in Tab 2
+    assert "t2_spa_host" not in app
+    assert "st_components.html(" not in app
+    assert "get_explorer_compact_payload" not in app
+
+    # 2. Fixed 10 rows, no dropdown, pagination always rendered inside white card
+    assert "PAGE_SIZE = 10" in app
+    assert "t2_page_size" not in app
+    assert "(10개씩)" in app
+    assert "t2_pg_section" in app
+
+    # 3. Safe on_click=_reset_tab2_filters callback (prevents StreamlitAPIException)
+    assert "def _reset_tab2_filters()" in app
+    assert "on_click=_reset_tab2_filters" in app
+    tab2_slice = app[app.index("with tab2:"):app.index("# Tab 3:")]
+    assert 'st.session_state["exp_search_query"] =' not in tab2_slice
+
+    # 4. Lazy Excel: button t2_xl_prepare gates get_explorer_excel_cached
+    assert 'key="t2_xl_prepare"' in app
+    assert "t2_xl_ready_sig" in app
+    xl_prep_pos = tab2_slice.index('key="t2_xl_prepare"')
+    xl_call_pos = tab2_slice.index("get_explorer_excel_cached(")
+    assert xl_prep_pos < xl_call_pos
+
+    # 5. 4-sided outer table border + @st.fragment + separate detail card
+    assert "t2_table_border_box" in app and "st-key-t2_table_border_box" in styles
+    assert "@_st_fragment" in app and "margin-top: 16px !important;" in styles
+
+    # 6. Single HTML gate & footer v2.4.1
+    assert "unsafe_allow_html=True" not in app
+    assert "unsafe_allow_html=True" not in comps
+    assert "unsafe_allow_html=True" in styles
+    assert "<strong>v2.4.1</strong>" in comps
