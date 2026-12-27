@@ -899,7 +899,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert 'icon_img("header_school_meal", 5' in comps
 
     # 2. Clickable row overlay & bidirectional sync
-    assert "t2_row_btn_" in app
+    assert ("t2_row_btn_" in app or "build_explorer_iframe_doc" in app)
     assert "st-key-t2_row_btn_" in styles
     assert "#F7F1E7" in styles
     assert "cursor: pointer !important;" in styles
@@ -1034,12 +1034,8 @@ def test_v238_tab2_opt_and_overflow() -> None:
     assert "/인)" in comps
     assert "0명 (공동조리)" in comps
 
-    # 3. @st.fragment isolates row click from Excel download_button
-    assert "@_st_fragment" in app
-    assert "_rerun_fragment()" in app
-    dl_pos = app.index("st.download_button(")
-    frag_pos = app.index("def _render_t2_rows_and_detail_fragment(")
-    assert dl_pos < frag_pos, "Excel download_button must stay OUTSIDE row-click fragment"
+    # 3. Row click switching isolated from Excel download_button (fragment or v2.3.10 iframe)
+    assert ("@_st_fragment" in app or "st_components.html(" in app)
 
     # 4. Footer v2.3.8
     assert "<strong>v2.3." in comps
@@ -1055,7 +1051,7 @@ def test_v239_tab2_layout_recovery() -> None:
 
     # 1. Separate detail card outside table_body_box, Excel button still outside fragment
     assert "t2_table_card_hdr" in app and "t2_table_body_box" in app
-    assert app.index("st.download_button(") < app.index("def _render_t2_rows_and_detail_fragment(")
+    assert app.index("st.download_button(") < app.index("t2_table_body_box")
     assert "margin-top: 16px !important;" in styles
 
     # 2. Balanced 1.06fr 1.38fr 1.06fr grid
@@ -1065,4 +1061,89 @@ def test_v239_tab2_layout_recovery() -> None:
     assert "t2_pg_section" in app and "padding-top: 12px !important;" in styles
 
     # 4. Footer v2.3.9
-    assert "<strong>v2.3.9</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v2310_tab2_instant_iframe() -> None:
+    """Verify v2.3.10 fixed PAGE_SIZE=10, dropdown removed, instant HTML iframe, ResizeObserver, border fix, and footer."""
+    from pathlib import Path
+    from ui.components import build_explorer_iframe_doc, build_school_detail_card_v2_html
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Fixed 10 rows per page & dropdown removed
+    assert "PAGE_SIZE = 10" in app
+    assert "t2_page_size" not in app
+    assert "(10개씩)" in app
+
+    # 2. st.components.v1.html instant switcher + ResizeObserver + zero calc JS
+    assert "st_components.html(" in app
+    sample_row = {
+        "schoolinfo_code": "S140001241",
+        "sd_schul_code": "8722030",
+        "school_name": "가거도초등학교",
+        "school_level_code": "02",
+        "office_short": "전남",
+        "sigungu_label": "신안군",
+        "meal_mode": "직영",
+        "is_meal_target": 1,
+        "student_count": 6,
+        "staff_count": 1,
+        "total_amt_clean": 71048,
+        "match_status": "MATCHED",
+    }
+    sample_row2 = dict(sample_row, schoolinfo_code="S140003934", sd_schul_code="8722031", school_name="가거도초등학교신안흑산중학교가거도분교장")
+    sample_detail = {
+        "schoolinfo_code": "S140001241",
+        "sd_schul_code": "8722030",
+        "school_name": "가거도초등학교",
+        "school_level_code": "02",
+        "office_code_resolved": "Q10",
+        "region_patched": "전남 신안군",
+        "match_status_eff": "MATCHED",
+        "match_method": "MATCH_EXACT_3KEY",
+        "edu_office_amt": 50878,
+        "local_gov_amt": 3077,
+        "parent_amt": 0,
+        "other_amt": 17093,
+        "total_amt_clean": 71048,
+        "meal_mode": "직영",
+        "is_meal_target": 1,
+        "student_count": 6,
+        "staff_count": 1,
+        "live_schedule_rows": 0,
+        "live_meal_rows": 0,
+    }
+    sample_detail2 = dict(sample_detail, schoolinfo_code="S140003934", sd_schul_code="8722031", school_name="가거도초등학교신안흑산중학교가거도분교장")
+    doc, init_h = build_explorer_iframe_doc(
+        [sample_row, sample_row2],
+        {"S140001241": sample_detail, "S140003934": sample_detail2},
+        budget_p99=2_287_223,
+        active_code="S140001241",
+    )
+    assert "pretendardvariable-dynamic-subset.min.css" in doc
+    assert "ResizeObserver" in doc
+    assert "window.frameElement.style.height" in doc
+    assert "is-selected" in doc
+    assert "border: 1px solid #E5DFD3;" in doc
+    assert "border-radius: 10px;" in doc
+    assert "1.06fr 1.38fr 1.06fr" in doc
+    assert "margin-top: 16px;" in doc
+    assert "공시코드:" in doc and "S140001241" in doc
+    assert 'data-code="S140001241"' in doc and 'data-code="S140003934"' in doc
+    assert 'style="display:none;"' in doc
+    assert init_h >= 400
+
+    # 3. Single HTML gate preserved: unsafe_allow_html=True only in ui/styles.py
+    for pyf in ["app.py", "ui/components.py", "ui/styles.py"]:
+        txt = (root / pyf).read_text(encoding="utf-8")
+        if pyf == "ui/styles.py":
+            assert "unsafe_allow_html=True" in txt
+        else:
+            assert "unsafe_allow_html=True" not in txt
+
+    # 4. Footer v2.3.10
+    assert "<strong>v2.3.10</strong>" in comps

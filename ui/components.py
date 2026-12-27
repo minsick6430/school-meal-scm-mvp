@@ -17,6 +17,10 @@ from ui.styles import (
     MUTED_TEXT,
     SAGE_GREEN,
     SLATE_TEXT,
+    SOFT_AMBER_BG,
+    SOFT_CORAL_BG,
+    SOFT_GRAY_BG,
+    SOFT_GREEN_BG,
     render_html,
 )
 
@@ -440,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.9</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.10</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -891,8 +895,13 @@ def _format_meal_ops_label(detail: dict[str, Any]) -> str:
     return "실시" if int(detail.get("is_meal_target") or 0) == 1 else "미실시"
 
 
-def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
-    """Tab 2 v2.3.7 unified-typography 3-col detail card with 6+6 real DB chips."""
+def build_school_detail_card_v2_html(
+    detail: dict[str, Any],
+    *,
+    hidden: bool = False,
+    data_code: str = "",
+) -> str:
+    """Build Tab 2 v2.3.10 unified-typography 3-col detail card HTML (6+6 real DB chips)."""
     from data_access.queries import EDU_OFFICE_NAMES, extract_sigungu_label
 
     st_eff = str(detail.get("match_status_eff") or "UNMATCHED")
@@ -1014,9 +1023,11 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
     meal_ops_txt = _format_meal_ops_label(detail)
     level_short = _short_level_label(detail)
 
-    render_html(
+    _dc_attr = f' data-code="{html.escape(data_code)}"' if data_code else ""
+    _st_attr = ' style="display:none;"' if hidden else ""
+    return (
         f"""
-        <div class="scm-card scm-d2-card">
+        <div class="scm-card scm-d2-card"{_dc_attr}{_st_attr}>
           <div class="scm-d2-head">
             <div class="scm-d2-head-l">
               <span class="scm-d2-title">{html.escape(str(detail.get("school_name") or "-"))} 상세 · {html.escape(loc_txt)} (NEIS {html.escape(neis_cd)})</span>
@@ -1055,3 +1066,541 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
         </div>
         """
     )
+
+
+def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
+    """Tab 2 v2.3.10 unified-typography 3-col detail card wrapper."""
+    render_html(build_school_detail_card_v2_html(detail))
+
+
+def build_explorer_tr_html(
+    r: dict[str, Any],
+    budget_p99: int,
+    is_active: bool = False,
+) -> str:
+    """Build one pure <tr> row for v2.3.10 instant st.components.v1.html table."""
+    scale = max(1, int(budget_p99 or 1))
+    sc_code = str(r.get("schoolinfo_code") or "")
+    tr_cls = "scm-t2-click-row is-selected" if is_active else "scm-t2-click-row"
+    st_val = str(r.get("match_status") or "UNMATCHED")
+    tone = "green" if st_val == "MATCHED" else ("amber" if st_val == "REVIEW_REQUIRED" else "coral")
+    badge_txt = "REVIEW" if st_val == "REVIEW_REQUIRED" else st_val
+
+    sg_lbl = str(r.get("sigungu_label") or "").strip()
+    off_short = str(r.get("office_short") or "-")
+    region_txt = f"{off_short} ({sg_lbl})" if sg_lbl and sg_lbl != "미분류" else off_short
+
+    mode_raw = str(r.get("meal_mode") or "").strip()
+    if not mode_raw:
+        mode_txt = "비급식" if int(r.get("is_meal_target") or 0) == 0 else "-"
+    elif "직영" in mode_raw:
+        mode_txt = "직영"
+    elif "위탁" in mode_raw:
+        mode_txt = "위탁"
+    else:
+        mode_txt = mode_raw
+
+    stu_raw = r.get("student_count")
+    stu_txt = f"{int(stu_raw):,}명" if stu_raw not in (None, "") and int(stu_raw) > 0 else "-"
+
+    stf_raw = r.get("staff_count")
+    stf_txt = f"{int(stf_raw):,}명" if stf_raw not in (None, "") and int(stf_raw) > 0 else "-"
+
+    amt = r.get("total_amt_clean")
+    amt_korean = fmt_krw_korean(amt)
+
+    if amt is not None and int(amt) > 0:
+        pct_val = min(100, max(1, int(round(int(amt) * 100.0 / scale))))
+        full_cnt = pct_val // 10
+        rem_pct = (pct_val % 10) * 10
+        segs = []
+        for i in range(10):
+            if i < full_cnt:
+                segs.append('<span class="scm-seg10-b scm-seg10-on"></span>')
+            elif i == full_cnt and rem_pct > 0:
+                segs.append(
+                    f'<span class="scm-seg10-b scm-seg10-part" '
+                    f'style="background:linear-gradient(90deg, #2C6E49 {rem_pct}%, transparent {rem_pct}%);"></span>'
+                )
+            else:
+                segs.append('<span class="scm-seg10-b"></span>')
+        blocks = "".join(segs)
+        bar_cell = f'<div class="scm-seg10-wrap"><span class="scm-seg10">{blocks}</span><span class="scm-seg10-pct">{pct_val}%</span></div>'
+    else:
+        bar_cell = '<span style="color:#9BA39D;">-</span>'
+
+    return (
+        f'<tr class="{tr_cls}" data-code="{html.escape(sc_code)}">'
+        f'<td class="code">{html.escape(str(r.get("sd_schul_code") or "-"))}</td>'
+        f'<td class="keepall scm-t2-school-name">{html.escape(str(r.get("school_name") or "-"))}</td>'
+        f'<td style="text-align:center;">{level_badge(r.get("school_level_code"))}</td>'
+        f'<td class="keepall">{html.escape(region_txt)}</td>'
+        f'<td style="text-align:center;">{html.escape(mode_txt)}</td>'
+        f'<td class="num">{stu_txt}</td>'
+        f'<td class="num">{stf_txt}</td>'
+        f'<td class="num" style="color:#8A948D;">-</td>'
+        f'<td class="num scm-t2-budget-amt">{html.escape(amt_korean)}</td>'
+        f'<td class="scm-t2-bar-cell">{bar_cell}</td>'
+        f'<td style="text-align:center;">{status_pill(badge_txt, tone)}</td>'
+        f'</tr>'
+    )
+
+
+def build_explorer_iframe_doc(
+    rows: Sequence[dict[str, Any]],
+    details_by_code: dict[str, dict[str, Any]],
+    budget_p99: int,
+    active_code: str,
+) -> tuple[str, int]:
+    """Build single HTML document (10-row table + 10 pre-rendered detail cards) for 0ms JS switching."""
+    tr_html = "".join(
+        build_explorer_tr_html(
+            r,
+            budget_p99=budget_p99,
+            is_active=(str(r.get("schoolinfo_code") or "") == active_code),
+        )
+        for r in rows
+    )
+    cards_html_list = []
+    for r in rows:
+        sc_code = str(r.get("schoolinfo_code") or "")
+        detail = details_by_code.get(sc_code)
+        if detail:
+            cards_html_list.append(
+                build_school_detail_card_v2_html(
+                    detail,
+                    hidden=(sc_code != active_code),
+                    data_code=sc_code,
+                )
+            )
+    cards_html = "".join(cards_html_list)
+
+    # Initial safe height estimate (ResizeObserver refines to exact scrollHeight + 4)
+    extra_lines = 0
+    for r in rows:
+        nm = str(r.get("school_name") or "")
+        if len(nm) > 12:
+            extra_lines += 1
+        if len(nm) > 24:
+            extra_lines += 1
+    initial_height = 44 + len(rows) * 52 + extra_lines * 18 + 275 + 35
+
+    iframe_css = f"""
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+    *, *::before, *::after {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0;
+      padding: 0;
+      background: #F7F3EC;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: {SLATE_TEXT};
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }}
+    #scm-t2-iframe-root {{
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }}
+    .scm-t2-tbl-card {{
+      background: #FFFFFF;
+      border: 1px solid #E5E0D5;
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      padding: 0 21.6px 16px 21.6px;
+      box-shadow: 0 4px 12px rgba(40, 36, 28, 0.04);
+    }}
+    .scm-table-wrap {{
+      width: 100%;
+      border: 1px solid #E5DFD3;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #FFFFFF;
+    }}
+    table.scm-t2-table {{
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+      background: #FFFFFF;
+      margin: 0;
+    }}
+    table.scm-t2-table thead th {{
+      background: #FAF8F4;
+      color: #5E5A52;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 10px;
+      border-bottom: 1px solid #E5DFD3;
+      white-space: nowrap;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }}
+    table.scm-t2-table tbody tr {{
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: background-color 0.08s ease;
+    }}
+    table.scm-t2-table tbody tr:hover {{
+      background: #FAF6EE;
+    }}
+    table.scm-t2-table tbody tr.is-selected {{
+      background: #F7F1E7;
+    }}
+    table.scm-t2-table tbody td {{
+      font-size: 14px;
+      color: {SLATE_TEXT};
+      padding: 10px 10px;
+      border-bottom: 1px solid #EFECE5;
+      vertical-align: middle;
+      line-height: 1.32;
+    }}
+    table.scm-t2-table tbody tr:last-child td {{
+      border-bottom: none;
+    }}
+    table.scm-t2-table td.num,
+    table.scm-t2-table th.num {{
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }}
+    table.scm-t2-table td.keepall {{
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }}
+    table.scm-t2-table td.code {{
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      color: #4E5550;
+      white-space: nowrap;
+    }}
+    table.scm-t2-table td.scm-t2-school-name,
+    table.scm-t2-table td.scm-t2-budget-amt {{
+      font-size: 14px;
+      font-weight: 600;
+    }}
+    table.scm-t2-table th.scm-t2-budget-hdr,
+    table.scm-t2-table td.scm-t2-budget-amt {{
+      padding-right: 14px;
+    }}
+    table.scm-t2-table th.scm-t2-bar-hdr,
+    table.scm-t2-table td.scm-t2-bar-cell {{
+      min-width: 184px;
+      padding-left: 14px;
+      padding-right: 10px;
+      text-align: left;
+    }}
+    .scm-lv-pill {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 25px;
+      height: 25px;
+      border-radius: 5px;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+    }}
+    .scm-lv-el   {{ background: #7C9E82; }}
+    .scm-lv-mid  {{ background: #6B847A; }}
+    .scm-lv-high {{ background: #A47B53; }}
+    .scm-lv-etc  {{ background: #8E8A82; width: auto; padding: 0 7px; font-size: 11.5px; }}
+    .scm-seg10-wrap {{
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      white-space: nowrap;
+    }}
+    .scm-seg10 {{
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+      flex-shrink: 0;
+    }}
+    .scm-seg10-b {{
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      border: 1px solid #CFD4CE;
+      background: #FFFFFF;
+      display: inline-block;
+    }}
+    .scm-seg10-on {{
+      background: #2C6E49;
+      border-color: #2C6E49;
+    }}
+    .scm-seg10-part {{
+      border-color: #2C6E49;
+    }}
+    .scm-seg10-pct {{
+      font-size: 13px;
+      font-weight: 500;
+      color: #4E5550;
+      min-width: 34px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }}
+    .scm-pill {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0.22rem 0.68rem;
+      white-space: nowrap;
+      line-height: 1.2;
+    }}
+    .scm-pill-green {{ background: {SOFT_GREEN_BG}; color: {FOREST_GREEN}; border-color: #C2DEC9; }}
+    .scm-pill-amber {{ background: {SOFT_AMBER_BG}; color: #8A5B0A; border-color: #EED8AB; }}
+    .scm-pill-coral {{ background: {SOFT_CORAL_BG}; color: #A63C1A; border-color: #ECC5B7; }}
+    .scm-pill-gray  {{ background: {SOFT_GRAY_BG}; color: {MUTED_TEXT}; border-color: #DDD6CA; }}
+
+    /* Standalone Detail Card (16px Warm Ivory gap) */
+    .scm-d2-card {{
+      margin-top: 16px;
+      background: #FFFFFF;
+      border: 1px solid #E5E0D5;
+      border-radius: 14px;
+      padding: 1.05rem 1.35rem 1.2rem 1.35rem;
+      box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04);
+    }}
+    .scm-d2-head {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid #EFECE5;
+      margin-bottom: 0.95rem;
+    }}
+    .scm-d2-head-l {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+    .scm-d2-title {{
+      font-size: 20px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      letter-spacing: -0.02em;
+    }}
+    .scm-d2-soft-tag {{
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.62rem;
+      border-radius: 999px;
+      background: #F1EFEA;
+      color: #6B665D;
+      font-size: 13px;
+      font-weight: 500;
+    }}
+    .scm-d2-grid {{
+      display: grid;
+      grid-template-columns: 1.06fr 1.38fr 1.06fr;
+      gap: 0;
+    }}
+    .scm-d2-col {{
+      padding: 0 1.1rem;
+      min-width: 0;
+    }}
+    .scm-d2-col:first-child {{ padding-left: 0; }}
+    .scm-d2-col:last-child {{ padding-right: 0; }}
+    .scm-d2-col-mid {{
+      border-left: 1px solid #EFECE5;
+      border-right: 1px solid #EFECE5;
+    }}
+    .scm-d2-col-title {{
+      font-size: 15px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      margin-bottom: 0.68rem;
+      letter-spacing: -0.015em;
+    }}
+    .scm-d2-chips {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 7px;
+      row-gap: 8px;
+    }}
+    .scm-d2-chip {{
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 5px;
+      background: #F6F3EC;
+      border-radius: 6px;
+      padding: 8px 9px;
+      min-width: 0;
+      overflow: hidden;
+      flex-wrap: nowrap;
+    }}
+    .scm-d2-ck {{
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #6E695F;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }}
+    .scm-d2-cv {{
+      font-size: 13.5px;
+      font-weight: 600;
+      color: {SLATE_TEXT};
+      white-space: nowrap;
+      overflow: visible;
+      text-overflow: clip;
+    }}
+    .scm-d2-mode-pill {{
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+    }}
+    .scm-d2-mode-green {{ background: #6E9476; color: #FFFFFF; }}
+    .scm-d2-mode-amber {{ background: #A47B53; color: #FFFFFF; }}
+    .scm-d2-mode-gray  {{ background: #EAE6DE; color: #5C5850; }}
+    .scm-d2-mode-soft-gray {{ background: #E8E5DE; color: #5E5A52; padding: 2px 9px; }}
+    .scm-d2-bar {{
+      display: flex;
+      width: 100%;
+      height: 48px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #F1EDE5;
+      margin-bottom: 0.78rem;
+    }}
+    .scm-d2-bar-empty {{
+      border: 1px dashed #D8D2C6;
+      background: #FAF8F4;
+    }}
+    .scm-d2-seg {{
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      text-align: center;
+      padding: 0 6px;
+      line-height: 1.2;
+      overflow: hidden;
+    }}
+    .scm-fund-edu {{ background: {FOREST_GREEN}; }}
+    .scm-fund-loc {{ background: {SAGE_GREEN}; }}
+    .scm-fund-par {{ background: {BRONZE}; }}
+    .scm-fund-oth {{ background: #94A3B8; }}
+    .scm-d2-seg-top {{ font-size: 12.5px; font-weight: 700; white-space: nowrap; }}
+    .scm-d2-seg-sub {{ font-size: 11.5px; font-weight: 500; opacity: 0.94; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+    .scm-d2-legend-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 14px;
+      row-gap: 8px;
+    }}
+    .scm-d2-leg {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }}
+    .scm-d2-leg-k {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #5F5B53;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }}
+    .scm-d2-leg-v {{
+      color: {SLATE_TEXT};
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }}
+    .scm-fund-dot {{
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }}
+    """
+
+    script = """
+    (function() {
+      var root = document.getElementById('scm-t2-iframe-root');
+      if (!root) return;
+      var rows = root.querySelectorAll('tr.scm-t2-click-row');
+      var cards = root.querySelectorAll('div.scm-d2-card');
+      var curRow = root.querySelector('tr.scm-t2-click-row.is-selected');
+      var curCard = null;
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i].style.display !== 'none') {
+          curCard = cards[i];
+          break;
+        }
+      }
+      function syncHeight() {
+        var h = Math.ceil(root.scrollHeight + 4);
+        try {
+          if (window.frameElement && window.frameElement.style) {
+            window.frameElement.style.height = h + 'px';
+          }
+        } catch (e) {}
+      }
+      for (var r = 0; r < rows.length; r++) {
+        rows[r].addEventListener('click', function() {
+          var code = this.getAttribute('data-code');
+          if (!code) return;
+          if (curRow && curRow !== this) {
+            curRow.classList.remove('is-selected');
+          }
+          this.classList.add('is-selected');
+          curRow = this;
+          if (curCard) {
+            curCard.style.display = 'none';
+          }
+          var nextCard = root.querySelector('div.scm-d2-card[data-code="' + code.replace(/"/g, '\\"') + '"]');
+          if (nextCard) {
+            nextCard.style.display = 'block';
+            curCard = nextCard;
+          }
+          syncHeight();
+        });
+      }
+      syncHeight();
+      if (typeof ResizeObserver !== 'undefined') {
+        var ro = new ResizeObserver(function() { syncHeight(); });
+        ro.observe(root);
+      }
+      window.addEventListener('load', syncHeight);
+    })();
+    """
+
+    doc = (
+        "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>"
+        f"<style>{iframe_css}</style></head><body>"
+        '<div id="scm-t2-iframe-root">'
+        '<div class="scm-t2-tbl-card">'
+        '<div class="scm-table-wrap">'
+        f'<table class="scm-t2-table">{_T2_COLGROUP_HTML}{_T2_THEAD_HTML}<tbody>{tr_html}</tbody></table>'
+        "</div></div>"
+        f"{cards_html}"
+        "</div>"
+        f"<script>{script}</script>"
+        "</body></html>"
+    )
+    return doc, initial_height

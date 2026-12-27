@@ -2493,5 +2493,64 @@ GLOBAL_CSS = f"""
     font-variant-numeric: tabular-nums !important;
   }}
 
+  /* ===== v2.3.10 Instant Iframe Table + Detail Card + Fixed 10 Rows ===== */
+
+  /* t2_table_body_box becomes a transparent zero-padding host so the iframe paints
+     the table card bottom (seamless with t2_table_card_hdr) + 16px #F7F3EC gap + standalone scm-d2-card */
+  div[class*="st-key-t2_table_body_box"] {{
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: -1rem 0 0 0 !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] iframe {{
+    display: block !important;
+    width: 100% !important;
+    border: none !important;
+    margin: 0 !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] [data-testid="stVerticalBlock"] {{
+    gap: 0 !important;
+    row-gap: 0 !important;
+  }}
+  div[class*="st-key-t2_empty_box"] {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-top: none !important;
+    border-radius: 0 0 14px 14px !important;
+    padding: 1rem 1.35rem 1.2rem 1.35rem !important;
+    box-shadow: 0 4px 12px rgba(40, 36, 28, 0.04) !important;
+  }}
+
+  /* Pagination bar as a clean standalone white strip right below detail card */
+  div[class*="st-key-t2_pg_section"] {{
+    margin-top: 12px !important;
+    padding: 10px 18px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(40, 36, 28, 0.03) !important;
+  }}
+  div[class*="st-key-t2_pg_section"] .scm-t2-pg-meta {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    height: 100% !important;
+    min-height: 36px !important;
+    white-space: nowrap !important;
+    font-size: 14px !important;
+    color: #5E5A52 !important;
+  }}
+  div[class*="st-key-t2_pg_section"] .scm-t2-pg-dots {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 36px !important;
+    line-height: 1 !important;
+    font-size: 14px !important;
+  }}
+
 </style>
 """
