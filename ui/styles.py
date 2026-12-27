@@ -2724,5 +2724,47 @@ GLOBAL_CSS = f"""
     white-space: nowrap !important;
   }}
 
+  /* ===== v2.4.4 Unclippable Pagination Visibility Fix (Zero Height/Overflow Clip) ===== */
+  div[class*="st-key-t2_table_card_hdr"],
+  div[class*="st-key-t2_table_body_box"],
+  div[class*="st-key-t2_pg_section"] {{
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] [data-testid="stVerticalBlock"],
+  div[class*="st-key-t2_table_body_box"] [data-testid="stCustomComponentV1"] {{
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }}
+  div[class*="st-key-t2_pg_section"] {{
+    display: block !important;
+    opacity: 1 !important;
+    position: relative !important;
+    z-index: 2 !important;
+    margin-top: 8px !important;
+    margin-bottom: 10px !important;
+    padding: 12px 18px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(40, 36, 28, 0.03) !important;
+  }}
+  div[class*="st-key-t2_pg_section"] .scm-t2-pg-dots {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 36px !important;
+    line-height: 1 !important;
+  }}
+  div[class*="st-key-t2_pg_section"] .scm-t2-pg-meta {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    min-height: 36px !important;
+    white-space: nowrap !important;
+  }}
+
 </style>
 """

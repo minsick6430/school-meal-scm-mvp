@@ -1351,4 +1351,22 @@ def test_v243_fast10_lightweight_iframe() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4.3</strong>" in comps
+    assert "<strong>v2.4." in comps
+
+
+def test_v244_pagination_visibility_unclipped() -> None:
+    """Verify v2.4.4 unclippable pagination visibility rules, zero overflow clip, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    assert "height: auto !important;" in styles
+    assert "max-height: none !important;" in styles
+    assert "overflow: visible !important;" in styles
+    assert "opacity: 1 !important;" in styles
+    assert "z-index: 2 !important;" in styles
+    assert "t2_pg_section" in app and "t2_pg_prev" in app and "t2_pg_next" in app
+    assert "(10개씩)" in app
+    assert "<strong>v2.4.4</strong>" in comps
