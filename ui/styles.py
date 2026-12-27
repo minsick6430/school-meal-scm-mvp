@@ -1712,5 +1712,80 @@ GLOBAL_CSS = f"""
     letter-spacing: -0.015em !important;
   }}
 
+
+  /* ===== v2.3.3 Topbar lock + Tab 2 mini-bar spacing + Pagination dots align ===== */
+
+  /* 1. 상단 글로벌 헤더 v2.1.4 원본 스케일 명시 고정 (타 섹션 CSS 간섭 방지) */
+  .scm-topbar .scm-brand-title {{
+    font-size: 26px !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.025em !important;
+  }}
+  .scm-topbar .scm-version-pill {{
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+  }}
+  .scm-topbar .scm-cream-badge {{
+    font-size: 14px !important;
+    font-weight: 600 !important;
+  }}
+  .scm-topbar .scm-top-meta {{
+    font-size: 14px !important;
+    font-weight: 500 !important;
+  }}
+
+  /* 2. 예산 규모 (미니 바) 좌측 넘침 방지 & 2025 결산액과 넉넉한 여백 확보 */
+  table.scm-t2-table th.scm-t2-budget-hdr,
+  table.scm-t2-table td.scm-t2-budget-amt {{
+    padding-right: 14px !important;
+    white-space: nowrap !important;
+  }}
+  table.scm-t2-table th.scm-t2-bar-hdr,
+  table.scm-t2-table td.scm-t2-bar-cell {{
+    padding-left: 14px !important;
+    padding-right: 10px !important;
+    min-width: 186px !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }}
+  table.scm-t2-table td.scm-t2-bar-cell .scm-seg10-wrap {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 7px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+  }}
+  table.scm-t2-table td.scm-t2-bar-cell .scm-seg10-pct {{
+    margin-left: 0 !important;
+    text-align: right !important;
+    min-width: 30px !important;
+  }}
+
+  /* 3. 하단 페이지네이션 '...' 수직 중앙 정렬 보정 */
+  div[class*="st-key-t2_pg_bar"] [data-testid="stMarkdownContainer"],
+  div[class*="st-key-t2_pg_bar"] [data-testid="stMarkdownContainer"] p {{
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }}
+  .scm-t2-pg-dots {{
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 1.95rem !important;
+    line-height: 1 !important;
+    padding: 0 4px !important;
+    margin: 0 !important;
+    transform: translateY(-2px);
+  }}
+
 </style>
 """

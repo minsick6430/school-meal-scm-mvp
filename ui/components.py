@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.2</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.3</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -667,7 +667,7 @@ def render_explorer_table_card(
                   <td class="num">{stf_txt}</td>
                   <td class="num" style="color:#8A948D;">{unit_price_txt}</td>
                   <td class="num scm-t2-budget-amt">{html.escape(amt_korean)}</td>
-                  <td class="num">{bar_cell}</td>
+                  <td class="scm-t2-bar-cell">{bar_cell}</td>
                   <td style="text-align:center;">{status_pill(badge_txt, tone)}</td>
                 </tr>
                 """
@@ -676,16 +676,16 @@ def render_explorer_table_card(
             '<div class="scm-table-wrap">'
             '<table class="scm-t2-table">'
             "<colgroup>"
-            '<col style="width:86px;">'
-            '<col style="width:15%;">'
-            '<col style="width:62px;">'
+            '<col style="width:82px;">'
+            '<col style="width:14%;">'
+            '<col style="width:54px;">'
             '<col style="width:11%;">'
-            '<col style="width:70px;">'
-            '<col style="width:74px;">'
-            '<col style="width:66px;">'
-            '<col style="width:64px;">'
-            '<col style="width:108px;">'
-            '<col style="width:132px;">'
+            '<col style="width:60px;">'
+            '<col style="width:60px;">'
+            '<col style="width:52px;">'
+            '<col style="width:50px;">'
+            '<col style="width:112px;">'
+            '<col style="width:186px;">'
             '<col style="width:94px;">'
             "</colgroup>"
             "<thead><tr>"
@@ -697,8 +697,8 @@ def render_explorer_table_card(
             '<th class="num">학생수</th>'
             '<th class="num">조리원</th>'
             '<th class="num">식단가</th>'
-            '<th class="num">2025 결산액</th>'
-            '<th class="num">예산 규모 (미니 바)</th>'
+            '<th class="num scm-t2-budget-hdr">2025 결산액</th>'
+            '<th class="scm-t2-bar-hdr">예산 규모 (미니 바)</th>'
             '<th style="text-align:center;">매칭 상태</th>'
             "</tr></thead>"
             f'<tbody>{"".join(body_rows)}</tbody>'

@@ -862,4 +862,23 @@ def test_v232_tab2_micro_details() -> None:
 
     # 4. Calmer typography & v2.3.2 footer
     assert "scm-t2-school-name" in comps and "scm-t2-budget-amt" in comps
-    assert "<strong>v2.3.2</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v233_tab2_fixes() -> None:
+    """Verify v2.3.3 topbar lock, 186px mini-bar column width/flex-start, pagination dots align, and footer."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+
+    assert ".scm-topbar .scm-brand-title" in styles
+    assert "font-size: 26px !important;" in styles
+    assert "width:186px;" in comps
+    assert "justify-content: flex-start !important;" in styles
+    assert "padding-right: 14px !important;" in styles
+    assert "padding-left: 14px !important;" in styles
+    assert "scm-t2-bar-cell" in comps
+    assert "align-items: center !important;" in styles
+    assert "height: 1.95rem !important;" in styles
+    assert "<strong>v2.3.3</strong>" in comps
