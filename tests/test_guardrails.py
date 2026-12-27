@@ -751,8 +751,10 @@ def test_v220_tab2_pagination_and_funding_helpers(tmp_path: Path) -> None:
     conn.commit()
     conn.close()
 
-    p1 = search_schools(limit=15, offset=0, db_path=str(db_file))
-    p2 = search_schools(limit=15, offset=15, db_path=str(db_file))
-    assert p1["total_count"] == 20 and len(p1["rows"]) == 15
-    assert p2["total_count"] == 20 and len(p2["rows"]) == 5
+    p1 = search_schools(limit=7, offset=0, db_path=str(db_file))
+    p2 = search_schools(limit=7, offset=7, db_path=str(db_file))
+    p3 = search_schools(limit=7, offset=14, db_path=str(db_file))
+    assert p1["total_count"] == 20 and len(p1["rows"]) == 7
+    assert p2["total_count"] == 20 and len(p2["rows"]) == 7
+    assert p3["total_count"] == 20 and len(p3["rows"]) == 6
     assert p1["budget_p99"] >= 950_000

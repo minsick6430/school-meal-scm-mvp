@@ -290,25 +290,26 @@ def _render_t2_segmented(
     if st.session_state[state_key] not in valid_keys:
         st.session_state[state_key] = default_value
 
-    lbl_col, trk_col = st.columns([0.19, 0.81], gap="small")
-    with lbl_col:
-        render_html(f'<div class="scm-t2-seg-inline-lbl">{html.escape(label)}</div>')
-    with trk_col:
-        current = st.session_state[state_key]
-        with st.container(key=track_key):
-            cols = st.columns(len(options), gap="small")
-            for idx, (val, text) in enumerate(options):
-                is_active = current == val
-                if cols[idx].button(
-                    text,
-                    key=f"{key_prefix}_{val}",
-                    type="primary" if is_active else "secondary",
-                    use_container_width=True,
-                ):
-                    if st.session_state[state_key] != val:
-                        st.session_state[state_key] = val
-                        st.session_state["exp_page"] = 1
-                        st.rerun()
+    with st.container(key=f"t2_seg_item_{key_prefix}"):
+        lbl_col, trk_col = st.columns([0.16, 0.84], gap="small")
+        with lbl_col:
+            render_html(f'<div class="scm-t2-seg-inline-lbl">{html.escape(label)}</div>')
+        with trk_col:
+            current = st.session_state[state_key]
+            with st.container(key=track_key):
+                cols = st.columns(len(options), gap="small")
+                for idx, (val, text) in enumerate(options):
+                    is_active = current == val
+                    if cols[idx].button(
+                        text,
+                        key=f"{key_prefix}_{val}",
+                        type="primary" if is_active else "secondary",
+                        use_container_width=False,
+                    ):
+                        if st.session_state[state_key] != val:
+                            st.session_state[state_key] = val
+                            st.session_state["exp_page"] = 1
+                            st.rerun()
     return str(st.session_state[state_key])
 
 
@@ -324,7 +325,7 @@ with tab2:
             st.session_state[_k] = _v
 
     _q_prev = str(st.session_state.get("exp_search_query", "") or "")
-    PAGE_SIZE = 15
+    PAGE_SIZE = 7
 
     # 1. Single White Filter Card
     with st.container(border=True):
@@ -373,51 +374,48 @@ with tab2:
             ]
             with st.container(key="t2_sido_wrap"):
                 cur_off = st.session_state["exp_office"]
-                for row_start in range(0, len(office_chips), 9):
-                    chunk = office_chips[row_start : row_start + 9]
-                    chip_cols = st.columns(9, gap="small")
-                    for ci, (val, label_txt) in enumerate(chunk):
-                        if chip_cols[ci].button(
-                            label_txt,
-                            key=f"t2_sido_{val}",
-                            type="primary" if cur_off == val else "secondary",
-                            use_container_width=True,
-                        ):
-                            if st.session_state["exp_office"] != val:
-                                st.session_state["exp_office"] = val
-                                st.session_state["exp_page"] = 1
-                                st.rerun()
+                chip_cols = st.columns(len(office_chips), gap="small")
+                for ci, (val, label_txt) in enumerate(office_chips):
+                    if chip_cols[ci].button(
+                        label_txt,
+                        key=f"t2_sido_{val}",
+                        type="primary" if cur_off == val else "secondary",
+                        use_container_width=False,
+                    ):
+                        if st.session_state["exp_office"] != val:
+                            st.session_state["exp_office"] = val
+                            st.session_state["exp_page"] = 1
+                            st.rerun()
 
         render_html('<div class="scm-t2-divider"></div>')
 
-        # Bottom 2-row balanced cream-track segmented controls (zero ellipsis at any width)
-        seg_r1_c1, seg_r1_c2 = st.columns([1.0, 1.0], gap="large")
-        with seg_r1_c1:
-            sel_level = _render_t2_segmented(
-                "학교급",
-                [("ALL", "전체"), ("02", "초"), ("03", "중"), ("04", "고"), ("25", "코드 25")],
-                state_key="exp_level",
-                key_prefix="t2_lvl",
-                track_key="t2_track_lvl",
-            )
-        with seg_r1_c2:
-            sel_mode = _render_t2_segmented(
-                "급식방식",
-                [("ALL", "전체"), ("직영", "직영"), ("위탁", "위탁"), ("공동조리", "공동조리"), ("비급식", "비급식")],
-                state_key="exp_mode",
-                key_prefix="t2_meal",
-                track_key="t2_track_meal",
-            )
-
-        seg_r2_c1, _seg_r2_sp = st.columns([0.52, 0.48], gap="large")
-        with seg_r2_c1:
-            sel_match = _render_t2_segmented(
-                "매칭",
-                [("ALL", "전체"), ("MATCHED", "MATCHED"), ("UNMATCHED", "UNMATCHED"), ("REVIEW_REQUIRED", "REVIEW")],
-                state_key="exp_match",
-                key_prefix="t2_match",
-                track_key="t2_track_match",
-            )
+        # Row 3: All 3 inline-label cream-track segmented controls on ONE horizontal line
+        with st.container(key="t2_seg_row"):
+            seg1, seg2, seg3 = st.columns([1.0, 1.0, 1.0], gap="small")
+            with seg1:
+                sel_level = _render_t2_segmented(
+                    "학교급",
+                    [("ALL", "전체"), ("02", "초"), ("03", "중"), ("04", "고"), ("25", "코드 25")],
+                    state_key="exp_level",
+                    key_prefix="t2_lvl",
+                    track_key="t2_track_lvl",
+                )
+            with seg2:
+                sel_mode = _render_t2_segmented(
+                    "급식방식",
+                    [("ALL", "전체"), ("직영", "직영"), ("위탁", "위탁"), ("공동조리", "공동조리"), ("비급식", "비급식")],
+                    state_key="exp_mode",
+                    key_prefix="t2_meal",
+                    track_key="t2_track_meal",
+                )
+            with seg3:
+                sel_match = _render_t2_segmented(
+                    "매칭",
+                    [("ALL", "전체"), ("MATCHED", "MATCHED"), ("UNMATCHED", "UNMATCHED"), ("REVIEW_REQUIRED", "REVIEW")],
+                    state_key="exp_match",
+                    key_prefix="t2_match",
+                    track_key="t2_track_match",
+                )
 
     if st.session_state.get("exp_last_query", "") != q_text:
         st.session_state["exp_last_query"] = q_text

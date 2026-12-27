@@ -906,7 +906,7 @@ GLOBAL_CSS = f"""
     white-space: nowrap;
   }}
   table.scm-t2-table tbody td {{
-    padding: 9px 9px;
+    padding: 8px 10px;
     border-bottom: 1px solid #EFEAE0;
     color: {SLATE_TEXT};
     vertical-align: middle;
@@ -1074,6 +1074,96 @@ GLOBAL_CSS = f"""
   }}
   div[class*="st-key-t2_sido_wrap"] [data-testid="column"] {{
     min-width: 0 !important;
+  }}
+
+
+  /* ======================================================================= */
+  /* Tab 2 (v2.2.3) Exact 1-Line Flexbox Overrides (both column & stColumn)  */
+  /* ======================================================================= */
+  /* 1. 시도교육청 18 chips — single tight horizontal row */
+  div[class*="st-key-t2_sido_wrap"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_sido_wrap"] [data-testid="column"],
+  div[class*="st-key-t2_sido_wrap"] [data-testid="stColumn"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_sido_"] div.stButton > button,
+  div[class*="st-key-t2_sido_"] > div.stButton > button {{
+    width: auto !important;
+    min-width: max-content !important;
+    padding: 0.24rem 0.62rem !important;
+    font-size: 13px !important;
+    border-radius: 7px !important;
+    min-height: 1.96rem !important;
+  }}
+
+  /* 2. Row 3: 학교급 · 급식방식 · 매칭 all on ONE single horizontal line */
+  div[class*="st-key-t2_seg_row"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 18px !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_seg_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="column"],
+  div[class*="st-key-t2_seg_row"] > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_seg_item_"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_seg_item_"] [data-testid="column"],
+  div[class*="st-key-t2_seg_item_"] [data-testid="stColumn"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_track_"] [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_track_"] [data-testid="column"],
+  div[class*="st-key-t2_track_"] [data-testid="stColumn"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+  }}
+  div[class*="st-key-t2_lvl_"] div.stButton > button,
+  div[class*="st-key-t2_meal_"] div.stButton > button,
+  div[class*="st-key-t2_match_"] div.stButton > button,
+  div[class*="st-key-t2_lvl_"] > div.stButton > button,
+  div[class*="st-key-t2_meal_"] > div.stButton > button,
+  div[class*="st-key-t2_match_"] > div.stButton > button {{
+    width: auto !important;
+    min-width: max-content !important;
+    padding: 0.22rem 0.58rem !important;
+    font-size: 12.5px !important;
+    min-height: 1.88rem !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }}
+  .scm-t2-seg-inline-lbl {{
+    padding-top: 0 !important;
+    line-height: 1.9rem !important;
+  }}
+  div[class*="st-key-t2_sido_wrap"] div.stButton {{
+    width: auto !important;
+  }}
+  div[class*="st-key-t2_track_"] div.stButton {{
+    width: auto !important;
   }}
 
 </style>
