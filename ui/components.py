@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.4.4</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.4.5</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -569,11 +569,12 @@ def _build_explorer_excel_for_filter(
     match_status: str,
     query: str,
     db_path: str | None = None,
+    choseong: str = "ALL",
 ) -> tuple[bytes, str, str]:
     from data_access.queries import _load_filtered_schools_cached
 
     raw_rows, _ = _load_filtered_schools_cached(
-        db_mtime, sido, level, meal_type, match_status, query, db_path
+        db_mtime, sido, level, meal_type, match_status, query, db_path, choseong
     )
     if not raw_rows:
         return b"", "school_meal_explorer.xlsx", "application/octet-stream"
@@ -2865,3 +2866,256 @@ def build_explorer_spa_html(
         '</body></html>'
     )
     return doc, 1220
+
+
+def build_fast10_table_iframe_doc(
+    rows: Sequence[dict[str, Any]],
+    budget_p99: int,
+    active_code: str,
+    channel_id: str,
+) -> tuple[str, int]:
+    """Build v2.4.5 Iframe 1: 10-row pure HTML table with v2.4.2 single border & BroadcastChannel emitter."""
+    import json as _json
+
+    tr_parts = []
+    for idx, r in enumerate(rows):
+        sc_code = str(r.get("schoolinfo_code") or "")
+        tr_html = build_explorer_tr_html(r, budget_p99=budget_p99, is_active=(sc_code == active_code))
+        tr_html = tr_html.replace("<tr ", f'<tr data-idx="{idx}" ', 1)
+        tr_parts.append(tr_html)
+    tbody_html = "".join(tr_parts)
+
+    extra_lines = 0
+    for r in rows:
+        nm = str(r.get("school_name") or "")
+        if len(nm) > 12:
+            extra_lines += 1
+        if len(nm) > 24:
+            extra_lines += 1
+    initial_height = 46 + len(rows) * 52 + extra_lines * 18 + 14
+    safe_ch = _json.dumps(str(channel_id))
+
+    css = f"""
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+    *, *::before, *::after {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0; padding: 0; background: #FFFFFF;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: {SLATE_TEXT}; overflow: hidden; -webkit-font-smoothing: antialiased;
+    }}
+    #scm-t2-tbl-root {{
+      width: 100%; margin: 0; padding: 10px 21.6px 4px 21.6px; background: #FFFFFF;
+    }}
+    .scm-table-wrap {{
+      width: 100%; border: 1px solid #E5DFD3; border-radius: 10px; overflow: hidden; background: #FFFFFF;
+    }}
+    table.scm-t2-table {{
+      width: 100%; border: none; border-collapse: collapse; table-layout: fixed; background: #FFFFFF; margin: 0;
+    }}
+    table.scm-t2-table thead th {{
+      background: #FAF8F4; color: #5E5A52; font-size: 15px; font-weight: 700; text-align: left;
+      padding: 11px 10px; border: none; border-right: 1px solid #EFECE5; border-bottom: 1px solid #E5DFD3;
+      white-space: nowrap; line-height: 1.25; letter-spacing: -0.015em;
+    }}
+    table.scm-t2-table thead th:first-child {{ border-top-left-radius: 9px; }}
+    table.scm-t2-table thead th:last-child {{ border-right: none; border-top-right-radius: 9px; }}
+    table.scm-t2-table tbody tr {{ background: #FFFFFF; cursor: pointer; transition: background-color 0.06s ease; }}
+    table.scm-t2-table tbody tr:hover {{ background: #FAF6EE; }}
+    table.scm-t2-table tbody tr.is-selected {{ background: #F7F1E7; }}
+    table.scm-t2-table tbody td {{
+      font-size: 14px; color: {SLATE_TEXT}; padding: 10px 10px; border: none;
+      border-right: 1px solid #EFECE5; border-bottom: 1px solid #EFECE5; vertical-align: middle; line-height: 1.32;
+    }}
+    table.scm-t2-table tbody td:last-child {{ border-right: none; }}
+    table.scm-t2-table tbody tr:last-child td {{ border-bottom: none; }}
+    table.scm-t2-table tbody tr:last-child td:first-child {{ border-bottom-left-radius: 9px; }}
+    table.scm-t2-table tbody tr:last-child td:last-child {{ border-bottom-right-radius: 9px; }}
+    table.scm-t2-table td.num, table.scm-t2-table th.num {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+    table.scm-t2-table td.keepall {{ word-break: keep-all; overflow-wrap: break-word; }}
+    table.scm-t2-table td.code {{ font-size: 14px; font-variant-numeric: tabular-nums; color: #4E5550; white-space: nowrap; }}
+    table.scm-t2-table td.scm-t2-school-name, table.scm-t2-table td.scm-t2-budget-amt {{ font-size: 14px; font-weight: 600; }}
+    table.scm-t2-table th.scm-t2-budget-hdr, table.scm-t2-table td.scm-t2-budget-amt {{ padding-right: 14px; }}
+    table.scm-t2-table th.scm-t2-bar-hdr, table.scm-t2-table td.scm-t2-bar-cell {{ min-width: 184px; padding-left: 14px; padding-right: 10px; text-align: left; }}
+    .scm-lv-pill {{ display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; border-radius: 5px; color: #FFFFFF; font-size: 13px; font-weight: 600; line-height: 1; }}
+    .scm-lv-el {{ background: #7C9E82; }} .scm-lv-mid {{ background: #6B847A; }} .scm-lv-high {{ background: #A47B53; }} .scm-lv-etc {{ background: #8E8A82; width: auto; padding: 0 7px; font-size: 11.5px; }}
+    .scm-seg10-wrap {{ display: flex; align-items: center; justify-content: flex-start; gap: 6px; white-space: nowrap; }}
+    .scm-seg10 {{ display: inline-flex; align-items: center; gap: 2.5px; flex-shrink: 0; }}
+    .scm-seg10-b {{ width: 8px; height: 8px; border-radius: 2px; border: 1px solid #CFD4CE; background: #FFFFFF; display: inline-block; }}
+    .scm-seg10-on {{ background: #2C6E49; border-color: #2C6E49; }}
+    .scm-seg10-part {{ border-color: #2C6E49; }}
+    .scm-seg10-pct {{ font-size: 13px; font-weight: 500; color: #4E5550; min-width: 34px; font-variant-numeric: tabular-nums; text-align: right; }}
+    .scm-pill {{ display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid transparent; font-size: 13px; font-weight: 600; padding: 0.22rem 0.68rem; white-space: nowrap; line-height: 1.2; }}
+    .scm-pill-green {{ background: {SOFT_GREEN_BG}; color: {FOREST_GREEN}; border-color: #C2DEC9; }}
+    .scm-pill-amber {{ background: {SOFT_AMBER_BG}; color: #8A5B0A; border-color: #EED8AB; }}
+    .scm-pill-coral {{ background: {SOFT_CORAL_BG}; color: #A63C1A; border-color: #ECC5B7; }}
+    .scm-pill-gray  {{ background: {SOFT_GRAY_BG}; color: {MUTED_TEXT}; border-color: #DDD6CA; }}
+    """
+
+    js = f"""
+    (function() {{
+      var CH_ID = {safe_ch};
+      var root = document.getElementById('scm-t2-tbl-root');
+      if (!root) return;
+      var bc = null;
+      try {{ if (typeof BroadcastChannel !== 'undefined') bc = new BroadcastChannel(CH_ID); }} catch (e) {{}}
+      var rows = root.querySelectorAll('tr.scm-t2-click-row');
+      var curRow = root.querySelector('tr.scm-t2-click-row.is-selected');
+      function syncHeight() {{
+        var h = Math.ceil(root.scrollHeight + 2);
+        try {{ if (window.frameElement && window.frameElement.style) window.frameElement.style.height = h + 'px'; }} catch (e) {{}}
+      }}
+      for (var i = 0; i < rows.length; i++) {{
+        rows[i].addEventListener('click', function() {{
+          var idx = Number(this.getAttribute('data-idx'));
+          if (curRow && curRow !== this) curRow.classList.remove('is-selected');
+          this.classList.add('is-selected');
+          curRow = this;
+          try {{ if (bc) bc.postMessage({{ idx: idx }}); }} catch (e) {{}}
+          try {{ localStorage.setItem(CH_ID, String(idx)); }} catch (e) {{}}
+        }});
+      }}
+      syncHeight();
+      if (typeof ResizeObserver !== 'undefined') {{
+        var ro = new ResizeObserver(function() {{ syncHeight(); }});
+        ro.observe(root);
+      }}
+      window.addEventListener('load', syncHeight);
+    }})();
+    """
+
+    doc = (
+        "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>"
+        f"<style>{css}</style></head><body>"
+        '<div id="scm-t2-tbl-root">'
+        '<div class="scm-table-wrap">'
+        f'<table class="scm-t2-table">{_T2_COLGROUP_HTML}{_T2_THEAD_HTML}<tbody>{tbody_html}</tbody></table>'
+        "</div></div>"
+        f"<script>{js}</script></body></html>"
+    )
+    return doc, initial_height
+
+
+def build_fast10_detail_iframe_doc(
+    rows: Sequence[dict[str, Any]],
+    details_by_code: dict[str, dict[str, Any]],
+    active_code: str,
+    channel_id: str,
+) -> tuple[str, int]:
+    """Build v2.4.5 Iframe 2: standalone 10-card detail view synced in <1ms via BroadcastChannel."""
+    import json as _json
+
+    cards = []
+    for idx, r in enumerate(rows):
+        sc_code = str(r.get("schoolinfo_code") or "")
+        detail = details_by_code.get(sc_code)
+        if detail:
+            card_html = build_school_detail_card_v2_html(
+                detail,
+                hidden=(sc_code != active_code),
+                data_code=sc_code,
+            )
+            card_html = card_html.replace('<div class="scm-card scm-d2-card"', f'<div class="scm-card scm-d2-card" data-idx="{idx}"', 1)
+            cards.append(card_html)
+    cards_html = "".join(cards)
+    safe_ch = _json.dumps(str(channel_id))
+    initial_height = 250
+
+    css = f"""
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+    *, *::before, *::after {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0; padding: 0; background: #F7F3EC;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: {SLATE_TEXT}; overflow: hidden; -webkit-font-smoothing: antialiased;
+    }}
+    #scm-t2-dtl-root {{ width: 100%; margin: 0; padding: 0 0 2px 0; }}
+    .scm-d2-card {{
+      margin: 0; background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 14px;
+      padding: 1.05rem 1.35rem 1.2rem 1.35rem; box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04);
+    }}
+    .scm-d2-head {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 0.85rem; border-bottom: 1px solid #EFECE5; margin-bottom: 0.95rem; }}
+    .scm-d2-head-l {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }}
+    .scm-d2-title {{ font-size: 20px; font-weight: 700; color: {SLATE_TEXT}; letter-spacing: -0.02em; }}
+    .scm-d2-soft-tag {{ display: inline-flex; align-items: center; padding: 0.2rem 0.62rem; border-radius: 999px; background: #F1EFEA; color: #6B665D; font-size: 13px; font-weight: 500; }}
+    .scm-pill {{ display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid transparent; font-size: 13px; font-weight: 600; padding: 0.22rem 0.68rem; white-space: nowrap; line-height: 1.2; }}
+    .scm-pill-green {{ background: {SOFT_GREEN_BG}; color: {FOREST_GREEN}; border-color: #C2DEC9; }}
+    .scm-pill-amber {{ background: {SOFT_AMBER_BG}; color: #8A5B0A; border-color: #EED8AB; }}
+    .scm-pill-coral {{ background: {SOFT_CORAL_BG}; color: #A63C1A; border-color: #ECC5B7; }}
+    .scm-pill-gray  {{ background: {SOFT_GRAY_BG}; color: {MUTED_TEXT}; border-color: #DDD6CA; }}
+    .scm-d2-grid {{ display: grid; grid-template-columns: 1.06fr 1.38fr 1.06fr; gap: 0; }}
+    .scm-d2-col {{ padding: 0 1.1rem; min-width: 0; }}
+    .scm-d2-col:first-child {{ padding-left: 0; }}
+    .scm-d2-col:last-child {{ padding-right: 0; }}
+    .scm-d2-col-mid {{ border-left: 1px solid #EFECE5; border-right: 1px solid #EFECE5; }}
+    .scm-d2-col-title {{ font-size: 15px; font-weight: 700; color: {SLATE_TEXT}; margin-bottom: 0.68rem; letter-spacing: -0.015em; }}
+    .scm-d2-chips {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 7px; row-gap: 8px; }}
+    .scm-d2-chip {{ display: flex; align-items: center; justify-content: flex-start; gap: 5px; background: #F6F3EC; border-radius: 6px; padding: 8px 9px; min-width: 0; overflow: hidden; flex-wrap: nowrap; }}
+    .scm-d2-ck {{ font-size: 13.5px; font-weight: 500; color: #6E695F; white-space: nowrap; flex-shrink: 0; }}
+    .scm-d2-cv {{ font-size: 13.5px; font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; overflow: visible; text-overflow: clip; }}
+    .scm-d2-mode-pill {{ display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.2; }}
+    .scm-d2-mode-green {{ background: #6E9476; color: #FFFFFF; }}
+    .scm-d2-mode-amber {{ background: #A47B53; color: #FFFFFF; }}
+    .scm-d2-mode-gray  {{ background: #EAE6DE; color: #5C5850; }}
+    .scm-d2-mode-soft-gray {{ background: #E8E5DE; color: #5E5A52; padding: 2px 9px; }}
+    .scm-d2-bar {{ display: flex; width: 100%; height: 48px; border-radius: 8px; overflow: hidden; background: #F1EDE5; margin-bottom: 0.78rem; }}
+    .scm-d2-bar-empty {{ border: 1px dashed #D8D2C6; background: #FAF8F4; }}
+    .scm-d2-seg {{ display: flex; flex-direction: column; align-items: center; justify-content: center; color: #FFFFFF; text-align: center; padding: 0 6px; line-height: 1.2; overflow: hidden; }}
+    .scm-fund-edu {{ background: {FOREST_GREEN}; }} .scm-fund-loc {{ background: {SAGE_GREEN}; }} .scm-fund-par {{ background: {BRONZE}; }} .scm-fund-oth {{ background: #94A3B8; }}
+    .scm-d2-seg-top {{ font-size: 12.5px; font-weight: 700; white-space: nowrap; }}
+    .scm-d2-seg-sub {{ font-size: 11.5px; font-weight: 500; opacity: 0.94; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+    .scm-d2-legend-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; row-gap: 8px; }}
+    .scm-d2-leg {{ display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+    .scm-d2-leg-k {{ display: inline-flex; align-items: center; gap: 5px; color: #5F5B53; font-size: 13px; font-weight: 500; white-space: nowrap; }}
+    .scm-d2-leg-v {{ color: {SLATE_TEXT}; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+    .scm-fund-dot {{ display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }}
+    """
+
+    js = f"""
+    (function() {{
+      var CH_ID = {safe_ch};
+      var root = document.getElementById('scm-t2-dtl-root');
+      if (!root) return;
+      var cards = root.querySelectorAll('div.scm-d2-card');
+      var curCard = null;
+      for (var i = 0; i < cards.length; i++) {{
+        if (cards[i].style.display !== 'none') {{ curCard = cards[i]; break; }}
+      }}
+      function syncHeight() {{
+        var h = Math.ceil(root.scrollHeight + 4);
+        try {{ if (window.frameElement && window.frameElement.style) window.frameElement.style.height = h + 'px'; }} catch (e) {{}}
+      }}
+      function showIdx(idx) {{
+        var target = root.querySelector('div.scm-d2-card[data-idx="' + String(idx) + '"]');
+        if (!target || target === curCard) return;
+        if (curCard) curCard.style.display = 'none';
+        target.style.display = 'block';
+        curCard = target;
+        syncHeight();
+      }}
+      try {{
+        if (typeof BroadcastChannel !== 'undefined') {{
+          var bc = new BroadcastChannel(CH_ID);
+          bc.onmessage = function(ev) {{
+            if (ev && ev.data && typeof ev.data.idx !== 'undefined') showIdx(ev.data.idx);
+          }};
+        }}
+      }} catch (e) {{}}
+      window.addEventListener('storage', function(ev) {{
+        if (ev && ev.key === CH_ID && ev.newValue != null) showIdx(ev.newValue);
+      }});
+      syncHeight();
+      if (typeof ResizeObserver !== 'undefined') {{
+        var ro = new ResizeObserver(function() {{ syncHeight(); }});
+        ro.observe(root);
+      }}
+      window.addEventListener('load', syncHeight);
+    }})();
+    """
+
+    doc = (
+        "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>"
+        f"<style>{css}</style></head><body>"
+        f'<div id="scm-t2-dtl-root">{cards_html}</div>'
+        f"<script>{js}</script></body></html>"
+    )
+    return doc, initial_height

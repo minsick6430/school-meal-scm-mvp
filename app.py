@@ -60,7 +60,8 @@ from ui.components import (
     render_explorer_table_card,
     render_explorer_table_header,
     render_school_detail_card,
-    build_explorer_iframe_doc,
+    build_fast10_detail_iframe_doc,
+    build_fast10_table_iframe_doc,
     render_school_detail_card_v2,
     render_table_card,
     render_top_bar,
@@ -341,6 +342,7 @@ def _reset_tab2_filters() -> None:
     st.session_state["exp_level"] = "ALL"
     st.session_state["exp_mode"] = "ALL"
     st.session_state["exp_match"] = "ALL"
+    st.session_state["exp_choseong"] = "ALL"
     st.session_state["exp_search_query"] = ""
     st.session_state["exp_last_query"] = ""
     st.session_state["exp_page"] = 1
@@ -356,6 +358,7 @@ with tab2:
         ("exp_level", "ALL"),
         ("exp_mode", "ALL"),
         ("exp_match", "ALL"),
+        ("exp_choseong", "ALL"),
         ("exp_page", 1),
     ]:
         if _k not in st.session_state:
@@ -438,6 +441,7 @@ with tab2:
         st.session_state["exp_page"] = 1
 
     sel_office = st.session_state["exp_office"]
+    sel_choseong = st.session_state.get("exp_choseong", "ALL")
     _db_mtime = get_db_mtime(DB_PATH)
     _req_page = max(1, int(st.session_state["exp_page"]))
     res = search_schools(
@@ -449,6 +453,7 @@ with tab2:
         limit=PAGE_SIZE,
         offset=(_req_page - 1) * PAGE_SIZE,
         db_path=DB_PATH,
+        choseong=sel_choseong,
     )
     total_found = res["total_count"]
     total_pages = max(1, (total_found + PAGE_SIZE - 1) // PAGE_SIZE)
@@ -464,6 +469,7 @@ with tab2:
             limit=PAGE_SIZE,
             offset=(cur_page - 1) * PAGE_SIZE,
             db_path=DB_PATH,
+            choseong=sel_choseong,
         )
     with _badge_slot.container():
         render_html(
@@ -481,7 +487,7 @@ with tab2:
     budget_p99 = int(res.get("budget_p99") or 1)
 
     # Reset lazy Excel prepared state automatically when filters change
-    _xl_sig = (_db_mtime, sel_office, sel_level, sel_mode, sel_match, q_text)
+    _xl_sig = (_db_mtime, sel_office, sel_level, sel_mode, sel_match, q_text, sel_choseong)
     if st.session_state.get("t2_xl_ready_sig") != _xl_sig:
         st.session_state["t2_xl_ready_sig"] = None
         st.session_state["t2_xl_payload"] = None
@@ -530,6 +536,7 @@ with tab2:
                                 sel_match,
                                 q_text,
                                 DB_PATH,
+                                sel_choseong,
                             )
                             st.session_state["t2_xl_ready_sig"] = _xl_sig
                             st.session_state["t2_xl_payload"] = _xl_payload
@@ -542,27 +549,51 @@ with tab2:
                         use_container_width=False,
                     )
 
-        render_html('<div class="scm-t2-divider" style="margin-bottom:0;"></div>')
+        render_html('<div class="scm-t2-divider" style="margin-bottom:8px;"></div>')
 
+        _CHO_LIST = ["전체", "ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+        with st.container(key="t2_cho_bar"):
+            cho_cols = st.columns(len(_CHO_LIST), gap="small")
+            for _ci, _ch_lbl in enumerate(_CHO_LIST):
+                _ch_val = "ALL" if _ch_lbl == "전체" else _ch_lbl
+                if cho_cols[_ci].button(
+                    _ch_lbl,
+                    key=f"t2_cho_{_ch_val}",
+                    type="primary" if sel_choseong == _ch_val else "secondary",
+                    use_container_width=False,
+                ):
+                    if st.session_state.get("exp_choseong", "ALL") != _ch_val:
+                        st.session_state["exp_choseong"] = _ch_val
+                        st.session_state["exp_page"] = 1
+                        st.rerun()
+
+    _page_codes = [str(r["schoolinfo_code"]) for r in matched_list]
+    _details_by_code: dict[str, dict] = {}
+    _active_code = ""
+    _channel_id = ""
+    if _page_codes:
+        _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
+        _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
+        if st.session_state.get("exp_detail_pick") != _active_code:
+            st.session_state["exp_detail_pick"] = _active_code
+        for _sc in _page_codes:
+            _d = get_school_detail(_sc, DB_PATH)
+            if _d:
+                _details_by_code[_sc] = _d
+        import hashlib as _hl
+        _sig_raw = f"{sel_office}|{sel_level}|{sel_mode}|{sel_match}|{sel_choseong}|{q_text}|{cur_page}|{_page_codes[0]}|{len(_page_codes)}"
+        _channel_id = "scm_t2_" + _hl.md5(_sig_raw.encode("utf-8")).hexdigest()[:12]
+
+    # Iframe 1: 10-row pure HTML table (inside seamless white list card)
     with st.container(key="t2_table_body_box"):
-        _page_codes = [str(r["schoolinfo_code"]) for r in matched_list]
         if _page_codes:
-            _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
-            _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
-            if st.session_state.get("exp_detail_pick") != _active_code:
-                st.session_state["exp_detail_pick"] = _active_code
-            _details_by_code = {}
-            for _sc in _page_codes:
-                _d = get_school_detail(_sc, DB_PATH)
-                if _d:
-                    _details_by_code[_sc] = _d
-            _iframe_doc, _iframe_h = build_explorer_iframe_doc(
+            _tbl_doc, _tbl_h = build_fast10_table_iframe_doc(
                 matched_list,
-                _details_by_code,
                 budget_p99=budget_p99,
                 active_code=_active_code,
+                channel_id=_channel_id,
             )
-            st_components.html(_iframe_doc, height=_iframe_h, scrolling=False)
+            st_components.html(_tbl_doc, height=_tbl_h, scrolling=False)
         else:
             with st.container(key="t2_empty_box"):
                 render_explorer_table_card(
@@ -575,9 +606,9 @@ with tab2:
                     selected_code=None,
                 )
 
-    # Bottom numeric pagination (native Streamlit, ALWAYS visible right below iframe!)
+    # Native Streamlit pagination (RIGHT BELOW 10-row table, bottom of white list card!)
     with st.container(key="t2_pg_section"):
-        pg_sp, pg_mid, pg_meta = st.columns([0.14, 0.62, 0.24], gap="small")
+        pg_sp, pg_mid, pg_jump, pg_meta = st.columns([0.04, 0.54, 0.19, 0.23], gap="small")
         with pg_mid:
             tokens = build_page_numbers(cur_page, total_pages)
             with st.container(key="t2_pg_bar"):
@@ -603,8 +634,38 @@ with tab2:
                 if p_cols[-1].button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=False):
                     st.session_state["exp_page"] = min(total_pages, cur_page + 1)
                     st.rerun()
+        with pg_jump:
+            with st.container(key="t2_pg_jump_wrap"):
+                jc_in, jc_btn = st.columns([0.60, 0.40], gap="small")
+                with jc_in:
+                    _jump_val = st.number_input(
+                        "페이지 이동",
+                        min_value=1,
+                        max_value=total_pages,
+                        value=cur_page,
+                        step=1,
+                        label_visibility="collapsed",
+                        key="t2_pg_jump_num",
+                    )
+                with jc_btn:
+                    if st.button("이동", key="t2_pg_jump_go", use_container_width=False):
+                        _clamped = max(1, min(total_pages, int(_jump_val)))
+                        if _clamped != cur_page:
+                            st.session_state["exp_page"] = _clamped
+                            st.rerun()
         with pg_meta:
             render_html(f'<div class="scm-t2-pg-meta">Page {cur_page:,} of {total_pages:,} (10개씩)</div>')
+
+    # Iframe 2: standalone detail card (16px #F7F3EC gap below white list card, <1ms BroadcastChannel sync)
+    if _page_codes:
+        with st.container(key="t2_detail_box"):
+            _dtl_doc, _dtl_h = build_fast10_detail_iframe_doc(
+                matched_list,
+                _details_by_code,
+                active_code=_active_code,
+                channel_id=_channel_id,
+            )
+            st_components.html(_dtl_doc, height=_dtl_h, scrolling=False)
 
 
 # ---------------------------------------------------------------------------

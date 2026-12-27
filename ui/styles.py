@@ -2766,5 +2766,116 @@ GLOBAL_CSS = f"""
     white-space: nowrap !important;
   }}
 
+  /* ===== v2.4.5 Seamless White List Card (Header -> Table Iframe -> Pagination) + Standalone Detail Iframe ===== */
+  div[class*="st-key-t2_table_body_box"] {{
+    background: #FFFFFF !important;
+    border-left: 1px solid #E5E0D5 !important;
+    border-right: 1px solid #E5E0D5 !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: -1rem 0 0 0 !important;
+    box-shadow: none !important;
+  }}
+  div[class*="st-key-t2_table_body_box"] iframe {{
+    display: block !important;
+    width: 100% !important;
+    border: none !important;
+    margin: 0 !important;
+  }}
+  div[class*="st-key-t2_pg_section"] {{
+    display: block !important;
+    opacity: 1 !important;
+    position: relative !important;
+    z-index: 2 !important;
+    margin: -1rem 0 0 0 !important;
+    padding: 12px 1.35rem 14px 1.35rem !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-top: 1px solid #EFECE5 !important;
+    border-radius: 0 0 14px 14px !important;
+    box-shadow: 0 4px 12px rgba(40, 36, 28, 0.04) !important;
+  }}
+  div[class*="st-key-t2_detail_box"] {{
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 16px 0 0 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }}
+  div[class*="st-key-t2_detail_box"] iframe {{
+    display: block !important;
+    width: 100% !important;
+    border: none !important;
+    margin: 0 !important;
+  }}
+
+  /* Choseong quick-jump compact chip bar (전체 · ㄱ~ㅎ) */
+  div[class*="st-key-t2_cho_bar"] {{
+    margin: 0 0 2px 0 !important;
+    padding: 0 !important;
+  }}
+  div[class*="st-key-t2_cho_bar"] [data-testid="stHorizontalBlock"] {{
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_cho_bar"] [data-testid="column"] {{
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }}
+  div[class*="st-key-t2_cho_"] button {{
+    min-height: 27px !important;
+    height: 27px !important;
+    padding: 0 9px !important;
+    border-radius: 6px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    background: #F6F2EB !important;
+    border: 1px solid #E5DFD3 !important;
+    color: #4B463F !important;
+    white-space: nowrap !important;
+  }}
+  div[class*="st-key-t2_cho_"] button:hover {{
+    background: #ECE7DC !important;
+    border-color: #C7C0B3 !important;
+  }}
+  div[class*="st-key-t2_cho_"] button[kind="primary"] {{
+    background: #2C6E49 !important;
+    border-color: #2C6E49 !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+  }}
+
+  /* Direct page jump numeric input + 이동 button */
+  div[class*="st-key-t2_pg_jump_wrap"] [data-testid="stHorizontalBlock"] {{
+    gap: 4px !important;
+    align-items: center !important;
+  }}
+  div[class*="st-key-t2_pg_jump_num"] input {{
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 6px !important;
+    text-align: center !important;
+    font-size: 13.5px !important;
+    font-variant-numeric: tabular-nums !important;
+  }}
+  div[class*="st-key-t2_pg_jump_go"] button {{
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 10px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    border-radius: 7px !important;
+    border: 1px solid #DDD6CA !important;
+    background: #FAF8F4 !important;
+    color: #3B3730 !important;
+    white-space: nowrap !important;
+  }}
+
 </style>
 """

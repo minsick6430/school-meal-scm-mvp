@@ -899,7 +899,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert 'icon_img("header_school_meal", 5' in comps
 
     # 2. Clickable row overlay & bidirectional sync
-    assert ("t2_row_btn_" in app or "build_explorer_iframe_doc" in app)
+    assert ("t2_row_btn_" in app or ("build_explorer_iframe_doc" in app or "build_fast10_table_iframe_doc" in app))
     assert "st-key-t2_row_btn_" in styles
     assert "#F7F1E7" in styles
     assert "cursor: pointer !important;" in styles
@@ -1230,7 +1230,7 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
 
     # 1. No iframe SPA in Tab 2
     assert "t2_spa_host" not in app
-    assert ("st_components.html(" not in app or "build_explorer_iframe_doc" in app)
+    assert ("st_components.html(" not in app or ("build_explorer_iframe_doc" in app or "build_fast10_table_iframe_doc" in app))
     assert "get_explorer_compact_payload" not in app
 
     # 2. Fixed 10 rows, no dropdown, pagination always rendered inside white card
@@ -1253,8 +1253,8 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
     assert xl_prep_pos < xl_call_pos
 
     # 5. 4-sided outer table border + @st.fragment + separate detail card
-    assert ("t2_table_border_box" in app or "build_explorer_iframe_doc" in app) and "st-key-t2_table_border_box" in styles
-    assert ("@_st_fragment" in app or "build_explorer_iframe_doc" in app) and "margin-top: 16px !important;" in styles
+    assert ("t2_table_border_box" in app or ("build_explorer_iframe_doc" in app or "build_fast10_table_iframe_doc" in app)) and "st-key-t2_table_border_box" in styles
+    assert ("@_st_fragment" in app or ("build_explorer_iframe_doc" in app or "build_fast10_table_iframe_doc" in app)) and "margin-top: 16px !important;" in styles
 
     # 6. Single HTML gate & footer v2.4.1
     assert "unsafe_allow_html=True" not in app
@@ -1369,4 +1369,113 @@ def test_v244_pagination_visibility_unclipped() -> None:
     assert "z-index: 2 !important;" in styles
     assert "t2_pg_section" in app and "t2_pg_prev" in app and "t2_pg_next" in app
     assert "(10개씩)" in app
-    assert "<strong>v2.4.4</strong>" in comps
+    assert "<strong>v2.4." in comps
+
+
+def test_v245_split_broadcast_channel_final() -> None:
+    """Verify v2.4.5 DOM order (hdr -> Iframe 1 -> PG -> Iframe 2), BroadcastChannel sync, sizes, borders, and footer."""
+    from pathlib import Path
+    from ui.components import build_fast10_detail_iframe_doc, build_fast10_table_iframe_doc
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Exact DOM order: t2_table_card_hdr -> Iframe 1 -> t2_pg_section -> Iframe 2
+    p_hdr = app.index('key="t2_table_card_hdr"')
+    p_if1 = app.index("build_fast10_table_iframe_doc(")
+    p_pg = app.index('key="t2_pg_section"')
+    p_if2 = app.index("build_fast10_detail_iframe_doc(")
+    assert p_hdr < p_if1 < p_pg < p_if2, "DOM order must be hdr -> Iframe 1 -> pagination -> Iframe 2"
+
+    # 2. Both iframes share same channel_id via BroadcastChannel + localStorage fallback
+    rows10 = [{
+        "schoolinfo_code": f"S14000{i:04d}",
+        "sd_schul_code": f"87220{i:02d}",
+        "school_name": f"가거도초등학교{i}",
+        "school_level_code": ("02", "03", "04")[i % 3],
+        "office_short": "전남",
+        "sigungu_label": "신안군",
+        "meal_mode": "직영",
+        "is_meal_target": 1,
+        "student_count": 200 + i * 10,
+        "staff_count": 4,
+        "total_amt_clean": 71048 + i * 50000,
+        "match_status": "MATCHED",
+    } for i in range(10)]
+    details10 = {r["schoolinfo_code"]: {
+        "schoolinfo_code": r["schoolinfo_code"],
+        "sd_schul_code": r["sd_schul_code"],
+        "school_name": r["school_name"],
+        "school_level_code": r["school_level_code"],
+        "office_code_resolved": "Q10",
+        "region_patched": "전남 신안군",
+        "match_status_eff": "MATCHED",
+        "match_method": "MATCH_EXACT_3KEY",
+        "edu_office_amt": 50878,
+        "local_gov_amt": 3077,
+        "parent_amt": 0,
+        "other_amt": 17093,
+        "total_amt_clean": r["total_amt_clean"],
+        "meal_mode": "직영",
+        "is_meal_target": 1,
+        "student_count": r["student_count"],
+        "staff_count": 4,
+        "live_schedule_rows": 0,
+        "live_meal_rows": 0,
+    } for r in rows10}
+    ch = "scm_t2_test123456"
+    t_doc, t_h = build_fast10_table_iframe_doc(rows10, 2_287_223, "S140000000", ch)
+    d_doc, d_h = build_fast10_detail_iframe_doc(rows10, details10, "S140000000", ch)
+
+    assert ch in t_doc and ch in d_doc
+    assert "BroadcastChannel" in t_doc and "BroadcastChannel" in d_doc
+    assert "localStorage.setItem" in t_doc and "addEventListener('storage'" in d_doc
+    assert t_doc.count("</script>") == 1 and d_doc.count("</script>") == 1
+    assert "border-collapse: collapse;" in t_doc and "border-top-left-radius: 9px;" in t_doc
+    assert "1.06fr 1.38fr 1.06fr" in d_doc
+    assert len(t_doc.encode("utf-8")) < 35 * 1024
+    assert len(d_doc.encode("utf-8")) < 55 * 1024
+    assert t_h >= 500 and d_h >= 220
+
+    # 3. Single HTML gate & footer v2.4.5
+    assert "unsafe_allow_html=True" not in app
+    assert "unsafe_allow_html=True" not in comps
+    assert "unsafe_allow_html=True" in styles
+    assert "<strong>v2.4.5</strong>" in comps
+
+
+def test_v245_choseong_and_page_jump() -> None:
+    """Verify v2.4.5 choseong folding, quick-jump bar DOM order, reset callback, and direct page jump clamping."""
+    from pathlib import Path
+    from data_access.queries import get_first_choseong
+
+    assert get_first_choseong("가거도초등학교") == "ㄱ"
+    assert get_first_choseong("까치초등학교") == "ㄱ"  # ㄲ -> ㄱ
+    assert get_first_choseong("따뜻한학교") == "ㄷ"    # ㄸ -> ㄷ
+    assert get_first_choseong("빠른학교") == "ㅂ"      # ㅃ -> ㅂ
+    assert get_first_choseong("쌍용초등학교") == "ㅅ"  # ㅆ -> ㅅ
+    assert get_first_choseong("짜장학교") == "ㅈ"      # ㅉ -> ㅈ
+    assert get_first_choseong("한빛고등학교") == "ㅎ"
+    assert get_first_choseong("ABC") == ""
+
+    root = Path(__file__).resolve().parent.parent
+    app = (root / "app.py").read_text(encoding="utf-8")
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+
+    # DOM order: hdr -> choseong bar -> Iframe 1 -> pagination -> page jump -> Iframe 2
+    p_hdr = app.index('key="t2_table_card_hdr"')
+    p_cho = app.index('key="t2_cho_bar"')
+    p_if1 = app.index("build_fast10_table_iframe_doc(")
+    p_pg = app.index('key="t2_pg_section"')
+    p_jmp = app.index('key="t2_pg_jump_num"')
+    p_if2 = app.index("build_fast10_detail_iframe_doc(")
+    assert p_hdr < p_cho < p_if1 < p_pg < p_jmp < p_if2
+
+    # Callback resets choseong too & page jump clamps to 1..total_pages
+    assert 'st.session_state["exp_choseong"] = "ALL"' in app
+    assert "max(1, min(total_pages, int(_jump_val)))" in app
+    assert "#F6F2EB" in styles and "#2C6E49" in styles
+    assert "<strong>v2.4.5</strong>" in comps

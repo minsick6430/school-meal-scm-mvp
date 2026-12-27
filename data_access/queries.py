@@ -691,6 +691,31 @@ def _format_school_row(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+_CHOSEONG_TABLE = [
+    "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
+    "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+]
+_DOUBLE_CONSONANT_MAP = {"ㄲ": "ㄱ", "ㄸ": "ㄷ", "ㅃ": "ㅂ", "ㅆ": "ㅅ", "ㅉ": "ㅈ"}
+
+
+def get_first_choseong(text: str | None) -> str:
+    """Return folded Korean initial consonant (ㄱ~ㅎ) for first char, or '' if non-Hangul."""
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    ch = s[0]
+    code = ord(ch)
+    if 0xAC00 <= code <= 0xD7A3:
+        cho = _CHOSEONG_TABLE[(code - 0xAC00) // 588]
+        return _DOUBLE_CONSONANT_MAP.get(cho, cho)
+    if ch in _DOUBLE_CONSONANT_MAP:
+        return _DOUBLE_CONSONANT_MAP[ch]
+    if ch in _CHOSEONG_TABLE:
+        return ch
+    return ""
+
+
 @_cache_data(ttl=600, max_entries=32)
 def _load_filtered_schools_cached(
     db_mtime: float,
@@ -700,6 +725,7 @@ def _load_filtered_schools_cached(
     match_status: str = "ALL",
     query: str = "",
     db_path: str | None = None,
+    choseong: str = "ALL",
 ) -> tuple[list[dict[str, Any]], int]:
     """Query & filter schools once per (db_mtime, filter); page slicing never hits SQLite."""
     conn = _open_readonly(db_path)
@@ -738,9 +764,14 @@ def _load_filtered_schools_cached(
         ).fetchall()
 
         q_lower = str(query or "").strip().lower()
+        cho_filter = str(choseong or "ALL").strip()
+        cho_filter = _DOUBLE_CONSONANT_MAP.get(cho_filter, cho_filter)
         filtered: list[dict[str, Any]] = []
         amounts: list[int] = []
         for r in rows:
+            if cho_filter and cho_filter not in ("ALL", "전체"):
+                if get_first_choseong(r["school_name"]) != cho_filter:
+                    continue
             off_code = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
             if office and office != "ALL" and off_code != office:
                 continue
@@ -808,6 +839,7 @@ def get_filtered_schools_all(
     match_status: str | None = None,
     query: str | None = None,
     db_path: str | None = None,
+    choseong: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """Return all cached filtered raw rows and p99 scale without re-running SQLite."""
     return _load_filtered_schools_cached(
@@ -818,6 +850,7 @@ def get_filtered_schools_all(
         str(match_status or "ALL"),
         str(query or ""),
         db_path,
+        str(choseong or "ALL"),
     )
 
 
@@ -830,6 +863,7 @@ def search_schools(
     limit: int = 100,
     offset: int = 0,
     db_path: str | None = None,
+    choseong: str | None = None,
 ) -> dict[str, Any]:
     """Multi-filter explorer across all 12,012 rows; formats display labels ONLY for current page."""
     filtered, scale_p99 = get_filtered_schools_all(
@@ -839,6 +873,7 @@ def search_schools(
         match_status=match_status,
         query=query,
         db_path=db_path,
+        choseong=choseong,
     )
     start = max(0, int(offset))
     end = start + max(1, int(limit))
