@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.10</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.4.0</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -1604,3 +1604,1257 @@ def build_explorer_iframe_doc(
         "</body></html>"
     )
     return doc, initial_height
+
+
+def build_explorer_spa_html(
+    compact_json: str,
+    total_schools: int,
+    sido_options: Sequence[tuple[str, str]],
+) -> tuple[str, int]:
+    """Build v2.4.0 full client-side Tab 2 SPA (search, filter, pagination, row click, Excel export)."""
+    import json as _json
+
+    # Prevent closing </script> inside JSON strings
+    safe_json = compact_json.replace("</", "<\/")
+    sido_json = _json.dumps(list(sido_options), ensure_ascii=False, separators=(",", ":")).replace("</", "<\/")
+
+    # Compact crisp SVG line-art icons
+    svg_search = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C877E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>'
+    svg_dl = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
+    svg_filter = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4"/></svg>'
+
+    spa_css = f"""
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+    *, *::before, *::after {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0;
+      padding: 0;
+      background: #F7F3EC;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: {SLATE_TEXT};
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }}
+    #scm-spa-root {{
+      width: 100%;
+      margin: 0;
+      padding: 0 0 4px 0;
+      overflow: hidden;
+    }}
+    .spa-card {{
+      background: #FFFFFF;
+      border: 1px solid #E5E0D5;
+      border-radius: 14px;
+      padding: 1.05rem 1.35rem;
+      box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04);
+    }}
+    .spa-filter-card {{
+      margin-bottom: 14px;
+    }}
+    .spa-hdr-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: nowrap;
+    }}
+    .spa-title-group {{
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+    }}
+    .spa-card-title {{
+      font-size: 20px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }}
+    .spa-count-badge {{
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #E8F2EB;
+      color: #2C6E49;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }}
+    .spa-card-sub {{
+      font-size: 13.5px;
+      color: #777268;
+      margin-top: 3px;
+      white-space: nowrap;
+    }}
+    .spa-inline-sub {{
+      font-size: 14px;
+      color: #777268;
+      font-weight: 400;
+      white-space: nowrap;
+    }}
+    .spa-search-wrap {{
+      position: relative;
+      width: 340px;
+      max-width: 44%;
+      flex-shrink: 0;
+    }}
+    .spa-search-ico {{
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      pointer-events: none;
+    }}
+    .spa-search-input {{
+      width: 100%;
+      height: 38px;
+      padding: 0 12px 0 36px;
+      border: 1px solid #DDD6CA;
+      border-radius: 8px;
+      background: #FAF8F4;
+      font-family: inherit;
+      font-size: 14px;
+      color: {SLATE_TEXT};
+      outline: none;
+      transition: border-color 0.12s, background-color 0.12s;
+    }}
+    .spa-search-input:focus {{
+      border-color: {FOREST_GREEN};
+      background: #FFFFFF;
+    }}
+    .spa-divider {{
+      height: 1px;
+      background: #EFECE5;
+      margin: 12px 0;
+    }}
+    .spa-sido-row {{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }}
+    .spa-row-lbl {{
+      font-size: 15px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      width: 76px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }}
+    .spa-sido-chips {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }}
+    .spa-chip {{
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid #E3DDD2;
+      background: #FFFFFF;
+      color: #4B463F;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.08s ease;
+    }}
+    .spa-chip:hover {{
+      border-color: #B9C7BB;
+      background: #F4F7F4;
+    }}
+    .spa-chip.active {{
+      background: {FOREST_GREEN};
+      border-color: {FOREST_GREEN};
+      color: #FFFFFF;
+      font-weight: 600;
+    }}
+    .spa-seg-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }}
+    .spa-seg-group {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }}
+    .spa-seg-lbl {{
+      font-size: 15px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      white-space: nowrap;
+    }}
+    .spa-seg-track {{
+      display: inline-flex;
+      align-items: center;
+      background: #F4EFE6;
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }}
+    .spa-seg-btn {{
+      height: 28px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #5E5A52;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.08s ease;
+    }}
+    .spa-seg-btn:hover {{
+      color: {SLATE_TEXT};
+      background: rgba(255,255,255,0.55);
+    }}
+    .spa-seg-btn.active {{
+      background: {FOREST_GREEN};
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(40,36,28,0.12);
+    }}
+    .spa-hdr-btns {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }}
+    .spa-btn {{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: 1px solid #DDD6CA;
+      background: #FFFFFF;
+      color: {SLATE_TEXT};
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.1s ease;
+    }}
+    .spa-btn:hover:not(:disabled) {{
+      background: #FAF6EE;
+      border-color: #C7BFB0;
+    }}
+    .spa-btn:disabled {{
+      opacity: 0.45;
+      cursor: not-allowed;
+    }}
+
+    /* Table */
+    .scm-table-wrap {{
+      width: 100%;
+      border: 1px solid #E5DFD3;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #FFFFFF;
+      margin-top: 12px;
+    }}
+    table.scm-t2-table {{
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+      background: #FFFFFF;
+      margin: 0;
+    }}
+    table.scm-t2-table thead th {{
+      background: #FAF8F4;
+      color: #5E5A52;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 10px;
+      border-bottom: 1px solid #E5DFD3;
+      white-space: nowrap;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }}
+    table.scm-t2-table tbody tr {{
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: background-color 0.06s ease;
+    }}
+    table.scm-t2-table tbody tr:hover {{
+      background: #FAF6EE;
+    }}
+    table.scm-t2-table tbody tr.is-selected {{
+      background: #F7F1E7;
+    }}
+    table.scm-t2-table tbody td {{
+      font-size: 14px;
+      color: {SLATE_TEXT};
+      padding: 10px 10px;
+      border-bottom: 1px solid #EFECE5;
+      vertical-align: middle;
+      line-height: 1.32;
+    }}
+    table.scm-t2-table tbody tr:last-child td {{
+      border-bottom: none;
+    }}
+    table.scm-t2-table td.num,
+    table.scm-t2-table th.num {{
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }}
+    table.scm-t2-table td.keepall {{
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }}
+    table.scm-t2-table td.code {{
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      color: #4E5550;
+      white-space: nowrap;
+    }}
+    table.scm-t2-table td.scm-t2-school-name,
+    table.scm-t2-table td.scm-t2-budget-amt {{
+      font-size: 14px;
+      font-weight: 600;
+    }}
+    table.scm-t2-table th.scm-t2-budget-hdr,
+    table.scm-t2-table td.scm-t2-budget-amt {{
+      padding-right: 14px;
+    }}
+    table.scm-t2-table th.scm-t2-bar-hdr,
+    table.scm-t2-table td.scm-t2-bar-cell {{
+      min-width: 184px;
+      padding-left: 14px;
+      padding-right: 10px;
+      text-align: left;
+    }}
+    .spa-empty {{
+      padding: 28px 0;
+      text-align: center;
+      font-size: 14px;
+      color: {MUTED_TEXT};
+    }}
+    .scm-lv-pill {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 25px;
+      height: 25px;
+      border-radius: 5px;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+    }}
+    .scm-lv-el   {{ background: #7C9E82; }}
+    .scm-lv-mid  {{ background: #6B847A; }}
+    .scm-lv-high {{ background: #A47B53; }}
+    .scm-lv-etc  {{ background: #8E8A82; width: auto; padding: 0 7px; font-size: 11.5px; }}
+    .scm-seg10-wrap {{
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      white-space: nowrap;
+    }}
+    .scm-seg10 {{
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+      flex-shrink: 0;
+    }}
+    .scm-seg10-b {{
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      border: 1px solid #CFD4CE;
+      background: #FFFFFF;
+      display: inline-block;
+    }}
+    .scm-seg10-on {{
+      background: #2C6E49;
+      border-color: #2C6E49;
+    }}
+    .scm-seg10-part {{
+      border-color: #2C6E49;
+    }}
+    .scm-seg10-pct {{
+      font-size: 13px;
+      font-weight: 500;
+      color: #4E5550;
+      min-width: 34px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }}
+    .scm-pill {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0.22rem 0.68rem;
+      white-space: nowrap;
+      line-height: 1.2;
+    }}
+    .scm-pill-green {{ background: {SOFT_GREEN_BG}; color: {FOREST_GREEN}; border-color: #C2DEC9; }}
+    .scm-pill-amber {{ background: {SOFT_AMBER_BG}; color: #8A5B0A; border-color: #EED8AB; }}
+    .scm-pill-coral {{ background: {SOFT_CORAL_BG}; color: #A63C1A; border-color: #ECC5B7; }}
+    .scm-pill-gray  {{ background: {SOFT_GRAY_BG}; color: {MUTED_TEXT}; border-color: #DDD6CA; }}
+
+    /* Pagination */
+    .spa-pg-bar {{
+      display: flex;
+      flex-shrink: 0;
+      min-height: 44px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #EFECE5;
+      gap: 12px;
+    }}
+    .spa-pg-spacer {{
+      width: 140px;
+      flex-shrink: 0;
+    }}
+    .spa-pg-btns {{
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: 1;
+    }}
+    .spa-pg-btn {{
+      min-width: 32px;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid #E3DDD2;
+      background: #FFFFFF;
+      color: #4B463F;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }}
+    .spa-pg-btn:hover:not(:disabled) {{
+      background: #FAF6EE;
+    }}
+    .spa-pg-btn.active {{
+      background: #E8F2EB;
+      border-color: #B7D4BF;
+      color: {FOREST_GREEN};
+      font-weight: 700;
+    }}
+    .spa-pg-btn:disabled {{
+      opacity: 0.4;
+      cursor: not-allowed;
+    }}
+    .spa-pg-dots {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      padding: 0 4px;
+      font-size: 14px;
+      color: #8C877E;
+      line-height: 1;
+    }}
+    .spa-pg-meta {{
+      width: 165px;
+      text-align: right;
+      font-size: 14px;
+      color: #5E5A52;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }}
+
+    /* Standalone Detail Card */
+    .scm-d2-card {{
+      margin-top: 16px;
+      background: #FFFFFF;
+      border: 1px solid #E5E0D5;
+      border-radius: 14px;
+      padding: 1.05rem 1.35rem 1.2rem 1.35rem;
+      box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04);
+    }}
+    .scm-d2-head {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid #EFECE5;
+      margin-bottom: 0.95rem;
+    }}
+    .scm-d2-head-l {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }}
+    .scm-d2-title {{
+      font-size: 20px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      letter-spacing: -0.02em;
+    }}
+    .scm-d2-soft-tag {{
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.62rem;
+      border-radius: 999px;
+      background: #F1EFEA;
+      color: #6B665D;
+      font-size: 13px;
+      font-weight: 500;
+    }}
+    .scm-d2-grid {{
+      display: grid;
+      grid-template-columns: 1.06fr 1.38fr 1.06fr;
+      gap: 0;
+    }}
+    .scm-d2-col {{ padding: 0 1.1rem; min-width: 0; }}
+    .scm-d2-col:first-child {{ padding-left: 0; }}
+    .scm-d2-col:last-child {{ padding-right: 0; }}
+    .scm-d2-col-mid {{
+      border-left: 1px solid #EFECE5;
+      border-right: 1px solid #EFECE5;
+    }}
+    .scm-d2-col-title {{
+      font-size: 15px;
+      font-weight: 700;
+      color: {SLATE_TEXT};
+      margin-bottom: 0.68rem;
+      letter-spacing: -0.015em;
+    }}
+    .scm-d2-chips {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 7px;
+      row-gap: 8px;
+    }}
+    .scm-d2-chip {{
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 5px;
+      background: #F6F3EC;
+      border-radius: 6px;
+      padding: 8px 9px;
+      min-width: 0;
+      overflow: hidden;
+      flex-wrap: nowrap;
+    }}
+    .scm-d2-ck {{ font-size: 13.5px; font-weight: 500; color: #6E695F; white-space: nowrap; flex-shrink: 0; }}
+    .scm-d2-cv {{ font-size: 13.5px; font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; overflow: visible; text-overflow: clip; }}
+    .scm-d2-mode-pill {{
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+    }}
+    .scm-d2-mode-green {{ background: #6E9476; color: #FFFFFF; }}
+    .scm-d2-mode-amber {{ background: #A47B53; color: #FFFFFF; }}
+    .scm-d2-mode-gray  {{ background: #EAE6DE; color: #5C5850; }}
+    .scm-d2-mode-soft-gray {{ background: #E8E5DE; color: #5E5A52; padding: 2px 9px; }}
+    .scm-d2-bar {{
+      display: flex;
+      width: 100%;
+      height: 48px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #F1EDE5;
+      margin-bottom: 0.78rem;
+    }}
+    .scm-d2-bar-empty {{ border: 1px dashed #D8D2C6; background: #FAF8F4; }}
+    .scm-d2-seg {{
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      text-align: center;
+      padding: 0 6px;
+      line-height: 1.2;
+      overflow: hidden;
+    }}
+    .scm-fund-edu {{ background: {FOREST_GREEN}; }}
+    .scm-fund-loc {{ background: {SAGE_GREEN}; }}
+    .scm-fund-par {{ background: {BRONZE}; }}
+    .scm-fund-oth {{ background: #94A3B8; }}
+    .scm-d2-seg-top {{ font-size: 12.5px; font-weight: 700; white-space: nowrap; }}
+    .scm-d2-seg-sub {{ font-size: 11.5px; font-weight: 500; opacity: 0.94; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+    .scm-d2-legend-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 14px;
+      row-gap: 8px;
+    }}
+    .scm-d2-leg {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }}
+    .scm-d2-leg-k {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #5F5B53;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }}
+    .scm-d2-leg-v {{
+      color: {SLATE_TEXT};
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }}
+    .scm-fund-dot {{
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }}
+    """
+
+    spa_js = f"""
+    (function() {{
+      var PAYLOAD = {safe_json};
+      var SIDO_OPTS = {sido_json};
+      var ALL_ROWS = PAYLOAD.rows || [];
+      var TOTAL_ALL = PAYLOAD.total || ALL_ROWS.length;
+      var P99 = Math.max(1, PAYLOAD.p99 || 1);
+      var PAGE_SIZE = 10;
+
+      // Field indices in compact array-of-arrays:
+      // 0:schoolinfo_code 1:atpt_code 2:neis_code 3:school_name 4:level
+      // 5:sido_short 6:sigungu 7:meal_type 8:is_meal_target 9:student_count
+      // 10:staff_count 11:total_amt_k 12:edu_amt_k 13:gov_amt_k 14:parent_amt_k
+      // 15:other_amt_k 16:zip_code 17:match_status 18:match_method
+      // 19:neis_cal_count 20:neis_meal_count 21:has_zero_flag 22:serving_ops
+
+      var state = {{
+        office: 'ALL',
+        level: 'ALL',
+        mode: 'ALL',
+        match: 'ALL',
+        query: '',
+        page: 1,
+        selectedCode: ''
+      }};
+      var filtered = ALL_ROWS;
+      var debounceTimer = null;
+      var xlsxLoading = null;
+
+      var root = document.getElementById('scm-spa-root');
+      var elBadge = document.getElementById('spa-filter-badge');
+      var elSub = document.getElementById('spa-tbl-sub');
+      var elSearch = document.getElementById('spa-search');
+      var elSidoWrap = document.getElementById('spa-sido-chips');
+      var elTbody = document.getElementById('spa-tbody');
+      var elTblWrap = document.getElementById('spa-tbl-wrap');
+      var elEmpty = document.getElementById('spa-empty');
+      var elPgBtns = document.getElementById('spa-pg-btns');
+      var elPgMeta = document.getElementById('spa-pg-meta');
+      var elDetail = document.getElementById('spa-detail');
+      var elBtnDl = document.getElementById('spa-btn-dl');
+      var elBtnReset = document.getElementById('spa-btn-reset');
+
+      function esc(s) {{
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }}
+
+      function fmtNum(n) {{
+        return Number(n || 0).toLocaleString('ko-KR');
+      }}
+
+      function fmtKrw(tk) {{
+        if (tk == null || tk === '' || Number(tk) <= 0) return '-';
+        var krw = Math.round(Number(tk) * 1000);
+        if (krw >= 100000000) {{
+          var eok = Math.floor(krw / 100000000);
+          var man = Math.round((krw % 100000000) / 10000);
+          return man > 0 ? (eok.toLocaleString('ko-KR') + '억 ' + man.toLocaleString('ko-KR') + '만원') : (eok.toLocaleString('ko-KR') + '억원');
+        }}
+        if (krw >= 10000) {{
+          return Math.round(krw / 10000).toLocaleString('ko-KR') + '만원';
+        }}
+        return krw.toLocaleString('ko-KR') + '원';
+      }}
+
+      function levelBadge(lc) {{
+        if (lc === '02') return '<span class="scm-lv-pill scm-lv-el">초</span>';
+        if (lc === '03') return '<span class="scm-lv-pill scm-lv-mid">중</span>';
+        if (lc === '04') return '<span class="scm-lv-pill scm-lv-high">고</span>';
+        if (lc === '25') return '<span class="scm-lv-pill scm-lv-etc">코드 25</span>';
+        return '<span class="scm-lv-pill scm-lv-etc">' + esc(lc || '-') + '</span>';
+      }}
+
+      function shortLevel(lc) {{
+        if (lc === '02') return '초';
+        if (lc === '03') return '중';
+        if (lc === '04') return '고';
+        if (lc === '25') return '방송통신중';
+        return lc || '-';
+      }}
+
+      function humanizeMatch(raw) {{
+        var c = String(raw || '').trim();
+        if (!c) return ['-', ''];
+        var u = c.toUpperCase();
+        if (u.indexOf('3KEY') >= 0) return ['3키 일치', c];
+        if (u.indexOf('EXACT') >= 0 && u.indexOf('NAME') >= 0) return ['명칭·주소 일치', c];
+        if (u.indexOf('NEIS') >= 0) return ['NEIS 일치', c];
+        if (u.indexOf('NAME') >= 0 && u.indexOf('ADDR') >= 0) return ['명칭·주소 일치', c];
+        if (u.indexOf('POSTAL') >= 0 || u.indexOf('ZIP') >= 0) return ['우편번호 일치', c];
+        if (u.indexOf('MANUAL') >= 0) return ['수동 일치', c];
+        if (u.indexOf('EXACT') >= 0) return ['정확 일치', c];
+        if (u.indexOf('FUZZY') >= 0) return ['유사 일치', c];
+        return [c, c];
+      }}
+
+      function pillHtml(status) {{
+        var st = String(status || 'UNMATCHED');
+        var tone = st === 'MATCHED' ? 'green' : (st === 'REVIEW_REQUIRED' ? 'amber' : 'coral');
+        var txt = st === 'REVIEW_REQUIRED' ? 'REVIEW' : st;
+        return '<span class="scm-pill scm-pill-' + tone + '">' + esc(txt) + '</span>';
+      }}
+
+      function miniBarHtml(amt) {{
+        if (amt == null || amt <= 0) return '<span style="color:#9BA39D;">-</span>';
+        var pct = Math.min(100, Math.max(1, Math.round(amt * 100 / P99)));
+        var full = Math.floor(pct / 10);
+        var rem = (pct % 10) * 10;
+        var s = '';
+        for (var i = 0; i < 10; i++) {{
+          if (i < full) s += '<span class="scm-seg10-b scm-seg10-on"></span>';
+          else if (i === full && rem > 0) s += '<span class="scm-seg10-b scm-seg10-part" style="background:linear-gradient(90deg,#2C6E49 ' + rem + '%,transparent ' + rem + '%);"></span>';
+          else s += '<span class="scm-seg10-b"></span>';
+        }}
+        return '<div class="scm-seg10-wrap"><span class="scm-seg10">' + s + '</span><span class="scm-seg10-pct">' + pct + '%</span></div>';
+      }}
+
+      function buildPageNumbers(cur, total) {{
+        if (total <= 7) {{
+          var a = [];
+          for (var i = 1; i <= total; i++) a.push(i);
+          return a;
+        }}
+        var out = [];
+        if (cur <= 4) {{
+          out = [1, 2, 3, 4, 5, '...', total];
+        }} else if (cur >= total - 3) {{
+          out = [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+        }} else {{
+          out = [1, '...', cur - 1, cur, cur + 1, '...', total];
+        }}
+        return out;
+      }}
+
+      function syncHeight() {{
+        var h = Math.ceil(root.scrollHeight + 4);
+        try {{
+          if (window.frameElement && window.frameElement.style) {{
+            window.frameElement.style.height = h + 'px';
+          }}
+        }} catch (e) {{}}
+      }}
+
+      function applyFilter() {{
+        var off = state.office;
+        var lvl = state.level;
+        var md = state.mode;
+        var mt = state.match;
+        var q = state.query.trim().toLowerCase();
+        var res = [];
+        for (var i = 0; i < ALL_ROWS.length; i++) {{
+          var r = ALL_ROWS[i];
+          if (off !== 'ALL' && r[1] !== off) continue;
+          if (lvl !== 'ALL' && r[4] !== lvl) continue;
+          if (md !== 'ALL') {{
+            var mm = r[7];
+            if (md === '직영' && mm.indexOf('직영') < 0) continue;
+            if (md === '위탁' && mm.indexOf('위탁') < 0) continue;
+            if (md === '공동조리' && !(mm.indexOf('공동') >= 0 || r[21] === 1)) continue;
+            if (md === '비급식' && r[8] !== 0) continue;
+          }}
+          if (mt !== 'ALL') {{
+            if (mt === 'REVIEW' || mt === 'REVIEW_REQUIRED') {{
+              if (r[17] !== 'REVIEW_REQUIRED') continue;
+            }} else if (r[17] !== mt) continue;
+          }}
+          if (q) {{
+            var hit = (
+              r[3].toLowerCase().indexOf(q) >= 0 ||
+              r[2].toLowerCase().indexOf(q) >= 0 ||
+              r[0].toLowerCase().indexOf(q) >= 0 ||
+              r[5].toLowerCase().indexOf(q) >= 0 ||
+              r[6].toLowerCase().indexOf(q) >= 0
+            );
+            if (!hit) continue;
+          }}
+          res.push(r);
+        }}
+        filtered = res;
+        var totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (state.page > totalPages) state.page = totalPages;
+        if (state.page < 1) state.page = 1;
+        renderView();
+      }}
+
+      function renderDetail(r) {{
+        if (!r) {{
+          elDetail.style.display = 'none';
+          elDetail.innerHTML = '';
+          return;
+        }}
+        var locTxt = r[6] ? (r[5] + ' ' + r[6]) : r[5];
+        var mm = humanizeMatch(r[18]);
+        var mmTitle = mm[1] ? ' title="' + esc(mm[1]) + '"' : '';
+
+        var eVal = Math.max(0, r[12] || 0);
+        var lVal = Math.max(0, r[13] || 0);
+        var pVal = Math.max(0, r[14] || 0);
+        var oRaw = Math.max(0, r[15] || 0);
+        var totNum = Math.max(0, r[11] || 0);
+        var oVal = totNum > 0 ? Math.max(oRaw, totNum - (eVal + lVal + pVal)) : oRaw;
+        var fundSum = eVal + lVal + pVal + oVal;
+
+        function segHtml(cls, name, amtK, pct) {{
+          if (pct <= 0) return '';
+          var lbl = '';
+          if (pct >= 30) lbl = '<div class="scm-d2-seg-top">' + name + '</div><div class="scm-d2-seg-sub">' + pct.toFixed(1) + '% · ' + fmtKrw(amtK) + '</div>';
+          else if (pct >= 15) lbl = '<div class="scm-d2-seg-top">' + name + '</div><div class="scm-d2-seg-sub">' + pct.toFixed(1) + '%</div>';
+          else if (pct >= 10) lbl = '<div class="scm-d2-seg-sub">' + pct.toFixed(1) + '%</div>';
+          return '<div class="scm-d2-seg ' + cls + '" style="width:' + pct + '%;">' + lbl + '</div>';
+        }}
+
+        var totLabel = '-';
+        var fundBlock = '';
+        if (fundSum > 0) {{
+          var ePct = Math.round(eVal * 1000 / fundSum) / 10;
+          var lPct = Math.round(lVal * 1000 / fundSum) / 10;
+          var pPct = Math.round(pVal * 1000 / fundSum) / 10;
+          var oPct = oVal > 0 ? Math.max(0, Math.round((100 - ePct - lPct - pPct) * 10) / 10) : 0;
+          totLabel = fmtKrw(totNum > 0 ? totNum : fundSum);
+          fundBlock =
+            '<div class="scm-d2-bar">' +
+            segHtml('scm-fund-edu', '교육청', eVal, ePct) +
+            segHtml('scm-fund-loc', '지자체', lVal, lPct) +
+            segHtml('scm-fund-par', '보호자', pVal, pPct) +
+            segHtml('scm-fund-oth', '기타', oVal, oPct) +
+            '</div>' +
+            '<div class="scm-d2-legend-grid">' +
+            '<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{FOREST_GREEN};"></span>교육청</span><span class="scm-d2-leg-v">' + (eVal > 0 ? fmtKrw(eVal) : '0원') + ' (' + ePct.toFixed(1) + '%)</span></div>' +
+            '<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{SAGE_GREEN};"></span>지자체</span><span class="scm-d2-leg-v">' + (lVal > 0 ? fmtKrw(lVal) : '0원') + ' (' + lPct.toFixed(1) + '%)</span></div>' +
+            '<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:{BRONZE};"></span>보호자</span><span class="scm-d2-leg-v">' + (pVal > 0 ? fmtKrw(pVal) : '0원') + ' (' + pPct.toFixed(1) + '%)</span></div>' +
+            '<div class="scm-d2-leg"><span class="scm-d2-leg-k"><span class="scm-fund-dot" style="background:#94A3B8;"></span>기타</span><span class="scm-d2-leg-v">' + (oVal > 0 ? fmtKrw(oVal) : '0원') + ' (' + oPct.toFixed(1) + '%)</span></div>' +
+            '</div>';
+        }} else {{
+          fundBlock = '<div class="scm-d2-bar scm-d2-bar-empty"></div><div style="font-size:14px;color:{MUTED_TEXT};margin-top:10px;">결산 재원 내역 없음 (비급식 · 미제출)</div>';
+        }}
+
+        var mmRaw = r[7];
+        var isTgt = r[8] === 1;
+        var modePill = '-';
+        if (mmRaw.indexOf('직영') >= 0) modePill = '<span class="scm-d2-mode-pill scm-d2-mode-green">' + esc(mmRaw) + '</span>';
+        else if (mmRaw.indexOf('위탁') >= 0) modePill = '<span class="scm-d2-mode-pill scm-d2-mode-amber">' + esc(mmRaw) + '</span>';
+        else if (mmRaw) modePill = '<span class="scm-d2-mode-pill scm-d2-mode-gray">' + esc(mmRaw) + '</span>';
+        else modePill = !isTgt ? '<span class="scm-d2-mode-pill scm-d2-mode-gray">비급식</span>' : '-';
+
+        var stuN = r[9] || 0;
+        var stfN = r[10] || 0;
+        var stuTxt = stuN > 0 ? fmtNum(stuN) + '명' : '-';
+        var stfTxt = '-';
+        if (stfN > 0) stfTxt = stuN > 0 ? (fmtNum(stfN) + '명 (' + (stuN / stfN).toFixed(1) + '/인)') : (fmtNum(stfN) + '명');
+        else if (mmRaw.indexOf('직영') >= 0 && isTgt) stfTxt = '0명 (공동조리)';
+
+        var perStuTxt = (totNum > 0 && stuN > 0) ? (fmtNum(Math.round((totNum * 1000 / stuN) / 10000)) + '만원') : '-';
+        var calN = r[19] || 0;
+        var mealN = r[20] || 0;
+        var neisHtml = (calN === 0 && mealN === 0)
+          ? '<span class="scm-d2-mode-pill scm-d2-mode-soft-gray">수집 대기</span>'
+          : '<span class="scm-d2-mode-pill scm-d2-mode-green">학사 ' + fmtNum(calN) + ' · 식단 ' + fmtNum(mealN) + '</span>';
+
+        elDetail.style.display = 'block';
+        elDetail.innerHTML =
+          '<div class="scm-d2-head">' +
+            '<div class="scm-d2-head-l">' +
+              '<span class="scm-d2-title">' + esc(r[3]) + ' 상세 · ' + esc(locTxt) + ' (NEIS ' + esc(r[2] || '-') + ')</span>' +
+              '<span class="scm-d2-soft-tag">선택 상세 데이터</span>' +
+            '</div>' +
+            '<div class="scm-d2-head-r">' + pillHtml(r[17]) + '</div>' +
+          '</div>' +
+          '<div class="scm-d2-grid">' +
+            '<div class="scm-d2-col">' +
+              '<div class="scm-d2-col-title">마스터 · NEIS 브리지</div>' +
+              '<div class="scm-d2-chips">' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">공시코드:</span><span class="scm-d2-cv">' + esc(r[0] || '-') + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">교육청 코드:</span><span class="scm-d2-cv">' + esc(r[1] || '-') + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">우편번호:</span><span class="scm-d2-cv">' + esc(r[16] || '-') + '</span></div>' +
+                '<div class="scm-d2-chip"' + mmTitle + '><span class="scm-d2-ck">매칭 방식:</span><span class="scm-d2-cv">' + esc(mm[0]) + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">학교급:</span><span class="scm-d2-cv">' + esc(shortLevel(r[4])) + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">데이터 기준:</span><span class="scm-d2-cv">2025 결산</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="scm-d2-col scm-d2-col-mid">' +
+              '<div class="scm-d2-col-title">2025 결산 재원 내역 (총 ' + esc(totLabel) + ')</div>' +
+              fundBlock +
+            '</div>' +
+            '<div class="scm-d2-col">' +
+              '<div class="scm-d2-col-title">급식 운영 · 실시간 연동</div>' +
+              '<div class="scm-d2-chips">' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">운영 형태:</span><span class="scm-d2-cv">' + modePill + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">조리원:</span><span class="scm-d2-cv">' + esc(stfTxt) + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">학생수:</span><span class="scm-d2-cv">' + esc(stuTxt) + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">급식 운영:</span><span class="scm-d2-cv">' + esc(r[22] || '-') + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">1인당 연 결산:</span><span class="scm-d2-cv">' + esc(perStuTxt) + '</span></div>' +
+                '<div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 연동:</span><span class="scm-d2-cv">' + neisHtml + '</span></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      }}
+
+      function renderView() {{
+        var cnt = filtered.length;
+        elBadge.textContent = fmtNum(cnt) + '개교';
+        elSub.textContent = '전체 ' + fmtNum(TOTAL_ALL) + '개교 중 필터 검색 ' + fmtNum(cnt) + '개';
+        elBtnDl.disabled = (cnt === 0);
+
+        var totalPages = Math.max(1, Math.ceil(cnt / PAGE_SIZE));
+        var start = (state.page - 1) * PAGE_SIZE;
+        var pageRows = filtered.slice(start, start + PAGE_SIZE);
+
+        if (cnt === 0) {{
+          elTblWrap.style.display = 'none';
+          elEmpty.style.display = 'block';
+          elTbody.innerHTML = '';
+          elPgBtns.innerHTML = '';
+          elPgMeta.textContent = 'Page 1 of 1 (10개씩)';
+          renderDetail(null);
+          syncHeight();
+          return;
+        }}
+
+        elTblWrap.style.display = 'block';
+        elEmpty.style.display = 'none';
+
+        // Ensure selected row is on current page
+        var selRow = null;
+        for (var k = 0; k < pageRows.length; k++) {{
+          if (pageRows[k][0] === state.selectedCode) {{ selRow = pageRows[k]; break; }}
+        }}
+        if (!selRow) {{
+          selRow = pageRows[0];
+          state.selectedCode = selRow[0];
+        }}
+
+        var trs = '';
+        for (var i = 0; i < pageRows.length; i++) {{
+          var r = pageRows[i];
+          var cls = (r[0] === state.selectedCode) ? 'scm-t2-click-row is-selected' : 'scm-t2-click-row';
+          var regTxt = r[6] ? (r[5] + ' (' + r[6] + ')') : r[5];
+          var modeTxt = !r[7] ? (r[8] === 0 ? '비급식' : '-') : (r[7].indexOf('직영') >= 0 ? '직영' : (r[7].indexOf('위탁') >= 0 ? '위탁' : r[7]));
+          var stuTxt = r[9] > 0 ? fmtNum(r[9]) + '명' : '-';
+          var stfTxt = r[10] > 0 ? fmtNum(r[10]) + '명' : '-';
+          trs += '<tr class="' + cls + '" data-idx="' + i + '">' +
+            '<td class="code">' + esc(r[2] || '-') + '</td>' +
+            '<td class="keepall scm-t2-school-name">' + esc(r[3]) + '</td>' +
+            '<td style="text-align:center;">' + levelBadge(r[4]) + '</td>' +
+            '<td class="keepall">' + esc(regTxt) + '</td>' +
+            '<td style="text-align:center;">' + esc(modeTxt) + '</td>' +
+            '<td class="num">' + stuTxt + '</td>' +
+            '<td class="num">' + stfTxt + '</td>' +
+            '<td class="num" style="color:#8A948D;">-</td>' +
+            '<td class="num scm-t2-budget-amt">' + esc(fmtKrw(r[11])) + '</td>' +
+            '<td class="scm-t2-bar-cell">' + miniBarHtml(r[11]) + '</td>' +
+            '<td style="text-align:center;">' + pillHtml(r[17]) + '</td>' +
+          '</tr>';
+        }}
+        elTbody.innerHTML = trs;
+
+        // Bind instant row click
+        var trEls = elTbody.querySelectorAll('tr.scm-t2-click-row');
+        for (var j = 0; j < trEls.length; j++) {{
+          trEls[j].addEventListener('click', function() {{
+            var idx = Number(this.getAttribute('data-idx'));
+            var picked = pageRows[idx];
+            if (!picked) return;
+            var prev = elTbody.querySelector('tr.is-selected');
+            if (prev) prev.classList.remove('is-selected');
+            this.classList.add('is-selected');
+            state.selectedCode = picked[0];
+            renderDetail(picked);
+            syncHeight();
+          }});
+        }}
+
+        // Pagination
+        var tokens = buildPageNumbers(state.page, totalPages);
+        var ph = '<button class="spa-pg-btn" data-p="' + (state.page - 1) + '"' + (state.page <= 1 ? ' disabled' : '') + '>이전</button>';
+        for (var t = 0; t < tokens.length; t++) {{
+          if (tokens[t] === '...') {{
+            ph += '<span class="spa-pg-dots">…</span>';
+          }} else {{
+            var pn = tokens[t];
+            ph += '<button class="spa-pg-btn' + (pn === state.page ? ' active' : '') + '" data-p="' + pn + '">' + pn + '</button>';
+          }}
+        }}
+        ph += '<button class="spa-pg-btn" data-p="' + (state.page + 1) + '"' + (state.page >= totalPages ? ' disabled' : '') + '>다음</button>';
+        elPgBtns.innerHTML = ph;
+        var pBtns = elPgBtns.querySelectorAll('button[data-p]');
+        for (var b = 0; b < pBtns.length; b++) {{
+          pBtns[b].addEventListener('click', function() {{
+            if (this.disabled) return;
+            state.page = Number(this.getAttribute('data-p'));
+            renderView();
+          }});
+        }}
+        elPgMeta.textContent = 'Page ' + fmtNum(state.page) + ' of ' + fmtNum(totalPages) + ' (10개씩)';
+
+        renderDetail(selRow);
+        syncHeight();
+      }}
+
+      function downloadCsvFallback(headers, dataRows) {{
+        var lines = [headers.join(',')];
+        for (var i = 0; i < dataRows.length; i++) {{
+          var row = dataRows[i];
+          var cols = [];
+          for (var j = 0; j < row.length; j++) {{
+            var val = String(row[j] == null ? '' : row[j]).replace(/"/g, '""');
+            cols.push('"' + val + '"');
+          }}
+          lines.push(cols.join(','));
+        }}
+        var blob = new Blob(['\uFEFF' + lines.join('\r\n')], {{ type: 'text/csv;charset=utf-8;' }});
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'school_meal_explorer.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }}
+
+      function loadSheetJs() {{
+        if (window.XLSX) return Promise.resolve(window.XLSX);
+        if (xlsxLoading) return xlsxLoading;
+        xlsxLoading = new Promise(function(resolve, reject) {{
+          var sc = document.createElement('script');
+          sc.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+          sc.async = true;
+          sc.onload = function() {{ if (window.XLSX) resolve(window.XLSX); else reject(new Error('XLSX missing')); }};
+          sc.onerror = function() {{ reject(new Error('CDN failed')); }};
+          document.head.appendChild(sc);
+        }});
+        return xlsxLoading;
+      }}
+
+      function exportFiltered() {{
+        if (!filtered.length) return;
+        var headers = ['공시코드','교육청코드','NEIS코드','학교명','학교급','시도교육청','시군구','급식방식','학생수','조리원수','2025결산액(천원)','교육청지원(천원)','지자체지원(천원)','보호자부담(천원)','기타지원(천원)','우편번호','매칭상태','매칭방식'];
+        var dataRows = filtered.map(function(r) {{
+          return [r[0], r[1], r[2], r[3], shortLevel(r[4]), r[5], r[6], r[7], r[9], r[10], r[11] == null ? '' : r[11], r[12], r[13], r[14], r[15], r[16], r[17], r[18]];
+        }});
+        loadSheetJs().then(function(XLSX) {{
+          var ws = XLSX.utils.aoa_to_sheet([headers].concat(dataRows));
+          var wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, '전국학교탐색');
+          XLSX.writeFile(wb, 'school_meal_explorer.xlsx');
+        }}).catch(function() {{
+          downloadCsvFallback(headers, dataRows);
+        }});
+      }}
+
+      function syncChipUI() {{
+        var sChips = elSidoWrap.querySelectorAll('button.spa-chip');
+        for (var i = 0; i < sChips.length; i++) {{
+          sChips[i].classList.toggle('active', sChips[i].getAttribute('data-val') === state.office);
+        }}
+        var groups = ['level', 'mode', 'match'];
+        for (var g = 0; g < groups.length; g++) {{
+          var key = groups[g];
+          var btns = root.querySelectorAll('button.spa-seg-btn[data-group="' + key + '"]');
+          for (var j = 0; j < btns.length; j++) {{
+            btns[j].classList.toggle('active', btns[j].getAttribute('data-val') === state[key]);
+          }}
+        }}
+      }}
+
+      // Build sido chips
+      var scHtml = '';
+      for (var si = 0; si < SIDO_OPTS.length; si++) {{
+        var o = SIDO_OPTS[si];
+        scHtml += '<button class="spa-chip' + (o[0] === 'ALL' ? ' active' : '') + '" data-val="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
+      }}
+      elSidoWrap.innerHTML = scHtml;
+      var sBtns = elSidoWrap.querySelectorAll('button.spa-chip');
+      for (var sb = 0; sb < sBtns.length; sb++) {{
+        sBtns[sb].addEventListener('click', function() {{
+          state.office = this.getAttribute('data-val');
+          state.page = 1;
+          syncChipUI();
+          applyFilter();
+        }});
+      }}
+
+      // Bind segment controls
+      var segBtns = root.querySelectorAll('button.spa-seg-btn');
+      for (var sg = 0; sg < segBtns.length; sg++) {{
+        segBtns[sg].addEventListener('click', function() {{
+          var grp = this.getAttribute('data-group');
+          state[grp] = this.getAttribute('data-val');
+          state.page = 1;
+          syncChipUI();
+          applyFilter();
+        }});
+      }}
+
+      // Debounced search (30ms)
+      elSearch.addEventListener('input', function() {{
+        var v = this.value;
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function() {{
+          state.query = v;
+          state.page = 1;
+          applyFilter();
+        }}, 30);
+      }});
+
+      // Reset & Export
+      elBtnReset.addEventListener('click', function() {{
+        state.office = 'ALL';
+        state.level = 'ALL';
+        state.mode = 'ALL';
+        state.match = 'ALL';
+        state.query = '';
+        state.page = 1;
+        state.selectedCode = '';
+        elSearch.value = '';
+        syncChipUI();
+        applyFilter();
+      }});
+      elBtnDl.addEventListener('click', exportFiltered);
+
+      // Initial render + ResizeObserver
+      applyFilter();
+      if (typeof ResizeObserver !== 'undefined') {{
+        var ro = new ResizeObserver(function() {{ syncHeight(); }});
+        ro.observe(root);
+      }}
+      window.addEventListener('load', syncHeight);
+    }})();
+    """
+
+    doc = (
+        "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>"
+        f"<style>{spa_css}</style></head><body>"
+        '<div id="scm-spa-root">'
+        # Filter Card
+        '<div class="spa-card spa-filter-card">'
+          '<div class="spa-hdr-row">'
+            '<div>'
+              '<div class="spa-title-group">'
+                '<span class="spa-card-title">탐색 필터</span>'
+                f'<span class="spa-count-badge" id="spa-filter-badge">{total_schools:,}개교</span>'
+              '</div>'
+              '<div class="spa-card-sub">시도 · 학교급 · 급식방식 · 매칭 상태로 즉시 필터링</div>'
+            '</div>'
+            '<div class="spa-search-wrap">'
+              f'<span class="spa-search-ico">{svg_search}</span>'
+              '<input type="text" id="spa-search" class="spa-search-input" placeholder="학교명, NEIS 코드, 공시코드, 지역 검색...">'
+            '</div>'
+          '</div>'
+          '<div class="spa-divider"></div>'
+          '<div class="spa-sido-row">'
+            '<div class="spa-row-lbl">시도교육청</div>'
+            '<div class="spa-sido-chips" id="spa-sido-chips"></div>'
+          '</div>'
+          '<div class="spa-seg-row">'
+            '<div class="spa-seg-group"><span class="spa-seg-lbl">학교급</span><div class="spa-seg-track">'
+              '<button class="spa-seg-btn active" data-group="level" data-val="ALL">전체</button>'
+              '<button class="spa-seg-btn" data-group="level" data-val="02">초</button>'
+              '<button class="spa-seg-btn" data-group="level" data-val="03">중</button>'
+              '<button class="spa-seg-btn" data-group="level" data-val="04">고</button>'
+              '<button class="spa-seg-btn" data-group="level" data-val="25">코드 25</button>'
+            '</div></div>'
+            '<div class="spa-seg-group"><span class="spa-seg-lbl">급식방식</span><div class="spa-seg-track">'
+              '<button class="spa-seg-btn active" data-group="mode" data-val="ALL">전체</button>'
+              '<button class="spa-seg-btn" data-group="mode" data-val="직영">직영</button>'
+              '<button class="spa-seg-btn" data-group="mode" data-val="위탁">위탁</button>'
+              '<button class="spa-seg-btn" data-group="mode" data-val="공동조리">공동조리</button>'
+              '<button class="spa-seg-btn" data-group="mode" data-val="비급식">비급식</button>'
+            '</div></div>'
+            '<div class="spa-seg-group"><span class="spa-seg-lbl">매칭</span><div class="spa-seg-track">'
+              '<button class="spa-seg-btn active" data-group="match" data-val="ALL">전체</button>'
+              '<button class="spa-seg-btn" data-group="match" data-val="MATCHED">MATCHED</button>'
+              '<button class="spa-seg-btn" data-group="match" data-val="UNMATCHED">UNMATCHED</button>'
+              '<button class="spa-seg-btn" data-group="match" data-val="REVIEW">REVIEW</button>'
+            '</div></div>'
+          '</div>'
+        '</div>'
+        # Table Card
+        '<div class="spa-card">'
+          '<div class="spa-hdr-row">'
+            '<div class="spa-title-group">'
+              '<span class="spa-card-title">전국 학교 탐색 목록</span>'
+              f'<span class="spa-inline-sub" id="spa-tbl-sub">전체 {total_schools:,}개교 중 필터 검색 {total_schools:,}개</span>'
+            '</div>'
+            '<div class="spa-hdr-btns">'
+              f'<button class="spa-btn" id="spa-btn-dl">{svg_dl}<span>엑셀 다운로드</span></button>'
+              f'<button class="spa-btn" id="spa-btn-reset">{svg_filter}<span>필터 초기화</span></button>'
+            '</div>'
+          '</div>'
+          '<div class="scm-table-wrap" id="spa-tbl-wrap">'
+            f'<table class="scm-t2-table">{_T2_COLGROUP_HTML}{_T2_THEAD_HTML}<tbody id="spa-tbody"></tbody></table>'
+          '</div>'
+          '<div class="spa-empty" id="spa-empty" style="display:none;">선택한 필터 조건에 일치하는 학교가 없습니다.</div>'
+          '<div class="spa-pg-bar">'
+            '<div class="spa-pg-spacer"></div>'
+            '<div class="spa-pg-btns" id="spa-pg-btns"></div>'
+            '<div class="spa-pg-meta" id="spa-pg-meta">Page 1 of 1 (10개씩)</div>'
+          '</div>'
+        '</div>'
+        # Standalone Detail Card
+        '<div class="scm-d2-card" id="spa-detail" style="display:none;"></div>'
+        '</div>'
+        f'<script>{spa_js}</script>'
+        '</body></html>'
+    )
+    return doc, 1220

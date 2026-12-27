@@ -2552,5 +2552,19 @@ GLOBAL_CSS = f"""
     font-size: 14px !important;
   }}
 
+  /* ===== v2.4.0 Full Client-Side Tab 2 SPA Host ===== */
+  div[class*="st-key-t2_spa_host"] {{
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }}
+  div[class*="st-key-t2_spa_host"] iframe {{
+    display: block !important;
+    width: 100% !important;
+    border: none !important;
+    margin: 0 !important;
+  }}
+
 </style>
 """

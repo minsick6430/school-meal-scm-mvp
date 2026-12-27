@@ -27,6 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from data_access.queries import (
+    get_explorer_compact_payload,
     get_audit_log_rows,
     get_footer_metadata,
     get_g1_excess_summary,
@@ -61,6 +62,7 @@ from ui.components import (
     render_explorer_table_header,
     render_school_detail_card,
     build_explorer_iframe_doc,
+    build_explorer_spa_html,
     render_school_detail_card_v2,
     render_table_card,
     render_top_bar,
@@ -336,254 +338,19 @@ def _render_t2_segmented(
 
 
 with tab2:
-    for _k, _v in [
-        ("exp_office", "ALL"),
-        ("exp_level", "ALL"),
-        ("exp_mode", "ALL"),
-        ("exp_match", "ALL"),
-        ("exp_page", 1),
-    ]:
-        if _k not in st.session_state:
-            st.session_state[_k] = _v
-
-    _q_prev = str(st.session_state.get("exp_search_query", "") or "")
-    PAGE_SIZE = 10
-
-    # 1. Single White Filter Card
-    with st.container(border=True, key="t2_filter_card"):
-        h_left, h_right = st.columns([1.45, 1.0], gap="medium")
-        with h_left:
-            _badge_slot = st.empty()
-        with h_right:
-            q_text = st.text_input(
-                "학교명 · 지역 · 코드 검색",
-                placeholder="학교명, NEIS 코드, 지역 검색...",
-                key="exp_search_query",
-                label_visibility="collapsed",
-            )
-
-        render_html('<div class="scm-t2-divider"></div>')
-
-        # 시도교육청: left label (72px fixed) + canonical administrative order 18 chips
-        _SIDO_ORDER = [
-            "B10", "C10", "D10", "E10", "F10", "G10", "H10", "I10",
-            "J10", "K10", "M10", "N10", "P10", "Q10", "R10", "S10", "T10",
-        ]
-        _reg_by_code = {r["atpt_code"]: str(r["short_name"]) for r in regional_rows}
-        with st.container(key="t2_sido_row"):
-            off_lbl_col, off_grid_col = st.columns([0.07, 0.93], gap="small")
-            with off_lbl_col:
-                render_html('<div class="scm-t2-row-label">시도교육청</div>')
-            with off_grid_col:
-                office_chips = [("ALL", "전체")] + [
-                    (c, _reg_by_code[c]) for c in _SIDO_ORDER if c in _reg_by_code
-                ]
-                with st.container(key="t2_sido_wrap"):
-                    cur_off = st.session_state["exp_office"]
-                    chip_cols = st.columns(len(office_chips), gap="small")
-                    for ci, (val, label_txt) in enumerate(office_chips):
-                        if chip_cols[ci].button(
-                            label_txt,
-                            key=f"t2_sido_{val}",
-                            type="primary" if cur_off == val else "secondary",
-                            use_container_width=False,
-                        ):
-                            if st.session_state["exp_office"] != val:
-                                st.session_state["exp_office"] = val
-                                st.session_state["exp_page"] = 1
-                                st.rerun()
-
-        # Row 3: All 3 inline-label cream-track segmented controls on ONE horizontal line
-        with st.container(key="t2_seg_row"):
-            seg1, seg2, seg3 = st.columns([1.0, 1.0, 1.0], gap="small")
-            with seg1:
-                sel_level = _render_t2_segmented(
-                    "학교급",
-                    [("ALL", "전체"), ("02", "초"), ("03", "중"), ("04", "고"), ("25", "코드 25")],
-                    state_key="exp_level",
-                    key_prefix="t2_lvl",
-                    track_key="t2_track_lvl",
-                )
-            with seg2:
-                sel_mode = _render_t2_segmented(
-                    "급식방식",
-                    [("ALL", "전체"), ("직영", "직영"), ("위탁", "위탁"), ("공동조리", "공동조리"), ("비급식", "비급식")],
-                    state_key="exp_mode",
-                    key_prefix="t2_meal",
-                    track_key="t2_track_meal",
-                )
-            with seg3:
-                sel_match = _render_t2_segmented(
-                    "매칭",
-                    [("ALL", "전체"), ("MATCHED", "MATCHED"), ("UNMATCHED", "UNMATCHED"), ("REVIEW_REQUIRED", "REVIEW")],
-                    state_key="exp_match",
-                    key_prefix="t2_match",
-                    track_key="t2_track_match",
-                )
-
-    if st.session_state.get("exp_last_query", "") != q_text:
-        st.session_state["exp_last_query"] = q_text
-        st.session_state["exp_page"] = 1
-
-    sel_office = st.session_state["exp_office"]
-    _db_mtime = get_db_mtime(DB_PATH)
-    _req_page = max(1, int(st.session_state["exp_page"]))
-    res = search_schools(
-        office=sel_office,
-        level_code=sel_level,
-        meal_mode=sel_mode,
-        match_status=sel_match,
-        query=q_text,
-        limit=PAGE_SIZE,
-        offset=(_req_page - 1) * PAGE_SIZE,
-        db_path=DB_PATH,
-    )
-    total_found = res["total_count"]
-    total_pages = max(1, (total_found + PAGE_SIZE - 1) // PAGE_SIZE)
-    cur_page = min(_req_page, total_pages)
-    if cur_page != _req_page:
-        st.session_state["exp_page"] = cur_page
-        res = search_schools(
-            office=sel_office,
-            level_code=sel_level,
-            meal_mode=sel_mode,
-            match_status=sel_match,
-            query=q_text,
-            limit=PAGE_SIZE,
-            offset=(cur_page - 1) * PAGE_SIZE,
-            db_path=DB_PATH,
-        )
-    with _badge_slot.container():
-        render_html(
-            f"""
-            <div style="padding-top:2px;">
-              <div class="scm-t2-card-title-row">
-                <span class="scm-t2-card-title">탐색 필터</span>
-                <span class="scm-t2-count-badge">{total_found:,}개교</span>
-              </div>
-              <div class="scm-t2-card-sub">시도 · 학교급 · 급식방식 · 매칭 상태로 즉시 필터링</div>
-            </div>
-            """
-        )
-    matched_list = res["rows"]
-    budget_p99 = int(res.get("budget_p99") or 1)
-    start_idx = ((cur_page - 1) * PAGE_SIZE) + 1 if res["total_count"] > 0 else 0
-    end_idx = min(res["total_count"], start_idx + len(matched_list) - 1) if res["total_count"] > 0 else 0
-
-    # 2. White Paginated Table Card (seamless Header + Fragment Body; Detail Card OUTSIDE!)
-    with st.container(key="t2_table_card_hdr"):
-        th_l, th_r = st.columns([0.66, 0.34], gap="small")
-        with th_l:
-            render_html(
-                f"""
-                <div style="padding-top:4px;">
-                  <div class="scm-t2-card-title-row">
-                    <span class="scm-t2-card-title">전국 학교 탐색 목록</span>
-                    <span class="scm-t2-inline-sub">{kpis['total_schools']:,}개교 중 필터 검색 {res['total_count']:,}개</span>
-                  </div>
-                </div>
-                """
-            )
-        with th_r:
-            with st.container(key="t2_hdr_btns"):
-                hb_dl, hb_rs = st.columns([1.0, 1.0], gap="small")
-                with hb_dl:
-                    if res["total_count"] > 0:
-                        _xl_bytes, _xl_name, _xl_mime = get_explorer_excel_cached(
-                            _db_mtime,
-                            sel_office,
-                            sel_level,
-                            sel_mode,
-                            sel_match,
-                            q_text,
-                            DB_PATH,
-                        )
-                    else:
-                        _xl_bytes, _xl_name, _xl_mime = b"", "school_meal_explorer.xlsx", "application/octet-stream"
-                    st.download_button(
-                        label="엑셀 다운로드",
-                        data=_xl_bytes,
-                        file_name=_xl_name,
-                        mime=_xl_mime,
-                        disabled=(res["total_count"] == 0),
-                        use_container_width=False,
-                        key="t2_csv_dl",
-                    )
-                with hb_rs:
-                    if st.button("필터 초기화", key="t2_reset_btn", use_container_width=False):
-                        st.session_state["exp_office"] = "ALL"
-                        st.session_state["exp_level"] = "ALL"
-                        st.session_state["exp_mode"] = "ALL"
-                        st.session_state["exp_match"] = "ALL"
-                        st.session_state["exp_search_query"] = ""
-                        st.session_state["exp_last_query"] = ""
-                        st.session_state["exp_page"] = 1
-                        st.rerun()
-
-        render_html('<div class="scm-t2-divider" style="margin-bottom:0;"></div>')
-
-    with st.container(key="t2_table_body_box"):
-        _page_codes = [str(r["schoolinfo_code"]) for r in matched_list]
-        if _page_codes:
-            _cur_pick = str(st.session_state.get("exp_detail_pick") or "")
-            _active_code = _cur_pick if _cur_pick in _page_codes else _page_codes[0]
-            if st.session_state.get("exp_detail_pick") != _active_code:
-                st.session_state["exp_detail_pick"] = _active_code
-            _details_by_code = {}
-            for _sc in _page_codes:
-                _d = get_school_detail(_sc, DB_PATH)
-                if _d:
-                    _details_by_code[_sc] = _d
-            _iframe_doc, _iframe_h = build_explorer_iframe_doc(
-                matched_list,
-                _details_by_code,
-                budget_p99=budget_p99,
-                active_code=_active_code,
-            )
-            st_components.html(_iframe_doc, height=_iframe_h, scrolling=False)
-        else:
-            with st.container(key="t2_empty_box"):
-                render_explorer_table_card(
-                    rows=[],
-                    total_count=0,
-                    page=cur_page,
-                    page_size=PAGE_SIZE,
-                    budget_p99=budget_p99,
-                    include_header=False,
-                    selected_code=None,
-                )
-
-    # Bottom numeric pagination (center) + fixed page size caption (right)
-    with st.container(key="t2_pg_section"):
-        pg_sp, pg_mid, pg_meta = st.columns([0.16, 0.60, 0.24], gap="small")
-        with pg_mid:
-            tokens = build_page_numbers(cur_page, total_pages)
-            with st.container(key="t2_pg_bar"):
-                p_cols = st.columns(len(tokens) + 2, gap="small")
-                if p_cols[0].button("이전", key="t2_pg_prev", disabled=(cur_page <= 1), use_container_width=False):
-                    st.session_state["exp_page"] = max(1, cur_page - 1)
-                    st.rerun()
-                for ti, tok in enumerate(tokens, start=1):
-                    if tok == "...":
-                        with p_cols[ti]:
-                            render_html('<div class="scm-t2-pg-dots">…</div>')
-                    else:
-                        p_num = int(tok)
-                        if p_cols[ti].button(
-                            str(p_num),
-                            key=f"t2_pg_n_{p_num}",
-                            type="primary" if p_num == cur_page else "secondary",
-                            use_container_width=False,
-                        ):
-                            if cur_page != p_num:
-                                st.session_state["exp_page"] = p_num
-                                st.rerun()
-                if p_cols[-1].button("다음", key="t2_pg_next", disabled=(cur_page >= total_pages), use_container_width=False):
-                    st.session_state["exp_page"] = min(total_pages, cur_page + 1)
-                    st.rerun()
-        with pg_meta:
-            render_html(f'<div class="scm-t2-pg-meta">Page {cur_page:,} of {total_pages:,} (10개씩)</div>')
-
+    # v2.4.0: Full client-side SPA (search, filter, pagination, row click, Excel export all <10ms in browser)
+    _compact_json, _total_all, _ = get_explorer_compact_payload(DB_PATH)
+    _SIDO_ORDER = [
+        "B10", "C10", "D10", "E10", "F10", "G10", "H10", "I10",
+        "J10", "K10", "M10", "N10", "P10", "Q10", "R10", "S10", "T10",
+    ]
+    _reg_by_code = {r["atpt_code"]: str(r["short_name"]) for r in regional_rows}
+    _sido_options = [("ALL", "전체")] + [
+        (c, _reg_by_code[c]) for c in _SIDO_ORDER if c in _reg_by_code
+    ]
+    _spa_doc, _spa_h = build_explorer_spa_html(_compact_json, _total_all, _sido_options)
+    with st.container(key="t2_spa_host"):
+        st_components.html(_spa_doc, height=_spa_h, scrolling=False)
 
 # ---------------------------------------------------------------------------
 # Tab 3: 수요 캘린더 (Regional 시·군·구 default view -> drilldown on demand)

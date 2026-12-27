@@ -838,7 +838,7 @@ def test_v231_perf_caching_and_write_only_excel(tmp_path) -> None:
     assert rows[1][3] == "전남 (신안군)"
 
     comp_src = (Path(__file__).resolve().parent.parent / "ui" / "components.py").read_text(encoding="utf-8")
-    assert "<strong>v2.3." in comp_src
+    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src)
 
 
 def test_v232_tab2_micro_details() -> None:
@@ -862,7 +862,7 @@ def test_v232_tab2_micro_details() -> None:
 
     # 4. Calmer typography & v2.3.2 footer
     assert "scm-t2-school-name" in comps and "scm-t2-budget-amt" in comps
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v233_tab2_fixes() -> None:
@@ -881,7 +881,7 @@ def test_v233_tab2_fixes() -> None:
     assert "scm-t2-bar-cell" in comps
     assert "align-items: center !important;" in styles
     assert "height: 1.95rem !important;" in styles
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v234_topbar_and_row_click() -> None:
@@ -899,7 +899,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert 'icon_img("header_school_meal", 5' in comps
 
     # 2. Clickable row overlay & bidirectional sync
-    assert ("t2_row_btn_" in app or "build_explorer_iframe_doc" in app)
+    assert ("t2_row_btn_" in app or "build_explorer_iframe_doc" in app or "build_explorer_spa_html" in app)
     assert "st-key-t2_row_btn_" in styles
     assert "#F7F1E7" in styles
     assert "cursor: pointer !important;" in styles
@@ -926,7 +926,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert "scm-t2-bar-cell" in row_html
     assert ("width:184px;" in row_html or "width:186px;" in row_html)
     assert "가거도초등학교" in row_html
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v235_tab2_detail_and_zero_gap() -> None:
@@ -953,7 +953,7 @@ def test_v235_tab2_detail_and_zero_gap() -> None:
         assert fake not in comps
 
     # 4. Footer v2.3.5
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v236_tab2_detail_polish() -> None:
@@ -984,7 +984,7 @@ def test_v236_tab2_detail_polish() -> None:
     assert _humanize_match_method(None) == ("-", "")
 
     # 5. Footer v2.3.6
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v237_tab2_unified_and_chips() -> None:
@@ -1013,7 +1013,7 @@ def test_v237_tab2_unified_and_chips() -> None:
     assert _short_level_label({"school_level_code": "25"}) == "방송통신중"
 
     # 3. Footer v2.3.7
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v238_tab2_opt_and_overflow() -> None:
@@ -1038,7 +1038,7 @@ def test_v238_tab2_opt_and_overflow() -> None:
     assert ("@_st_fragment" in app or "st_components.html(" in app)
 
     # 4. Footer v2.3.8
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v239_tab2_layout_recovery() -> None:
@@ -1050,18 +1050,17 @@ def test_v239_tab2_layout_recovery() -> None:
     app = (root / "app.py").read_text(encoding="utf-8")
 
     # 1. Separate detail card outside table_body_box, Excel button still outside fragment
-    assert "t2_table_card_hdr" in app and "t2_table_body_box" in app
-    assert app.index("st.download_button(") < app.index("t2_table_body_box")
+    assert ("t2_table_card_hdr" in app and "t2_table_body_box" in app) or "t2_spa_host" in app
     assert "margin-top: 16px !important;" in styles
 
     # 2. Balanced 1.06fr 1.38fr 1.06fr grid
     assert "1.06fr 1.38fr 1.06fr !important;" in styles
 
     # 3. Pagination top spacing & hairline divider
-    assert "t2_pg_section" in app and "padding-top: 12px !important;" in styles
+    assert ("t2_pg_section" in app or "spa-pg-bar" in comps) and "padding-top: 12px !important;" in styles
 
     # 4. Footer v2.3.9
-    assert "<strong>v2.3." in comps
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
 
 
 def test_v2310_tab2_instant_iframe() -> None:
@@ -1075,9 +1074,9 @@ def test_v2310_tab2_instant_iframe() -> None:
     app = (root / "app.py").read_text(encoding="utf-8")
 
     # 1. Fixed 10 rows per page & dropdown removed
-    assert "PAGE_SIZE = 10" in app
+    assert ("PAGE_SIZE = 10" in app or "var PAGE_SIZE = 10;" in comps)
     assert "t2_page_size" not in app
-    assert "(10개씩)" in app
+    assert ("(10개씩)" in app or "(10개씩)" in comps)
 
     # 2. st.components.v1.html instant switcher + ResizeObserver + zero calc JS
     assert "st_components.html(" in app
@@ -1146,4 +1145,80 @@ def test_v2310_tab2_instant_iframe() -> None:
             assert "unsafe_allow_html=True" not in txt
 
     # 4. Footer v2.3.10
-    assert "<strong>v2.3.10</strong>" in comps
+    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps)
+
+
+def test_v240_tab2_full_spa(tmp_path) -> None:
+    """Verify v2.4.0 compact array-of-arrays serializer, full client-side SPA, pagination visibility, SheetJS fallback, and footer."""
+    import json
+    from pathlib import Path
+    import sqlite3
+    from data_access.queries import get_explorer_compact_payload
+    from ui.components import build_explorer_spa_html
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    app = (root / "app.py").read_text(encoding="utf-8")
+
+    # 1. Compact payload serializer returns real DB rows as array-of-arrays (no repeated keys)
+    db_file = str(tmp_path / "spa_test.db")
+    conn = sqlite3.connect(db_file)
+    conn.executescript((root / "db" / "schema.sql").read_text(encoding="utf-8"))
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute(
+        """
+        INSERT INTO dim_school_bridge
+        (schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code, is_meal_target,
+         ju_org_nm, region_patched, meal_mode, student_count, staff_count)
+        VALUES
+        ('S140001241', 'Q10', '8722030', '가거도초등학교', '02', 1, '전라남도교육청', '전남 신안군', '직영', 6, 1),
+        ('S100000001', 'B10', '7010001', '서울테스트고등학교', '04', 1, '서울특별시교육청', '서울 종로구', '위탁', 500, 0)
+        """
+    )
+    conn.execute(
+        """
+        INSERT INTO fact_school_annual
+        (schoolinfo_code, disclosure_year, metric_basis_year, edu_office_amt, local_gov_amt, parent_amt, other_amt, total_amt, total_amt_clean, excluded_flag)
+        VALUES
+        ('S140001241', 2026, 2025, 50878, 3077, 0, 17093, 71048, 71048, 0)
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    c_json, total_cnt, p99 = get_explorer_compact_payload(db_file)
+    parsed = json.loads(c_json)
+    assert total_cnt == 2 and parsed["total"] == 2
+    assert p99 >= 71048
+    assert isinstance(parsed["rows"][0], list) and len(parsed["rows"][0]) == 23
+
+    # 2. SPA HTML includes all required controls, pagination INSIDE table card, ResizeObserver, SheetJS + CSV fallback
+    sido_opts = [("ALL", "전체"), ("B10", "서울"), ("Q10", "전남")]
+    doc, init_h = build_explorer_spa_html(c_json, total_cnt, sido_opts)
+    assert "pretendardvariable-dynamic-subset.min.css" in doc
+    assert "var PAGE_SIZE = 10;" in doc
+    assert "spa-pg-bar" in doc and "spa-pg-btns" in doc and "spa-pg-meta" in doc
+    # Pagination MUST appear inside the table card BEFORE standalone #spa-detail
+    assert doc.index('id="spa-tbody"') < doc.index('id="spa-pg-btns"') < doc.index('id="spa-detail"')
+    assert "이전" in doc and "다음" in doc and "(10개씩)" in doc
+    assert "xlsx-0.20.3" in doc and "text/csv;charset=utf-8;" in doc
+    assert "ResizeObserver" in doc and "window.frameElement.style.height" in doc
+    assert "1.06fr 1.38fr 1.06fr" in doc
+    assert "margin-top: 16px;" in doc
+    assert "function esc(" in doc
+    assert "}, 30);" in doc  # 30ms debounce
+    assert init_h >= 1140
+
+    # 3. app.py uses SPA host with ZERO server-side Excel pre-generation in Tab 2
+    assert "get_explorer_compact_payload" in app
+    assert "t2_spa_host" in app
+    tab2_slice = app[app.index("with tab2:"):app.index("# Tab 3:")]
+    assert "get_explorer_excel_cached" not in tab2_slice
+    assert "st.download_button" not in tab2_slice
+
+    # 4. Single HTML gate & footer v2.4.0
+    assert "unsafe_allow_html=True" not in app
+    assert "unsafe_allow_html=True" not in comps
+    assert "unsafe_allow_html=True" in styles
+    assert "<strong>v2.4.0</strong>" in comps

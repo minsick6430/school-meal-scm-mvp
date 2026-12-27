@@ -1272,3 +1272,150 @@ def get_footer_metadata(db_path: str | None = None) -> dict[str, Any]:
         }
     finally:
         conn.close()
+
+
+@_cache_data(ttl=600, max_entries=4)
+def _load_explorer_compact_cached(
+    db_mtime: float,
+    db_path: str | None = None,
+) -> tuple[str, int, int]:
+    """Serialize all schools as compact array-of-arrays JSON once per db_mtime (v2.4.0 Tab 2 SPA)."""
+    import json as _json
+
+    conn = _open_readonly(db_path)
+    try:
+        cols = _get_table_columns(conn, "dim_school_bridge")
+        status_expr = _effective_match_expr(cols, "d")
+        method_expr = "d.match_method" if "match_method" in cols else "NULL AS match_method"
+        rdnzc_expr = "d.neis_org_rdnzc" if "neis_org_rdnzc" in cols else "NULL AS neis_org_rdnzc"
+        postal_expr = "d.postal_code_clean" if "postal_code_clean" in cols else "NULL AS postal_code_clean"
+        serving_expr = "d.serving_place" if "serving_place" in cols else "NULL AS serving_place"
+        zero_expr = "d.has_zero_staff_direct_flag" if "has_zero_staff_direct_flag" in cols else "0 AS has_zero_staff_direct_flag"
+
+        sched_map = {
+            str(r[0]): int(r[1] or 0)
+            for r in conn.execute("SELECT neis_code, COUNT(*) FROM fact_schedule_daily GROUP BY neis_code").fetchall()
+            if r[0]
+        }
+        meal_map = {
+            str(r[0]): int(r[1] or 0)
+            for r in conn.execute("SELECT neis_code, COUNT(*) FROM fact_meal_daily GROUP BY neis_code").fetchall()
+            if r[0]
+        }
+
+        raw_rows = conn.execute(
+            f"""
+            SELECT
+                d.schoolinfo_code,
+                d.atpt_code,
+                d.sd_schul_code,
+                d.school_name,
+                d.school_level_code,
+                d.is_meal_target,
+                d.ju_org_nm,
+                d.region_patched,
+                d.meal_mode,
+                d.student_count,
+                d.staff_count,
+                {zero_expr},
+                {status_expr} AS match_status,
+                {method_expr},
+                {rdnzc_expr},
+                {postal_expr},
+                {serving_expr},
+                a.total_amt_clean,
+                a.edu_office_amt,
+                a.local_gov_amt,
+                a.parent_amt,
+                a.other_amt
+            FROM dim_school_bridge d
+            LEFT JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
+            ORDER BY d.school_name, d.schoolinfo_code
+            """
+        ).fetchall()
+
+        compact_rows: list[list[Any]] = []
+        amounts: list[int] = []
+        for r in raw_rows:
+            off_code = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
+            _, off_short = EDU_OFFICE_NAMES.get(off_code, (str(r["ju_org_nm"] or "-"), off_code or "-"))
+            sg = extract_sigungu_label(r["region_patched"])
+            if sg == "미분류":
+                sg = ""
+            neis_cd = str(r["sd_schul_code"] or "").strip()
+            tot_raw = r["total_amt_clean"]
+            tot_k: int | None = None
+            if tot_raw not in (None, ""):
+                try:
+                    t_int = int(round(float(tot_raw)))
+                    if t_int > 0:
+                        tot_k = t_int
+                        amounts.append(t_int)
+                except (TypeError, ValueError):
+                    tot_k = None
+
+            def _to_int(v: Any) -> int:
+                if v in (None, ""):
+                    return 0
+                try:
+                    return max(0, int(round(float(v))))
+                except (TypeError, ValueError):
+                    return 0
+
+            sp_raw = str(r["serving_place"] or "").strip()
+            is_tgt = 1 if int(r["is_meal_target"] or 0) == 1 else 0
+            if sp_raw in ("O", "o", "○", "ㅇ", "Y", "y", "1"):
+                ops_lbl = "실시"
+            elif sp_raw in ("X", "x", "×", "N", "n", "0"):
+                ops_lbl = "미실시"
+            elif sp_raw:
+                ops_lbl = sp_raw
+            else:
+                ops_lbl = "실시" if is_tgt == 1 else "미실시"
+
+            zip_cd = str(r["neis_org_rdnzc"] or r["postal_code_clean"] or "").strip()
+            compact_rows.append([
+                str(r["schoolinfo_code"] or ""),
+                off_code,
+                neis_cd,
+                str(r["school_name"] or "-"),
+                str(r["school_level_code"] or "").strip(),
+                off_short,
+                sg,
+                str(r["meal_mode"] or "").strip(),
+                is_tgt,
+                _to_int(r["student_count"]),
+                _to_int(r["staff_count"]),
+                tot_k,
+                _to_int(r["edu_office_amt"]),
+                _to_int(r["local_gov_amt"]),
+                _to_int(r["parent_amt"]),
+                _to_int(r["other_amt"]),
+                zip_cd,
+                str(r["match_status"] or "UNMATCHED"),
+                str(r["match_method"] or "").strip(),
+                sched_map.get(neis_cd, 0) if neis_cd else 0,
+                meal_map.get(neis_cd, 0) if neis_cd else 0,
+                1 if int(r["has_zero_staff_direct_flag"] or 0) == 1 else 0,
+                ops_lbl,
+            ])
+
+        scale_p99 = 1
+        if amounts:
+            amounts.sort()
+            p99_idx = min(len(amounts) - 1, int(len(amounts) * 0.99))
+            scale_p99 = max(1, amounts[p99_idx])
+
+        payload_json = _json.dumps(
+            {"p99": scale_p99, "total": len(compact_rows), "rows": compact_rows},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        return payload_json, len(compact_rows), scale_p99
+    finally:
+        conn.close()
+
+
+def get_explorer_compact_payload(db_path: str | None = None) -> tuple[str, int, int]:
+    """Return cached (compact_json_str, total_schools, budget_p99) for Tab 2 SPA."""
+    return _load_explorer_compact_cached(get_db_mtime(db_path), db_path)
