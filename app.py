@@ -328,7 +328,7 @@ with tab2:
     PAGE_SIZE = 7
 
     # 1. Single White Filter Card
-    with st.container(border=True):
+    with st.container(border=True, key="t2_filter_card"):
         h_left, h_right = st.columns([1.45, 1.0], gap="medium")
         with h_left:
             _preview_res = search_schools(
@@ -444,7 +444,7 @@ with tab2:
     end_idx = min(res["total_count"], start_idx + len(matched_list) - 1) if res["total_count"] > 0 else 0
 
     # 2. White Paginated Table Card (CSV download button inside upper-right header!)
-    with st.container(border=True):
+    with st.container(border=True, key="t2_table_card"):
         th_l, th_r = st.columns([0.84, 0.16], gap="small")
         with th_l:
             sub_txt = (

@@ -1166,5 +1166,43 @@ GLOBAL_CSS = f"""
     width: auto !important;
   }}
 
+
+  /* Tab 2 (v2.2.4): Pure White Card Backgrounds on Filter & Table cards */
+  div[class*="st-key-t2_filter_card"],
+  div[class*="st-key-t2_table_card"] {{
+    background-color: #FFFFFF !important;
+    border: 1px solid {CARD_BORDER} !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+    padding: 18px 22px 16px 22px !important;
+  }}
+  div[class*="st-key-t2_table_card"] .scm-table-wrap,
+  div[class*="st-key-t2_table_card"] table.scm-t2-table,
+  div[class*="st-key-t2_table_card"] table.scm-t2-table tbody tr {{
+    background-color: #FFFFFF !important;
+  }}
+  div[class*="st-key-t2_table_card"] table.scm-t2-table tbody tr:hover {{
+    background-color: #FBF9F5 !important;
+  }}
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] div.stButton > button,
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] > div.stButton > button {{
+    background-color: #FAF8F4 !important;
+    border: 1px solid #DDD7CB !important;
+  }}
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] div.stButton > button[kind="primary"],
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] > div.stButton > button[kind="primary"] {{
+    background-color: {FOREST_GREEN} !important;
+    border-color: {FOREST_GREEN} !important;
+    color: #FFFFFF !important;
+  }}
+  /* Prevent inner border wrapper from double-bordering inside keyed card */
+  div[class*="st-key-t2_filter_card"] [data-testid="stVerticalBlockBorderWrapper"],
+  div[class*="st-key-t2_table_card"] [data-testid="stVerticalBlockBorderWrapper"] {{
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background-color: transparent !important;
+  }}
+
 </style>
 """
