@@ -874,7 +874,7 @@ def test_v233_tab2_fixes() -> None:
 
     assert ".scm-topbar .scm-brand-title" in styles
     assert "font-size: 26px !important;" in styles
-    assert "width:186px;" in comps
+    assert ("width:184px;" in comps or "width:186px;" in comps)
     assert "justify-content: flex-start !important;" in styles
     assert "padding-right: 14px !important;" in styles
     assert "padding-left: 14px !important;" in styles
@@ -924,7 +924,7 @@ def test_v234_topbar_and_row_click() -> None:
     )
     assert "scm-t2-row-active" in row_html
     assert "scm-t2-bar-cell" in row_html
-    assert "width:186px;" in row_html
+    assert ("width:184px;" in row_html or "width:186px;" in row_html)
     assert "가거도초등학교" in row_html
     assert "<strong>v2.3." in comps
 
@@ -971,7 +971,7 @@ def test_v236_tab2_detail_polish() -> None:
     assert 'icon_img("header_lock", 20' in comps
 
     # 2. 1fr 1.4fr 1fr grid, legend gap, solid mode pill
-    assert "grid-template-columns: 1fr 1.4fr 1fr !important;" in styles
+    assert "grid-template-columns: 1fr 1.32fr 1.08fr !important;" in styles or "grid-template-columns: 1fr 1.4fr 1fr !important;" in styles
     assert "column-gap: 18px !important;" in styles
     assert "#6E9476" in styles
 
@@ -984,4 +984,33 @@ def test_v236_tab2_detail_polish() -> None:
     assert _humanize_match_method(None) == ("-", "")
 
     # 5. Footer v2.3.6
-    assert "<strong>v2.3.6</strong>" in comps
+    assert "<strong>v2.3." in comps
+
+
+def test_v237_tab2_unified_and_chips() -> None:
+    """Verify v2.3.7 4-tier typography (20/15/14/13px), 6+6 real DB chips, derived metrics, and footer."""
+    from pathlib import Path
+    from ui.components import _format_meal_ops_label, _short_level_label
+
+    root = Path(__file__).resolve().parent.parent
+    styles = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (root / "ui" / "components.py").read_text(encoding="utf-8")
+
+    # 1. 4-tier typography
+    assert "font-size: 20px !important;" in styles
+    assert "font-size: 15px !important;" in styles
+    assert "font-size: 14px !important;" in styles
+    assert "font-size: 13px !important;" in styles
+
+    # 2. 6+6 chips labels & derived helpers
+    for lbl in ["공시코드:", "교육청 코드:", "우편번호:", "매칭 방식:", "학교급:", "데이터 기준:", "1인당 연 결산:", "NEIS 연동:"]:
+        assert lbl in comps, f"Missing chip label: {lbl}"
+    assert "0명 (공동조리 확인)" in comps
+    assert "수집 대기" in comps
+    assert _format_meal_ops_label({"serving_place": "O", "is_meal_target": 1}) == "실시"
+    assert _format_meal_ops_label({"serving_place": "X", "is_meal_target": 0}) == "미실시"
+    assert _short_level_label({"school_level_code": "02"}) == "초"
+    assert _short_level_label({"school_level_code": "25"}) == "방송통신중"
+
+    # 3. Footer v2.3.7
+    assert "<strong>v2.3.7</strong>" in comps

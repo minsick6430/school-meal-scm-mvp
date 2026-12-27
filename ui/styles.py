@@ -2213,5 +2213,168 @@ GLOBAL_CSS = f"""
     font-variant-numeric: tabular-nums !important;
   }}
 
+
+  /* ===== v2.3.7 Tab 2 Typography 4-Tier Unification (20 / 15 / 14 / 13px) ===== */
+
+  /* 1단계 · 카드 제목 (20px / 700) */
+  div[class*="st-key-t2_filter_card"] .scm-t2-card-title,
+  div[class*="st-key-t2_table_card"] .scm-t2-card-title,
+  .scm-d2-title {{
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+  }}
+
+  /* 2단계 · 소제목 · 라벨 · 테이블 헤더 (15px / 700) */
+  .scm-d2-col-title,
+  div[class*="st-key-t2_filter_card"] .scm-t2-row-label,
+  div[class*="st-key-t2_filter_card"] .scm-t2-seg-inline-lbl,
+  table.scm-t2-table thead th {{
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.015em !important;
+    white-space: nowrap !important;
+  }}
+
+  /* 3단계 · 본문 · 칩 · 버튼 · 범례 (14px) */
+  .scm-t2-count-badge {{
+    font-size: 14px !important;
+    font-weight: 700 !important;
+  }}
+  div[class*="st-key-t2_filter_card"] .scm-t2-card-sub,
+  div[class*="st-key-t2_table_card"] .scm-t2-inline-sub {{
+    font-size: 14px !important;
+    font-weight: 500 !important;
+  }}
+  div[class*="st-key-exp_search_query"] input,
+  div[class*="st-key-exp_search_query"] input::placeholder {{
+    font-size: 14px !important;
+  }}
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] div.stButton > button,
+  div[class*="st-key-t2_filter_card"] div[class*="st-key-t2_sido_"] > div.stButton > button,
+  div[class*="st-key-t2_lvl_"] div.stButton > button,
+  div[class*="st-key-t2_meal_"] div.stButton > button,
+  div[class*="st-key-t2_match_"] div.stButton > button {{
+    font-size: 14px !important;
+  }}
+  div[class*="st-key-t2_csv_dl"] button,
+  div[class*="st-key-t2_reset_btn"] button {{
+    font-size: 14px !important;
+    font-weight: 500 !important;
+  }}
+  table.scm-t2-table tbody td,
+  table.scm-t2-table td.code {{
+    font-size: 14px !important;
+  }}
+  table.scm-t2-table td.scm-t2-school-name,
+  table.scm-t2-table td.scm-t2-budget-amt {{
+    font-size: 14px !important;
+    font-weight: 600 !important;
+  }}
+  div[class*="st-key-t2_pg_"] div.stButton > button,
+  div[class*="st-key-t2_pg_"] > div.stButton > button,
+  .scm-t2-pg-dots,
+  .scm-t2-pg-meta,
+  div[class*="st-key-t2_page_size"] div[data-baseweb="select"] > div {{
+    font-size: 14px !important;
+  }}
+  .scm-d2-ck {{
+    font-size: 14px !important;
+    font-weight: 500 !important;
+  }}
+  .scm-d2-cv {{
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }}
+  .scm-d2-leg,
+  .scm-d2-leg-k,
+  .scm-d2-leg-v {{
+    font-size: 14px !important;
+  }}
+  .scm-d2-leg-k {{
+    font-weight: 500 !important;
+  }}
+  .scm-d2-leg-v {{
+    font-weight: 600 !important;
+  }}
+
+  /* 4단계 · 작은 배지 · 보조 수치 (13px) */
+  table.scm-t2-table .scm-lv-pill {{
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }}
+  table.scm-t2-table .scm-lv-etc {{
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+  }}
+  table.scm-t2-table .scm-pill,
+  .scm-d2-head-r .scm-pill {{
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 0.22rem 0.68rem !important;
+  }}
+  .scm-d2-soft-tag {{
+    font-size: 13px !important;
+    font-weight: 500 !important;
+  }}
+  .scm-d2-mode-pill {{
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }}
+  .scm-d2-mode-soft-gray {{
+    background: #E8E5DE !important;
+    color: #5E5A52 !important;
+    padding: 2px 9px !important;
+  }}
+  table.scm-t2-table .scm-seg10-pct {{
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    min-width: 34px !important;
+  }}
+  /* 스택 바 내부 텍스트 (넘침 방지 전용) */
+  .scm-d2-seg-top {{
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+  }}
+  .scm-d2-seg-sub {{
+    font-size: 11.5px !important;
+    font-weight: 500 !important;
+  }}
+
+  /* 14px/15px 확대 대응: 미니 바(8x8px, gap 2.5px) + 184px 컬럼 폭 여유 확보 */
+  table.scm-t2-table th.scm-t2-bar-hdr,
+  table.scm-t2-table td.scm-t2-bar-cell {{
+    min-width: 184px !important;
+    padding-left: 14px !important;
+    padding-right: 10px !important;
+  }}
+  table.scm-t2-table .scm-seg10 {{
+    gap: 2.5px !important;
+  }}
+  table.scm-t2-table .scm-seg10-b {{
+    width: 8px !important;
+    height: 8px !important;
+  }}
+  table.scm-t2-table td.scm-t2-bar-cell .scm-seg10-wrap {{
+    gap: 6px !important;
+  }}
+
+  /* 상세 카드 6+6 칩 14px 여유 폭 확보 */
+  .scm-d2-grid {{
+    grid-template-columns: 1fr 1.32fr 1.08fr !important;
+  }}
+  .scm-d2-chip {{
+    padding: 7px 10px !important;
+    gap: 5px !important;
+    flex-wrap: nowrap !important;
+    overflow: hidden !important;
+  }}
+  .scm-d2-legend-grid {{
+    column-gap: 16px !important;
+    row-gap: 8px !important;
+  }}
+
 </style>
 """

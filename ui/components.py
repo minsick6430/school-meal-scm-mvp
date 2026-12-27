@@ -440,7 +440,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.6</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.3.7</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -590,18 +590,18 @@ except Exception:
 
 _T2_COLGROUP_HTML = (
     "<colgroup>"
-    '<col style="width:82px;">'
-    '<col style="width:14%;">'
-    '<col style="width:54px;">'
-    '<col style="width:11%;">'
-    '<col style="width:60px;">'
-    '<col style="width:60px;">'
-    '<col style="width:52px;">'
-    '<col style="width:50px;">'
-    '<col style="width:112px;">'
-    '<col style="width:186px;">'
-    '<col style="width:94px;">'
-    "</colgroup>"
+            '<col style="width:88px;">'
+            '<col style="width:13%;">'
+            '<col style="width:60px;">'
+            '<col style="width:11%;">'
+            '<col style="width:68px;">'
+            '<col style="width:66px;">'
+            '<col style="width:58px;">'
+            '<col style="width:58px;">'
+            '<col style="width:118px;">'
+            '<col style="width:184px;">'
+            '<col style="width:100px;">'
+            "</colgroup>"
 )
 
 _T2_THEAD_HTML = (
@@ -795,17 +795,17 @@ def render_explorer_table_card(
             '<div class="scm-table-wrap">'
             '<table class="scm-t2-table">'
             "<colgroup>"
-            '<col style="width:82px;">'
-            '<col style="width:14%;">'
-            '<col style="width:54px;">'
+            '<col style="width:88px;">'
+            '<col style="width:13%;">'
+            '<col style="width:60px;">'
             '<col style="width:11%;">'
-            '<col style="width:60px;">'
-            '<col style="width:60px;">'
-            '<col style="width:52px;">'
-            '<col style="width:50px;">'
-            '<col style="width:112px;">'
-            '<col style="width:186px;">'
-            '<col style="width:94px;">'
+            '<col style="width:68px;">'
+            '<col style="width:66px;">'
+            '<col style="width:58px;">'
+            '<col style="width:58px;">'
+            '<col style="width:118px;">'
+            '<col style="width:184px;">'
+            '<col style="width:100px;">'
             "</colgroup>"
             "<thead><tr>"
             "<th>NEIS 코드</th>"
@@ -867,8 +867,32 @@ def _humanize_match_method(raw: Any) -> tuple[str, str]:
     return code, code
 
 
+def _short_level_label(detail: dict[str, Any]) -> str:
+    lc = str(detail.get("school_level_code") or "").strip()
+    if lc == "02":
+        return "초"
+    if lc == "03":
+        return "중"
+    if lc == "04":
+        return "고"
+    if lc == "25":
+        return "방송통신중"
+    return str(detail.get("school_level_name") or lc or "-")
+
+
+def _format_meal_ops_label(detail: dict[str, Any]) -> str:
+    sp_raw = str(detail.get("serving_place") or "").strip()
+    if sp_raw in ("O", "o", "○", "ㅇ", "Y", "y", "1"):
+        return "실시"
+    if sp_raw in ("X", "x", "×", "N", "n", "0"):
+        return "미실시"
+    if sp_raw:
+        return sp_raw
+    return "실시" if int(detail.get("is_meal_target") or 0) == 1 else "미실시"
+
+
 def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
-    """Tab 2 v2.3.6 single white 3-col detail card matching image_7f9711.png (100% real DB values)."""
+    """Tab 2 v2.3.7 unified-typography 3-col detail card with 6+6 real DB chips."""
     from data_access.queries import EDU_OFFICE_NAMES, extract_sigungu_label
 
     st_eff = str(detail.get("match_status_eff") or "UNMATCHED")
@@ -942,10 +966,11 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
         tot_label = "-"
         fund_block = (
             '<div class="scm-d2-bar scm-d2-bar-empty"></div>'
-            f'<div style="font-size:12.5px;color:{MUTED_TEXT};margin-top:10px;">결산 재원 내역 없음 (비급식 · 미제출)</div>'
+            f'<div style="font-size:14px;color:{MUTED_TEXT};margin-top:10px;">결산 재원 내역 없음 (비급식 · 미제출)</div>'
         )
 
     meal_mode_raw = str(detail.get("meal_mode") or "").strip()
+    is_target = int(detail.get("is_meal_target") or 0) == 1
     if "직영" in meal_mode_raw:
         mode_chip = f'<span class="scm-d2-mode-pill scm-d2-mode-green">{html.escape(meal_mode_raw)}</span>'
     elif "위탁" in meal_mode_raw:
@@ -953,19 +978,41 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
     elif meal_mode_raw:
         mode_chip = f'<span class="scm-d2-mode-pill scm-d2-mode-gray">{html.escape(meal_mode_raw)}</span>'
     else:
-        mode_chip = '<span class="scm-d2-mode-pill scm-d2-mode-gray">비급식</span>' if int(detail.get("is_meal_target") or 0) == 0 else "-"
+        mode_chip = '<span class="scm-d2-mode-pill scm-d2-mode-gray">비급식</span>' if not is_target else "-"
 
     stu_val = detail.get("student_count")
     stf_val = detail.get("staff_count")
-    stu_txt = f"{int(stu_val):,}명" if stu_val not in (None, "") and int(stu_val) > 0 else "-"
-    if stf_val not in (None, "") and int(stf_val) > 0:
-        if stu_val not in (None, "") and int(stu_val) > 0:
-            ratio = int(stu_val) / int(stf_val)
-            stf_txt = f"{int(stf_val):,}명 (1인당 {ratio:.1f}명)"
+    stu_n = int(stu_val) if stu_val not in (None, "") else 0
+    stf_n = int(stf_val) if stf_val not in (None, "") else 0
+
+    stu_txt = f"{stu_n:,}명" if stu_n > 0 else "-"
+    if stf_n > 0:
+        if stu_n > 0:
+            stf_txt = f"{stf_n:,}명 (1인당 {stu_n / stf_n:.1f}명)"
         else:
-            stf_txt = f"{int(stf_val):,}명"
+            stf_txt = f"{stf_n:,}명"
+    elif "직영" in meal_mode_raw and is_target:
+        stf_txt = "0명 (공동조리 확인)"
     else:
         stf_txt = "-"
+
+    # Derived per-student annual budget (만원 단위 반올림)
+    if tot_num > 0 and stu_n > 0:
+        per_stu_man = int(round((tot_num * 1000.0 / stu_n) / 10_000.0))
+        per_stu_txt = f"{per_stu_man:,}만원"
+    else:
+        per_stu_txt = "-"
+
+    # Consolidated NEIS sync chip
+    sched_n = int(detail.get("live_schedule_rows") or 0)
+    meal_n = int(detail.get("live_meal_rows") or 0)
+    if sched_n == 0 and meal_n == 0:
+        neis_sync_html = '<span class="scm-d2-mode-pill scm-d2-mode-soft-gray">수집 대기</span>'
+    else:
+        neis_sync_html = f'<span class="scm-d2-mode-pill scm-d2-mode-green">학사 {sched_n:,} · 식단 {meal_n:,}</span>'
+
+    meal_ops_txt = _format_meal_ops_label(detail)
+    level_short = _short_level_label(detail)
 
     render_html(
         f"""
@@ -981,12 +1028,12 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
             <div class="scm-d2-col">
               <div class="scm-d2-col-title">마스터 · NEIS 브리지</div>
               <div class="scm-d2-chips">
-                <div class="scm-d2-chip"><span class="scm-d2-ck">정보공시 코드:</span><span class="scm-d2-cv">{html.escape(str(detail.get("schoolinfo_code") or "-"))}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 코드:</span><span class="scm-d2-cv">{html.escape(off_code or "-")} / {html.escape(neis_cd)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">공시코드:</span><span class="scm-d2-cv">{html.escape(str(detail.get("schoolinfo_code") or "-"))}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">교육청 코드:</span><span class="scm-d2-cv">{html.escape(off_code or "-")}</span></div>
                 <div class="scm-d2-chip"><span class="scm-d2-ck">우편번호:</span><span class="scm-d2-cv">{html.escape(str(detail.get("neis_org_rdnzc") or detail.get("postal_code_clean") or "-"))}</span></div>
                 <div class="scm-d2-chip"{mm_title_attr}><span class="scm-d2-ck">매칭 방식:</span><span class="scm-d2-cv">{html.escape(mm_label)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">매칭 상태:</span><span class="scm-d2-cv">{html.escape(badge_txt)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">시·군·구:</span><span class="scm-d2-cv">{html.escape(sg_label or "-")}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">학교급:</span><span class="scm-d2-cv">{html.escape(level_short)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">데이터 기준:</span><span class="scm-d2-cv">2025 결산</span></div>
               </div>
             </div>
             <div class="scm-d2-col scm-d2-col-mid">
@@ -999,9 +1046,9 @@ def render_school_detail_card_v2(detail: dict[str, Any]) -> None:
                 <div class="scm-d2-chip"><span class="scm-d2-ck">운영 형태:</span><span class="scm-d2-cv">{mode_chip}</span></div>
                 <div class="scm-d2-chip"><span class="scm-d2-ck">조리원수:</span><span class="scm-d2-cv">{html.escape(stf_txt)}</span></div>
                 <div class="scm-d2-chip"><span class="scm-d2-ck">학생수:</span><span class="scm-d2-cv">{html.escape(stu_txt)}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">배식 방식:</span><span class="scm-d2-cv">{html.escape(str(detail.get("serving_place") or "-"))}</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 학사일정:</span><span class="scm-d2-cv">{fmt_num(detail.get("live_schedule_rows"))}건</span></div>
-                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 식단·식수:</span><span class="scm-d2-cv">{fmt_num(detail.get("live_meal_rows"))}건</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">급식 운영:</span><span class="scm-d2-cv">{html.escape(meal_ops_txt)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">1인당 연 결산:</span><span class="scm-d2-cv">{html.escape(per_stu_txt)}</span></div>
+                <div class="scm-d2-chip"><span class="scm-d2-ck">NEIS 연동:</span><span class="scm-d2-cv">{neis_sync_html}</span></div>
               </div>
             </div>
           </div>
