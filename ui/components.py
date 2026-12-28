@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.4</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.5</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4407,7 +4407,9 @@ def render_t5_drilldown_table(
             note = html.escape(str(r.get("source_note") or "폐교·구교명 확인"))
         elif key == "REGION_PATCHED":
             metric = "지역 보정"
-            note = html.escape(str(r.get("source_note") or "시도/도로명 교차 보정"))
+            rp_r = str(r.get("region_patched_reason") or "").strip()
+            rp_note = rp_r if rp_r else str(r.get("source_note") or "시도/도로명 교차 보정")
+            note = html.escape(rp_note)
         else:
             metric = mm
             note = html.escape(str(r.get("source_note") or "비급식 대상 분리"))

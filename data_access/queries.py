@@ -2941,10 +2941,12 @@ def _load_t5_drilldown_snapshot_cached(
         status_expr = _effective_match_expr(cols, "d")
         preds = _guardrail_sql_predicates(cols, status_expr)
         has_src_note = "source_note" in cols
+        has_rp_reason = "region_patched_reason" in cols
         has_unit_reason = "unit_error_reason" in _get_table_columns(conn, "fact_school_annual")
 
         reason_col = "a.unit_error_reason" if has_unit_reason else "NULL AS unit_error_reason"
         note_col = "d.source_note" if has_src_note else "NULL AS source_note"
+        rp_reason_col = "d.region_patched_reason" if has_rp_reason else "NULL AS region_patched_reason"
 
         sql = f"""
             SELECT
@@ -2968,6 +2970,7 @@ def _load_t5_drilldown_snapshot_cached(
                 a.total_amt,
                 {reason_col},
                 {note_col},
+                {rp_reason_col},
                 {status_expr} AS match_status
             FROM dim_school_bridge d
             LEFT JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
@@ -3005,6 +3008,7 @@ def _load_t5_drilldown_snapshot_cached(
                 "total_amt": r["total_amt"],
                 "unit_error_reason": str(r["unit_error_reason"] or ""),
                 "source_note": str(r["source_note"] or ""),
+                "region_patched_reason": str(r["region_patched_reason"] or ""),
                 "match_status": str(r["match_status"] or ""),
             }
             if int(r["is_g1"] or 0) == 1:

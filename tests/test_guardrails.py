@@ -2182,7 +2182,7 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>"))
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
 
 
@@ -2235,7 +2235,7 @@ def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
     assert ("tint-amber" in styles and "#FBF6EE" in styles) or ("border-left: 4px solid #D19A44" in styles)
     assert ("tint-sage" in styles and "#F2F7F3" in styles) or ("border-left: 4px solid #7FA185" in styles)
     assert "on_click=_t5_toggle_guardrail" in app_txt
-    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>"))
 
 
 def test_v272_tab5_fixes():
@@ -2269,7 +2269,7 @@ def test_v272_tab5_fixes():
 
     # 4. CSS removes overflow:hidden overlap wrapper and keeps clean footnote margin
     styles = Path("ui/styles.py").read_text(encoding="utf-8")
-    gwrap_idx = styles.index("v2.7.4 Crisp white guardrail cards")
+    gwrap_idx = styles.index("v2.7.5 White guardrail cards")
     gwrap_sec = styles[gwrap_idx:gwrap_idx + 1400]
     assert "overflow: visible !important;" in gwrap_sec
     assert "overflow: hidden !important;" not in gwrap_sec
@@ -2277,7 +2277,7 @@ def test_v272_tab5_fixes():
 
     # 5. Footer version bumped to v2.7.2
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>"))
 
 
 def test_v273_tab5_drilldown_parity(tmp_path):
@@ -2314,7 +2314,7 @@ def test_v273_tab5_drilldown_parity(tmp_path):
     assert counts["region_patched_count"] >= 2
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>"))
     assert "ETL 집계" in comps
 
 
@@ -2336,4 +2336,53 @@ def test_v274_tab5_visual():
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
     assert 'stroke="#ECE7DE"' in comps
-    assert "<strong>v2.7.4</strong>" in comps
+    assert any(v in comps for v in ("<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>"))
+
+
+def test_v275_tab5_overlay_and_region_flag(tmp_path):
+    """Verify v2.7.5 transparent full-card overlay CSS, close button, and idempotent region_patched_flag backfill."""
+    import shutil
+    import sqlite3
+    from pathlib import Path
+    from data_access.queries import get_guardrail_counts, query_t5_drilldown_page, _T5_MEM_CACHE
+    from etl.load_schoolinfo import ensure_region_patch_columns
+
+    styles = Path("ui/styles.py").read_text(encoding="utf-8")
+    sec_idx = styles.index("v2.7.5 White guardrail cards")
+    sec = styles[sec_idx:]
+    assert "position: relative !important;" in sec
+    assert "position: static !important;" in sec
+    assert "position: absolute !important;" in sec
+    assert "inset: 0 !important;" in sec
+    assert "opacity: 0 !important;" in sec
+    assert "cursor: pointer !important;" in sec
+    assert "z-index: 5 !important;" in sec
+    assert "st-key-t5_drill_close_wrap" in sec
+
+    app_txt = Path("app.py").read_text(encoding="utf-8")
+    assert "t5_drill_close_btn" in app_txt
+    assert "on_click=_t5_close_drilldown" in app_txt
+
+    comps = Path("ui/components.py").read_text(encoding="utf-8")
+    assert "<strong>v2.7.5</strong>" in comps
+
+    # Verify idempotent column addition + exact query parity when region_patched_flag = 1
+    db = tmp_path / "rp_flag.db"
+    shutil.copy2(Path("data/scm_mvp.db"), db)
+    conn = sqlite3.connect(db)
+    ensure_region_patch_columns(conn)
+    ensure_region_patch_columns(conn)  # idempotent 2nd call
+    conn.execute("UPDATE etl_audit_log SET details_json = '{}' WHERE pipeline_name LIKE '%schoolinfo%'")
+    conn.execute("UPDATE dim_school_bridge SET region_patched_flag = 0")
+    conn.execute(
+        "UPDATE dim_school_bridge SET region_patched_flag = 1, region_patched_reason = '타 공시 CSV 지역 교차 보정' WHERE rowid IN (1, 2)"
+    )
+    conn.commit()
+    conn.close()
+
+    _T5_MEM_CACHE.clear()
+    counts = get_guardrail_counts(str(db))
+    pg = query_t5_drilldown_page("REGION_PATCHED", page=1, page_size=50, db_path=str(db))
+    assert pg["total_rows"] == 2
+    assert counts["region_patched_count"] == 2
+    assert pg["rows"][0]["region_patched_reason"] == "타 공시 CSV 지역 교차 보정"

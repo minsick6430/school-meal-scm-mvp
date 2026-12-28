@@ -1132,10 +1132,9 @@ with tab5:
                     with st.container(key=f"t5_gwrap_{k}"):
                         render_t5_guardrail_card_preview(it, is_active=is_act)
                         st.button(
-                            "닫기 ▲" if is_act else f"상세 보기 ({it['count']:,}교)",
+                            f"{it['title']} ({it['count']:,}교)",
                             key=f"t5_gr_btn_{k}",
                             use_container_width=True,
-                            type="primary" if is_act else "secondary",
                             on_click=_t5_toggle_guardrail,
                             args=(k,),
                         )
@@ -1154,11 +1153,18 @@ with tab5:
             cur_pg = int(page_data["page"])
             tot_pg = int(page_data["total_pages"])
             st.session_state["t5_drill_page"] = cur_pg
+            def _t5_close_drilldown() -> None:
+                st.session_state["t5_active_guardrail"] = None
+
             render_t5_drilldown_table(
                 page_data,
                 title_map.get(active_key, active_key),
                 audit_count=int(gr.get("region_patched_count") or 0) if active_key == "REGION_PATCHED" else None,
             )
+            _cl_l, _cl_r = st.columns([6, 1], gap="small")
+            with _cl_r:
+                with st.container(key="t5_drill_close_wrap"):
+                    st.button("닫기 ×", key="t5_drill_close_btn", use_container_width=True, on_click=_t5_close_drilldown)
             if tot_pg > 1:
                 pl, pm, pr = st.columns([1, 2, 1], gap="small")
                 with pl:

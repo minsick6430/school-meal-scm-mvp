@@ -177,6 +177,40 @@ def _infer_level_from_filename(filename: str) -> str | None:
     return None
 
 
+def ensure_region_patch_columns(conn: sqlite3.Connection) -> None:
+    """Idempotently add region_patched_flag and region_patched_reason columns if missing."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(dim_school_bridge)").fetchall()}
+    if "region_patched_flag" not in cols:
+        conn.execute("ALTER TABLE dim_school_bridge ADD COLUMN region_patched_flag INTEGER DEFAULT 0")
+    if "region_patched_reason" not in cols:
+        conn.execute("ALTER TABLE dim_school_bridge ADD COLUMN region_patched_reason TEXT")
+
+
+def _patch_region_with_reason(
+    raw_region: str | None,
+    fallback_regions: list[str | None],
+    ju_org_nm: str | None,
+) -> tuple[str | None, bool, str | None]:
+    if raw_region and str(raw_region).strip() not in {"", "-", "None"}:
+        return str(raw_region).strip(), False, None
+    for fb in fallback_regions:
+        if fb and str(fb).strip() not in {"", "-", "None"}:
+            return str(fb).strip(), True, "타 공시 CSV 지역 교차 보정"
+    if ju_org_nm and str(ju_org_nm).strip() not in {"", "-", "None"}:
+        short = (
+            str(ju_org_nm)
+            .replace("특별시교육청", "")
+            .replace("광역시교육청", "")
+            .replace("특별자치시교육청", "")
+            .replace("특별자치도교육청", "")
+            .replace("도교육청", "")
+            .strip()
+        )
+        if short:
+            return short, True, "시도교육청 명칭 기반 보정"
+    return None, False, None
+
+
 def _patch_region(raw_region: str | None, fallback_regions: list[str | None], ju_org_nm: str | None) -> tuple[str | None, bool]:
     if raw_region and str(raw_region).strip() not in {"", "-", "None"}:
         return str(raw_region).strip(), False
@@ -361,6 +395,8 @@ def _ingest_raw_groups(
     stf_map = _extract_group_dict(stf_df, stf_key)
     ms_map = _extract_group_dict(ms_df, ms_key)
 
+    ensure_region_patch_columns(conn)
+
     # Track counts
     written_bridge = 0
     written_annual = 0
@@ -430,7 +466,7 @@ def _ingest_raw_groups(
             str(stf_row.get(stf_region_col, "")).strip() if stf_region_col and stf_row else None,
             str(set_row.get(set_region_col, "")).strip() if set_region_col and set_row else None,
         ]
-        region_patched, was_patched = _patch_region(raw_region, fb_regions, ju_org_nm)
+        region_patched, was_patched, region_patch_reason = _patch_region_with_reason(raw_region, fb_regions, ju_org_nm)
         if was_patched:
             region_patched_count += 1
 
@@ -517,9 +553,10 @@ def _ingest_raw_groups(
                 meal_mode, vendor_norm_id, serving_place,
                 student_count, staff_count, meal_ratio_pct,
                 has_zero_staff_direct_flag, high_meal_ratio_flag, unit_error_flag,
+                region_patched_flag, region_patched_reason,
                 data_source, source_note, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'schoolinfo_csv_2026', ?, datetime('now'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'schoolinfo_csv_2026', ?, datetime('now'))
             ON CONFLICT(schoolinfo_code) DO UPDATE SET
                 school_name = excluded.school_name,
                 school_level_code = excluded.school_level_code,
@@ -535,6 +572,8 @@ def _ingest_raw_groups(
                 has_zero_staff_direct_flag = excluded.has_zero_staff_direct_flag,
                 high_meal_ratio_flag = excluded.high_meal_ratio_flag,
                 unit_error_flag = excluded.unit_error_flag,
+                region_patched_flag = excluded.region_patched_flag,
+                region_patched_reason = excluded.region_patched_reason,
                 data_source = 'schoolinfo_csv_2026',
                 source_note = excluded.source_note,
                 updated_at = datetime('now')
@@ -557,6 +596,8 @@ def _ingest_raw_groups(
                 int(zero_staff_direct_flag),
                 int(high_ratio_flag),
                 int(unit_err_flag),
+                int(1 if was_patched else 0),
+                region_patch_reason,
                 unit_reason or ("제외여부=Y" if excluded else "2026 원천 CSV 적재"),
             ),
         )
