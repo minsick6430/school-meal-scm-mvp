@@ -948,7 +948,7 @@ with tab4:
         )
 
     # Bottom Row — Full-Width Single White Card (ORPLC_INFO audit & pagination)
-    with st.container(border=True):
+    with st.container(border=True, key="t4m_origin_card"):
         t4_summary = get_t4_origin_summary(DB_PATH)
         render_t4_origin_kpis_and_bar(t4_summary)
 

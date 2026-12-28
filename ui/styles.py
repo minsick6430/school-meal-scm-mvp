@@ -4029,5 +4029,31 @@ GLOBAL_CSS = f"""
     white-space: nowrap;
   }}
 
+
+  /* =========================================================================
+     v2.6.4 Tab 4 Bottom Card — Option A 3-Layer Background Hierarchy (Scoped)
+     ========================================================================= */
+  .st-key-t4m_origin_card {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 14px !important;
+    padding: 18px 20px !important;
+    box-shadow: 0 2px 10px rgba(44, 41, 35, 0.04) !important;
+    margin-bottom: 12px !important;
+  }}
+  .st-key-t4m_origin_card .t4m-kpi-box {{
+    background: #F9F7F3 !important;
+    border: 1px solid #EDE8DF !important;
+  }}
+  .st-key-t4m_origin_card div[data-baseweb="select"] > div,
+  .st-key-t4m_origin_card div[data-baseweb="input"] > div {{
+    background: #FFFFFF !important;
+    border: 1px solid #E2DCD0 !important;
+    border-radius: 8px !important;
+  }}
+  .st-key-t4m_origin_card input {{
+    background: #FFFFFF !important;
+  }}
+
 </style>
 """
