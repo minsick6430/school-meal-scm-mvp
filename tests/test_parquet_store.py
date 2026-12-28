@@ -186,3 +186,72 @@ def test_nullable_pd_na_coercion_regression(tmp_path: Path):
     assert len(out_m) == 1
     assert pd.isna(out_m.iloc[0]["mlsv_fgr"])
     assert pd.isna(out_m.iloc[0]["cal_kcal"])
+
+
+def test_collect_office_month_uses_real_neis_client(tmp_path: Path, monkeypatch=None):
+    """Smoke test for v2.8.2: collect_office_month_to_parquet invokes real NeisReadOnlyClient without TypeError."""
+    from unittest.mock import patch
+    from etl.fetch_neis_monthly import collect_office_month_to_parquet
+
+    db_path = tmp_path / "smoke.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        """
+        CREATE TABLE dim_school_bridge (
+            schoolinfo_code TEXT PRIMARY KEY,
+            atpt_code TEXT,
+            sd_schul_code TEXT,
+            school_level_code TEXT,
+            is_meal_target INTEGER,
+            match_status TEXT
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO dim_school_bridge VALUES ('S001', 'F10', '7380001', '02', 1, 'MATCHED')"
+    )
+    conn.commit()
+    conn.close()
+
+    class _FakeResp:
+        status_code = 200
+        def __init__(self, payload):
+            self._payload = payload
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self._payload
+
+    def _fake_get(url, params=None, timeout=15):
+        if "SchoolSchedule" in url:
+            return _FakeResp({
+                "SchoolSchedule": [
+                    {"head": [{"list_total_count": 1}, {"RESULT": {"CODE": "INFO-000", "MESSAGE": "정상"}}]},
+                    {"row": [{"ATPT_OFCDC_SC_CODE": "F10", "SD_SCHUL_CODE": "7380001", "AA_YMD": "20261201", "EVENT_NM": "정상수업", "SBTR_DD_SC_NM": "해당없음"}]},
+                ]
+            })
+        return _FakeResp({
+            "mealServiceDietInfo": [
+                {"head": [{"list_total_count": 1}, {"RESULT": {"CODE": "INFO-000", "MESSAGE": "정상"}}]},
+                {"row": [{"ATPT_OFCDC_SC_CODE": "F10", "SD_SCHUL_CODE": "7380001", "MLSV_YMD": "20261201", "MMEAL_SC_CODE": "2", "MLSV_FGR": "320", "DDISH_NM": "쌀밥<br/>감자국", "ORPLC_INFO": "쌀 : 국내산", "CAL_INFO": "600.0 Kcal"}]},
+            ]
+        })
+
+    data_dir = tmp_path / "pq"
+    with patch("etl.fetch_neis.requests.get", side_effect=_fake_get):
+        res = collect_office_month_to_parquet(
+            year_month="2026-12",
+            office_code="F10",
+            db_path=db_path,
+            data_dir=data_dir,
+            workers=1,
+            schedule_key="dummy_sched_key",
+            meal_key="dummy_meal_key",
+        )
+    assert res["status"] == "SUCCESS", res
+    assert res["schools_succeeded"] == 1
+    assert res["meal_rows_written"] == 1
+    assert res["sched_rows_written"] == 31
+    assert (data_dir / "meals" / "2026-12.parquet").exists()
+    assert (data_dir / "schedules" / "2026-12.parquet").exists()
+    assert (data_dir / "manifest.json").exists()

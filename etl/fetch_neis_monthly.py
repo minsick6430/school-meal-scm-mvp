@@ -145,20 +145,27 @@ def collect_office_month_to_parquet(
             "code25_or_non_target_in_bridge": non_target_cnt,
         }
 
-    client = NeisReadOnlyClient(
-        schedule_key=schedule_key or os.getenv("NEIS_SCHEDULE_KEY"),
-        meal_key=meal_key or os.getenv("NEIS_MEAL_KEY"),
-    )
+    client = NeisReadOnlyClient()
+    if schedule_key:
+        client.keys["SchoolSchedule"] = str(schedule_key).strip()
+    if meal_key:
+        client.keys["mealServiceDietInfo"] = str(meal_key).strip()
 
-    def _fetch_one(neis_code: str) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], str | None]:
+    def _fetch_one(neis_code: str) -> tuple[str, str, list[dict[str, Any]], str, list[dict[str, Any]], str | None]:
         try:
-            sched_raw = client.fetch_school_schedule(atpt_code, neis_code, from_ymd, to_ymd)
-            meal_raw = client.fetch_meal_diet(atpt_code, neis_code, from_ymd, to_ymd)
-            return neis_code, sched_raw, meal_raw, None
+            sc_code, sched_raw = client.fetch_schedule(atpt_code, neis_code, from_ymd, to_ymd)
+            ml_code, meal_raw = client.fetch_meals(atpt_code, neis_code, from_ymd, to_ymd)
+            if str(sc_code).startswith("ERROR-"):
+                msg = client.last_result_message.get("SchoolSchedule", "")
+                return neis_code, sc_code, [], ml_code, [], f"SchoolSchedule {sc_code}: {msg}"
+            if str(ml_code).startswith("ERROR-"):
+                msg = client.last_result_message.get("mealServiceDietInfo", "")
+                return neis_code, sc_code, sched_raw, ml_code, [], f"mealServiceDietInfo {ml_code}: {msg}"
+            return neis_code, sc_code, sched_raw, ml_code, meal_raw, None
         except NeisRateLimitError:
             raise
         except Exception as exc:
-            return neis_code, [], [], str(exc)
+            return neis_code, "ERROR", [], "ERROR", [], str(exc)
 
     load_dtm = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     meal_records: list[dict[str, Any]] = []
@@ -170,7 +177,7 @@ def collect_office_month_to_parquet(
     with ThreadPoolExecutor(max_workers=max(1, min(16, int(workers)))) as pool:
         futures = {pool.submit(_fetch_one, sc): sc for sc in sorted_codes}
         for fut in as_completed(futures):
-            neis_code, sched_raw, meal_raw, err = fut.result()
+            neis_code, sc_code, sched_raw, ml_code, meal_raw, err = fut.result()
             if err:
                 fail_cnt += 1
                 if first_err is None:
@@ -190,7 +197,8 @@ def collect_office_month_to_parquet(
                     by_date.setdefault(ymd, []).append(s_row)
             for ymd in dates:
                 day_rows = by_date.get(ymd) or []
-                agg = aggregate_schedule_rows(atpt_code, neis_code, ymd, day_rows)
+                day_code = "INFO-000" if day_rows else "INFO-200"
+                agg = aggregate_schedule_rows(atpt_code, neis_code, ymd, day_code, day_rows)
                 sched_records.append(_transform_sched_agg(agg, load_dtm))
 
     meals_total = upsert_meals_month(ym, meal_records, data_dir=data_dir)
@@ -198,7 +206,7 @@ def collect_office_month_to_parquet(
     rebuild_month_manifest(ym, data_dir=data_dir)
 
     return {
-        "status": "SUCCESS" if fail_cnt == 0 else "PARTIAL",
+        "status": "SUCCESS" if fail_cnt == 0 else ("ERROR" if ok_cnt == 0 and sorted_codes else "PARTIAL"),
         "year_month": ym,
         "office_code": atpt_code,
         "date_range": {"from": from_ymd, "to": to_ymd},
