@@ -838,7 +838,7 @@ def test_v231_perf_caching_and_write_only_excel(tmp_path) -> None:
     assert rows[1][3] == "전남 (신안군)"
 
     comp_src = (Path(__file__).resolve().parent.parent / "ui" / "components.py").read_text(encoding="utf-8")
-    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src)
+    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src or "<strong>v2.5." in comp_src)
 
 
 def test_v232_tab2_micro_details() -> None:
@@ -862,7 +862,7 @@ def test_v232_tab2_micro_details() -> None:
 
     # 4. Calmer typography & v2.3.2 footer
     assert "scm-t2-school-name" in comps and "scm-t2-budget-amt" in comps
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v233_tab2_fixes() -> None:
@@ -881,7 +881,7 @@ def test_v233_tab2_fixes() -> None:
     assert "scm-t2-bar-cell" in comps
     assert "align-items: center !important;" in styles
     assert "height: 1.95rem !important;" in styles
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v234_topbar_and_row_click() -> None:
@@ -926,7 +926,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert "scm-t2-bar-cell" in row_html
     assert ("width:184px;" in row_html or "width:186px;" in row_html)
     assert "가거도초등학교" in row_html
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v235_tab2_detail_and_zero_gap() -> None:
@@ -953,7 +953,7 @@ def test_v235_tab2_detail_and_zero_gap() -> None:
         assert fake not in comps
 
     # 4. Footer v2.3.5
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v236_tab2_detail_polish() -> None:
@@ -984,7 +984,7 @@ def test_v236_tab2_detail_polish() -> None:
     assert _humanize_match_method(None) == ("-", "")
 
     # 5. Footer v2.3.6
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v237_tab2_unified_and_chips() -> None:
@@ -1013,7 +1013,7 @@ def test_v237_tab2_unified_and_chips() -> None:
     assert _short_level_label({"school_level_code": "25"}) == "방송통신중"
 
     # 3. Footer v2.3.7
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v238_tab2_opt_and_overflow() -> None:
@@ -1038,7 +1038,7 @@ def test_v238_tab2_opt_and_overflow() -> None:
     assert ("@_st_fragment" in app or "st_components.html(" in app)
 
     # 4. Footer v2.3.8
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v239_tab2_layout_recovery() -> None:
@@ -1060,7 +1060,7 @@ def test_v239_tab2_layout_recovery() -> None:
     assert ("t2_pg_section" in app or "spa-pg-bar" in comps) and "padding-top: 12px !important;" in styles
 
     # 4. Footer v2.3.9
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v2310_tab2_instant_iframe() -> None:
@@ -1145,7 +1145,7 @@ def test_v2310_tab2_instant_iframe() -> None:
             assert "unsafe_allow_html=True" not in txt
 
     # 4. Footer v2.3.10
-    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps)
+    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v240_tab2_full_spa(tmp_path) -> None:
@@ -1217,7 +1217,7 @@ def test_v240_tab2_full_spa(tmp_path) -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4." in comps
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v241_safe_native_tab2_and_reset_callback() -> None:
@@ -1260,7 +1260,7 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4." in comps
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v242_table_single_border() -> None:
@@ -1275,7 +1275,7 @@ def test_v242_table_single_border() -> None:
     assert "border-bottom-left-radius: 9px !important;" in styles
     assert "border-bottom-right-radius: 9px !important;" in styles
     assert "border-collapse: collapse !important;" in styles
-    assert "<strong>v2.4." in comps
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v243_fast10_lightweight_iframe() -> None:
@@ -1351,7 +1351,7 @@ def test_v243_fast10_lightweight_iframe() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4." in comps
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v244_pagination_visibility_unclipped() -> None:
@@ -1369,7 +1369,7 @@ def test_v244_pagination_visibility_unclipped() -> None:
     assert "z-index: 2 !important;" in styles
     assert "t2_pg_section" in app and "t2_pg_prev" in app and "t2_pg_next" in app
     assert "(10개씩)" in app
-    assert "<strong>v2.4." in comps
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
 
 
 def test_v245_split_broadcast_channel_final() -> None:
@@ -1443,7 +1443,7 @@ def test_v245_split_broadcast_channel_final() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert "<strong>v2.4.5</strong>" in comps
+    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps)
 
 
 def test_v245_choseong_and_page_jump() -> None:
@@ -1478,4 +1478,217 @@ def test_v245_choseong_and_page_jump() -> None:
     assert 'st.session_state["exp_choseong"] = "ALL"' in app
     assert "max(1, min(total_pages, int(_jump_val)))" in app
     assert "#F6F2EB" in styles and "#2C6E49" in styles
-    assert "<strong>v2.4.5</strong>" in comps
+    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps)
+
+
+def test_v250_tab3_demand_calendar(tmp_path: Path) -> None:
+    """Verify v2.5.0 Tab 3 overview/heatmap queries (real DB), renderers, footer, and single HTML gate."""
+    from data_access.queries import (
+        get_demand_calendar_overview,
+        get_school_demand_heatmap,
+    )
+    from ui.components import (
+        render_t3_day_detail_card,
+        render_t3_heatmap_card,
+        render_t3_overview_card,
+        render_t3_regional_coverage_card,
+    )
+    import ui.components as comps_mod
+
+    db_file = tmp_path / "v250_tab3.db"
+    conn = get_connection(db_file)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    init_schema(conn)
+    conn.executemany(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES (?, ?, ?, ?)",
+        [("J10", "경기도교육청", "경기도", "경기"), ("B10", "서울특별시교육청", "서울특별시", "서울")],
+    )
+    conn.executemany(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+            is_meal_target, ju_org_nm, region_patched, meal_mode
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("S1", "J10", "7530112", "이천고등학교", "04", 1, "경기도교육청", "경기도 이천시", "직영(단독)"),
+            ("S2", "J10", "7621034", "지도중학교", "03", 1, "경기도교육청", "경기도 고양시", "위탁"),
+            ("S3", "B10", "7061086", "서울한남초", "02", 1, "서울특별시교육청", "서울특별시 용산구", "직영(단독)"),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO fact_meal_daily (
+            neis_code, atpt_code, meal_date, meal_code, mlsv_fgr, menu_clean, cal_kcal, orplc_clean, orplc_quality_flag
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("7530112", "J10", "20261120", "1", 120, "현미밥, 미역국", 620.0, "쌀: 국내산", "detailed"),
+            ("7530112", "J10", "20261120", "2", 850, "보리밥, 제육볶음", 890.0, "돼지고기: 국내산", "detailed"),
+            ("7530112", "J10", "20261119", "2", 840, "카레라이스", 780.0, "", "all_domestic_template"),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO fact_schedule_daily (
+            neis_code, atpt_code, aa_ymd, api_result_code, is_normal_school_day, event_names_json
+        ) VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("7530112", "J10", "20261120", "INFO-000", 1, '["모의고사","모의고사","학부모상담"]'),
+            ("7530112", "J10", "20261119", "INFO-200", 1, "[]"),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    ov = get_demand_calendar_overview(str(db_file))
+    assert ov["total_schools"] == 3
+    assert ov["neis_schools"] == 1
+    assert ov["meal_rows"] == 3
+    assert ov["sched_rows"] == 2
+    assert ov["latest_meal_date"] == "20261120"
+    assert ov["collected_schools"][0]["neis_code"] == "7530112"
+
+    hm = get_school_demand_heatmap("7530112", str(db_file))
+    assert hm["dates"] == ["20261120", "20261119"]
+    # DISTINCT schedule event dedupe check
+    assert hm["days"]["20261120"]["events"] == ["모의고사", "학부모상담"]
+    assert "3" not in hm["days"]["20261120"]["meals"]  # missing meal kept distinct from 0
+
+    # Renderers execute cleanly with captured render_html
+    captured = []
+    orig_render = comps_mod.render_html
+    comps_mod.render_html = lambda h: captured.append(h)
+    try:
+        render_t3_overview_card(ov)
+        render_t3_regional_coverage_card(ov["office_coverage"])
+        render_t3_heatmap_card(hm, "이천고등학교")
+        render_t3_day_detail_card("20261120", hm["days"]["20261120"], "이천고등학교")
+    finally:
+        comps_mod.render_html = orig_render
+
+    assert len(captured) == 4
+    assert "수요 캘린더" in captured[0] and "NEIS 실수집 1교" in captured[0]
+    assert "권역별 커버리지" in captured[1]
+    assert "주간·월간 수요 히트맵 캘린더" in captured[2] and "미수집" in captured[2]
+    assert "제육볶음" in captured[3] and "모의고사" in captured[3]
+
+    root = Path(__file__).resolve().parent.parent
+    app_src = (root / "app.py").read_text(encoding="utf-8")
+    styles_src = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps_src = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    assert "unsafe_allow_html=True" not in app_src
+    assert "unsafe_allow_html=True" not in comps_src
+    assert "unsafe_allow_html=True" in styles_src
+    assert ("<strong>v2.5.0</strong>" in comps_src or "<strong>v2.5.1</strong>" in comps_src)
+
+
+def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
+    """Verify v2.5.1 Tab 3 3.webp layout, real-DB queries (week/month), DISTINCT events, Excel write_only, and footer."""
+    from data_access.queries import get_t3_available_periods, get_t3_mockup_bundle
+    import ui.components as comps_mod
+    from ui.components import (
+        build_t3_excel_bytes,
+        render_t3_v251_calendar_panel,
+        render_t3_v251_kpi_row,
+        render_t3_v251_region_rows,
+    )
+
+    db_file = tmp_path / "v251_tab3.db"
+    conn = get_connection(db_file)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    init_schema(conn)
+    conn.executemany(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES (?, ?, ?, ?)",
+        [("J10", "경기도교육청", "경기도", "경기"), ("B10", "서울특별시교육청", "서울특별시", "서울")],
+    )
+    conn.executemany(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+            is_meal_target, ju_org_nm, region_patched, meal_mode
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("S1", "J10", "7530112", "이천고등학교", "04", 1, "경기도교육청", "경기도 이천시", "직영(단독)"),
+            ("S2", "J10", "7621034", "지도중학교", "03", 1, "경기도교육청", "경기도 고양시", "직영(단독)"),
+            ("S3", "B10", "7061086", "서울한남초", "02", 1, "서울특별시교육청", "서울특별시 용산구", "위탁"),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO fact_meal_daily (
+            neis_code, atpt_code, meal_date, meal_code, mlsv_fgr, menu_clean, cal_kcal, orplc_clean, orplc_quality_flag
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("7530112", "J10", "20261116", "2", 850, "보리밥", 800.0, "", "all_domestic_template"),
+            ("7530112", "J10", "20261117", "2", 840, "현미밥", 790.0, "", "all_domestic_template"),
+            ("7061086", "B10", "20261116", "2", 600, "비빔밥", 720.0, "", "all_domestic_template"),
+        ],
+    )
+    conn.executemany(
+        """
+        INSERT INTO fact_schedule_daily (
+            neis_code, atpt_code, aa_ymd, api_result_code, is_normal_school_day, event_names_json
+        ) VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("7530112", "J10", "20261116", "INFO-000", 1, '["모의고사","모의고사"]'),
+            ("7530112", "J10", "20261118", "INFO-000", 0, '["재량휴업"]'),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    periods = get_t3_available_periods("ALL", str(db_file))
+    assert periods["default_week"] == "20261116"
+    assert periods["default_month"] == "2026-11"
+
+    bw = get_t3_mockup_bundle("ALL", "week", "20261116", "collect_rate", str(db_file))
+    assert bw["kpis"]["total_schools"] == 3
+    assert bw["kpis"]["neis_schools"] == 2
+    assert bw["kpis"]["pending_schools"] == 1
+    assert len(bw["calendar_days"]) == 7
+    # DISTINCT event check
+    ev_names = [e["event_name"] for e in bw["events"]]
+    assert ev_names == ["모의고사", "재량휴업"]
+    # Meal-first check on 20261116 고등학교 vs missing 중학교
+    day0 = bw["calendar_days"][0]
+    assert day0["levels"]["04"]["status"] == "normal" and day0["levels"]["04"]["l"] is True
+    assert day0["levels"]["03"]["status"] == "missing"
+
+    bm = get_t3_mockup_bundle("ALL", "month", "2026-11", "school_count", str(db_file))
+    assert len(bm["calendar_days"]) == 30
+
+    # Excel export works
+    data, fname, mime = build_t3_excel_bytes(bw["regions"], bw["events"], bw["period_label"], "전국")
+    assert len(data) > 0 and fname.endswith((".xlsx", ".csv"))
+
+    # Renderers execute cleanly
+    captured = []
+    orig = comps_mod.render_html
+    comps_mod.render_html = lambda h: captured.append(h)
+    try:
+        render_t3_v251_kpi_row(bw, "전국")
+        render_t3_v251_region_rows(bw["regions"], max_rows=12)
+        render_t3_v251_calendar_panel(bw, "week")
+        render_t3_v251_calendar_panel(bm, "month")
+    finally:
+        comps_mod.render_html = orig
+
+    assert len(captured) == 4
+    assert "선택 시도 학교 수" in captured[0] and "NEIS 연동 완료율" in captured[0]
+    assert "수집 완료" in captured[1] and "수집 대기" in captured[1]
+    assert "주간 학사·급식 교차 캘린더" in captured[2] and "미수집" in captured[2]
+    assert "월간 학사·급식 교차 캘린더" in captured[3]
+
+    root = Path(__file__).resolve().parent.parent
+    app_src = (root / "app.py").read_text(encoding="utf-8")
+    styles_src = (root / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps_src = (root / "ui" / "components.py").read_text(encoding="utf-8")
+    assert "unsafe_allow_html=True" not in app_src
+    assert "unsafe_allow_html=True" not in comps_src
+    assert "unsafe_allow_html=True" in styles_src
+    assert "<strong>v2.5.1</strong>" in comps_src

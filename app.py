@@ -28,6 +28,10 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from data_access.queries import (
     get_audit_log_rows,
+    get_demand_calendar_overview,
+    get_school_demand_heatmap,
+    get_t3_available_periods,
+    get_t3_mockup_bundle,
     get_footer_metadata,
     get_g1_excess_summary,
     get_guardrail_counts,
@@ -64,6 +68,14 @@ from ui.components import (
     build_fast10_table_iframe_doc,
     render_school_detail_card_v2,
     render_table_card,
+    render_t3_day_detail_card,
+    render_t3_heatmap_card,
+    render_t3_overview_card,
+    build_t3_excel_bytes,
+    render_t3_regional_coverage_card,
+    render_t3_v251_calendar_panel,
+    render_t3_v251_kpi_row,
+    render_t3_v251_region_rows,
     render_top_bar,
     status_pill,
 )
@@ -669,173 +681,240 @@ with tab2:
 
 
 # ---------------------------------------------------------------------------
-# Tab 3: 수요 캘린더 (Regional 시·군·구 default view -> drilldown on demand)
+# Tab 3: 수요 캘린더 (v2.5.1 Mockup 3.webp 1:1 Layout — 100% Real DB)
 # ---------------------------------------------------------------------------
 with tab3:
-    render_callout(
-        "지역별 학사일정 · NEIS 수집 현황 요약 (INFO-200 정상등교 규칙)",
-        "평상시에는 <strong>17개 시도 → 시·군·구</strong>별 학교 수·급식방식·NEIS 연동 현황을 한눈에 보여줍니다. "
-        "아직 NEIS 실데이터가 수집되지 않은 지역은 <code>NEIS 수집 대기</code> 상태로 투명하게 표시합니다.",
-        tone="info",
-    )
+    if "t3m_office" not in st.session_state:
+        st.session_state["t3m_office"] = "ALL"
+    if "t3m_mode" not in st.session_state:
+        st.session_state["t3m_mode"] = "week"
+    if "t3m_sort" not in st.session_state:
+        st.session_state["t3m_sort"] = "collect_rate"
 
-    cal_office_chips = [("ALL", "전체 시도")] + [
+    # Office chips list (ALL + 17 offices)
+    t3m_office_opts = [("ALL", "전체")] + [
         (r["atpt_code"], r["short_name"]) for r in regional_rows
     ]
-    sel_cal_office = _render_chip_group(
-        "시도교육청 선택 (지역별 집계)",
-        cal_office_chips,
-        state_key="cal_office",
-        default_value="ALL",
-        cols_per_row=9,
+    t3m_office_label_map = dict(t3m_office_opts)
+
+    def _t3m_set_office(code: str) -> None:
+        st.session_state["t3m_office"] = code
+        st.session_state.pop("t3m_anchor_week", None)
+        st.session_state.pop("t3m_anchor_month", None)
+        st.session_state.pop("t3_xl_ready_sig", None)
+
+    def _t3m_step_period(delta: int, avail: list[str], mode_key: str) -> None:
+        if not avail:
+            return
+        cur = st.session_state.get(mode_key)
+        if cur in avail:
+            idx = max(0, min(len(avail) - 1, avail.index(cur) + delta))
+        else:
+            idx = len(avail) - 1 if delta >= 0 else 0
+        st.session_state[mode_key] = avail[idx]
+        st.session_state.pop("t3_xl_ready_sig", None)
+
+    def _t3m_set_mode(new_mode: str) -> None:
+        st.session_state["t3m_mode"] = new_mode
+        st.session_state.pop("t3_xl_ready_sig", None)
+
+    t3m_cur_off = st.session_state["t3m_office"]
+    t3m_cur_mode = st.session_state["t3m_mode"]
+    t3m_periods = get_t3_available_periods(t3m_cur_off, DB_PATH)
+
+    t3m_weeks = t3m_periods.get("weeks") or []
+    t3m_months = t3m_periods.get("months") or []
+    if not st.session_state.get("t3m_anchor_week") or (t3m_weeks and st.session_state.get("t3m_anchor_week") not in t3m_weeks):
+        st.session_state["t3m_anchor_week"] = t3m_periods.get("default_week") or ""
+    if not st.session_state.get("t3m_anchor_month") or (t3m_months and st.session_state.get("t3m_anchor_month") not in t3m_months):
+        st.session_state["t3m_anchor_month"] = t3m_periods.get("default_month") or ""
+
+    t3m_anchor = (
+        st.session_state["t3m_anchor_month"]
+        if t3m_cur_mode == "month"
+        else st.session_state["t3m_anchor_week"]
     )
+    t3m_avail_list = t3m_months if t3m_cur_mode == "month" else t3m_weeks
+    t3m_state_key = "t3m_anchor_month" if t3m_cur_mode == "month" else "t3m_anchor_week"
 
-    reg_cal_rows = get_region_calendar_summary(sel_cal_office, DB_PATH)
-    cal_table = []
-    for r in reg_cal_rows[:120]:
-        synced = int(r["neis_synced_schools"])
-        st_pill = status_pill(f"수집 완료 ({synced}교)", "green") if synced > 0 else status_pill("NEIS 수집 대기", "gray")
-        sched_txt = f"정상 {r['normal_days']} / 휴업 {r['off_days']}" if synced > 0 else "-"
-        cal_table.append(
-            {
-                "office_short": r["office_short"],
-                "sigungu": r["sigungu"],
-                "school_count": r["school_count"],
-                "mode_summary": f"직영 {r['direct_count']} · 위탁 {r['consign_count']}",
-                "neis_synced_schools": synced,
-                "sched_summary": sched_txt,
-                "status_pill": st_pill,
-            }
-        )
-
-    render_table_card(
-        title="시·군·구 지역별 학교 · NEIS 학사일정 현황",
-        subtitle="NEIS 수집 완료 지역 우선 정렬 (시도 선택 시 하위 시·군·구 집중 조회)",
-        columns=[
-            ("office_short", "시도", False),
-            ("sigungu", "시·군·구", False),
-            ("school_count", "학교 수", True),
-            ("mode_summary", "직영 · 위탁", False),
-            ("neis_synced_schools", "NEIS 수집교", True),
-            ("sched_summary", "최근 학사일정(일)", False),
-            ("status_pill", "수집 상태", False),
-        ],
-        rows=cal_table,
-        right_badge=f"지역 {len(reg_cal_rows):,}곳 (표시 {len(cal_table):,}곳)",
-        empty_text="선택한 시도의 지역 집계 데이터가 없습니다.",
+    # Compute bundle before Row 1 so the period label & Excel signature are ready
+    t3m_bundle = get_t3_mockup_bundle(
+        office=t3m_cur_off,
+        period_mode=t3m_cur_mode,
+        anchor_date=t3m_anchor or None,
+        sort_by=st.session_state.get("t3m_sort", "collect_rate"),
+        db_path=DB_PATH,
     )
+    t3m_off_label = t3m_office_label_map.get(t3m_cur_off, "전체")
+    if t3m_off_label == "전체":
+        t3m_off_label = "전국"
+    t3m_period_label = str(t3m_bundle.get("period_label") or "")
 
-    # Drilldown section (on-demand only)
-    with st.expander("상세 학사일정 · 급식 교차검증 보기 (지역·학교 드릴다운)", expanded=False):
-        if reg_cal_rows:
-            sg_opts = [(f"{r['atpt_code']}|{r['sigungu']}", f"{r['office_short']} {r['sigungu']} ({r['school_count']}교)") for r in reg_cal_rows[:100]]
-            sg_labels = dict(sg_opts)
-            picked_sg = st.selectbox(
-                "지역(시·군·구) 학교 목록 조회",
-                options=[k for k, _ in sg_opts],
-                format_func=lambda k: sg_labels.get(k, k),
-                key="cal_sg_pick",
+    # ── Row 1: Single Unified White Filter Bar (3.webp 1:1) ─────────────────
+    with st.container(key="t3m_filter_card"):
+        fc_left, fc_right = st.columns([1.45, 1.05], gap="small")
+        with fc_left:
+            # 2 compact rows: label + 9 chips / 9 chips
+            row1_chips = t3m_office_opts[:9]
+            row2_chips = t3m_office_opts[9:]
+            c_r1 = st.columns([1.2] + [1.0] * len(row1_chips), gap="small")
+            with c_r1[0]:
+                render_html('<div class="t3m-filter-lbl">시도교육청</div>')
+            for i, (code, label) in enumerate(row1_chips):
+                active = (code == t3m_cur_off)
+                with c_r1[i + 1]:
+                    st.button(
+                        f"✓ {label}" if active else label,
+                        key=f"t3m_off_{code}",
+                        type="primary" if active else "secondary",
+                        use_container_width=True,
+                        on_click=_t3m_set_office,
+                        args=(code,),
+                    )
+            if row2_chips:
+                c_r2 = st.columns([1.2] + [1.0] * len(row2_chips), gap="small")
+                for i, (code, label) in enumerate(row2_chips):
+                    active = (code == t3m_cur_off)
+                    with c_r2[i + 1]:
+                        st.button(
+                            f"✓ {label}" if active else label,
+                            key=f"t3m_off_{code}",
+                            type="primary" if active else "secondary",
+                            use_container_width=True,
+                            on_click=_t3m_set_office,
+                            args=(code,),
+                        )
+
+        with fc_right:
+            rc_prev, rc_lbl, rc_next, rc_wk, rc_mo, rc_xl = st.columns(
+                [0.45, 2.35, 0.45, 0.72, 0.72, 1.25], gap="small"
             )
-            p_off, p_sg = picked_sg.split("|", 1)
-            sg_schools = get_region_schools_with_neis(p_off, p_sg, limit=50, db_path=DB_PATH)
-            sg_school_table = [
-                {
-                    "school_name": s["school_name"],
-                    "sd_schul_code": s["sd_schul_code"],
-                    "meal_mode": s["meal_mode"],
-                    "sched_days": s["sched_days"],
-                    "sync_pill": status_pill("수집 완료", "green") if s["sched_days"] > 0 else status_pill("NEIS 수집 대기", "gray"),
+            with rc_prev:
+                st.button(
+                    "‹",
+                    key="t3m_prev",
+                    use_container_width=True,
+                    disabled=(len(t3m_avail_list) <= 1 or t3m_anchor == t3m_avail_list[0]) if t3m_avail_list else True,
+                    on_click=_t3m_step_period,
+                    args=(-1, t3m_avail_list, t3m_state_key),
+                )
+            with rc_lbl:
+                short_p_lbl = t3m_period_label if len(t3m_period_label) <= 24 else t3m_period_label.split(" (", 1)[0]
+                render_html(f'<div class="t3m-period-lbl" title="{html.escape(t3m_period_label)}">{html.escape(short_p_lbl)}</div>')
+            with rc_next:
+                st.button(
+                    "›",
+                    key="t3m_next",
+                    use_container_width=True,
+                    disabled=(len(t3m_avail_list) <= 1 or t3m_anchor == t3m_avail_list[-1]) if t3m_avail_list else True,
+                    on_click=_t3m_step_period,
+                    args=(1, t3m_avail_list, t3m_state_key),
+                )
+            with rc_wk:
+                st.button(
+                    "주간",
+                    key="t3m_mode_wk",
+                    type="primary" if t3m_cur_mode == "week" else "secondary",
+                    use_container_width=True,
+                    on_click=_t3m_set_mode,
+                    args=("week",),
+                )
+            with rc_mo:
+                st.button(
+                    "월간",
+                    key="t3m_mode_mo",
+                    type="primary" if t3m_cur_mode == "month" else "secondary",
+                    use_container_width=True,
+                    on_click=_t3m_set_mode,
+                    args=("month",),
+                )
+            with rc_xl:
+                _t3_xl_sig = f"{t3m_cur_off}|{t3m_cur_mode}|{t3m_anchor}"
+                if st.session_state.get("t3_xl_ready_sig") == _t3_xl_sig:
+                    _t3_bytes, _t3_fname, _t3_mime = build_t3_excel_bytes(
+                        t3m_bundle.get("regions") or [],
+                        t3m_bundle.get("events") or [],
+                        t3m_period_label,
+                        t3m_off_label,
+                    )
+                    st.download_button(
+                        "저장",
+                        data=_t3_bytes,
+                        file_name=_t3_fname,
+                        mime=_t3_mime,
+                        key="t3_xl_dl",
+                        use_container_width=True,
+                    )
+                else:
+                    if st.button("엑셀 다운로드", key="t3_xl_prepare", use_container_width=True):
+                        st.session_state["t3_xl_ready_sig"] = _t3_xl_sig
+                        st.rerun()
+
+    # ── Row 2: 3 Equal KPI Cards (3.webp 1:1) ────────────────────────────────
+    render_t3_v251_kpi_row(t3m_bundle, t3m_off_label)
+
+    # ── Row 3: 2-Column Main Grid (1.08fr : 1.0fr) ───────────────────────────
+    t3m_regions = t3m_bundle.get("regions") or []
+    t3m_tot_schools = int((t3m_bundle.get("kpis") or {}).get("total_schools") or 0)
+    col_t3_l, col_t3_r = st.columns([1.08, 1.0], gap="medium")
+
+    with col_t3_l:
+        with st.container(key="t3m_left_card"):
+            lh_title, lh_badge, lh_sort = st.columns([2.2, 1.0, 1.05], gap="small")
+            with lh_title:
+                render_html(
+                    f'<div class="t3m-panel-title">시·군·구 지역별 급식·수집 현황</div>'
+                    f'<div class="t3m-panel-sub">{html.escape(t3m_off_label)} 시·군·구별 학사·급식 운영 및 NEIS 수집 상태</div>'
+                )
+            with lh_badge:
+                render_html(f'<div style="display:flex;justify-content:flex-end;padding-top:4px;"><span class="t3m-cnt-badge">전체 지역 ({len(t3m_regions)}개)</span></div>')
+            with lh_sort:
+                t3_sort_labels = {
+                    "collect_rate": "수집율 순",
+                    "school_count": "학교수 순",
+                    "direct_pct": "직영 비중 순",
                 }
-                for s in sg_schools
-            ]
-            render_table_card(
-                title=f"{p_sg} 소속 학교 NEIS 연동 현황",
-                subtitle="수집 대기 지역은 etl/fetch_neis.py로 추가 수집 가능",
-                columns=[
-                    ("school_name", "학교명", False),
-                    ("sd_schul_code", "NEIS 코드", False),
-                    ("meal_mode", "급식방식", False),
-                    ("sched_days", "수집 일수", True),
-                    ("sync_pill", "상태", False),
-                ],
-                rows=sg_school_table,
-                right_badge=f"{len(sg_school_table)}교",
-            )
+                st.selectbox(
+                    "정렬 기준",
+                    options=list(t3_sort_labels.keys()),
+                    format_func=lambda k: t3_sort_labels[k],
+                    key="t3m_sort",
+                    label_visibility="collapsed",
+                )
 
-        sched_schools = get_schedule_schools(DB_PATH)
-        sched_opts = ["ALL"] + [code for code, _ in sched_schools]
-        sched_labels = {"ALL": "전체 수집 학교"}
-        sched_labels.update({code: f"{name} ({code})" for code, name in sched_schools})
-        sel_sched_code = st.selectbox(
-            "교차검증 학교 선택 (NEIS 수집 완료 학교)",
-            options=sched_opts,
-            format_func=lambda k: sched_labels.get(k, k),
-            key="cal_sched_school_pick",
-        )
-        sched_rows = get_schedule_rows(sel_sched_code, DB_PATH)
-        sched_table = []
-        for r in sched_rows:
-            day_pill = status_pill("정상", "green") if int(r.get("is_normal_school_day") or 0) == 1 else status_pill("휴업·준비", "amber")
-            api_pill = status_pill("INFO-200", "gray") if r.get("api_result_code") == "INFO-200" else status_pill(str(r.get("api_result_code") or "INFO-000"), "green")
+            render_t3_v251_region_rows(t3m_regions, max_rows=12)
 
-            def _ox(v: object) -> str:
-                if v is None:
-                    return "-"
-                return status_pill("O", "green") if int(v) == 1 else status_pill("X", "coral")
-
-            try:
-                events = json.loads(r.get("event_names_json") or "[]")
-                ev_text = ", ".join(str(x) for x in events) if events else "정상수업(일정없음)"
-            except Exception:
-                ev_text = str(r.get("event_names_json") or "-")
-
-            sched_table.append(
-                {
-                    "aa_ymd": r.get("aa_ymd"),
-                    "school_name": r.get("school_name_display"),
-                    "api_pill": api_pill,
-                    "day_pill": day_pill,
-                    "raw_row_count": r.get("raw_row_count"),
-                    "events": ev_text,
-                    "b": _ox(r.get("breakfast_served")),
-                    "l": _ox(r.get("lunch_served")),
-                    "d": _ox(r.get("dinner_served")),
-                }
-            )
-
-        render_table_card(
-            title="학사일정 ↔ 급식 제공 교차검증",
-            subtitle="조·중·석식 제공 여부(O/X) 및 동일 일자 중복 행 집계",
-            columns=[
-                ("aa_ymd", "일자", False),
-                ("school_name", "학교명", False),
-                ("api_pill", "API 코드", False),
-                ("day_pill", "구분", False),
-                ("raw_row_count", "행수", True),
-                ("events", "행사명 집계", False),
-                ("b", "조식", False),
-                ("l", "중식", False),
-                ("d", "석식", False),
-            ],
-            rows=sched_table,
-            right_badge=f"총 {len(sched_table):,}건",
-            empty_text="적재된 학사일정 데이터가 없습니다.",
-        )
-
-        if sched_rows:
-            st.json(
-                [
+            with st.expander(f"전체 {len(t3m_regions)}개 시·군·구 세부 데이터 보기 ({t3m_tot_schools:,}개 학교 대상)", expanded=False):
+                full_rows = [
                     {
-                        "aa_ymd": r["aa_ymd"],
-                        "school_name": r["school_name_display"],
-                        "neis_code": r["neis_code"],
-                        "api_result_code": r["api_result_code"],
-                        "event_names": r["event_names_json"],
-                        "sbtr_types": r["sbtr_types_json"],
+                        "office_short": r["office_short"],
+                        "sigungu": r["sigungu"],
+                        "total": r["total"],
+                        "mode_pct": f"직영 {r['direct_pct']:.1f}% · 위탁 {r['consign_pct']:.1f}%",
+                        "neis": f"{r['neis_synced']}/{r['total']}",
+                        "sched": f"정상 {r['normal_days']} / 휴업 {r['off_days']}" if r["neis_synced"] > 0 else "-",
+                        "status": status_pill("수집 완료", "green") if r["neis_synced"] > 0 else status_pill("수집 대기", "gray"),
                     }
-                    for r in sched_rows[:30]
+                    for r in t3m_regions
                 ]
-            )
+                render_table_card(
+                    title=f"{t3m_off_label} 전체 시·군·구 집계",
+                    subtitle="실제 dim_school_bridge 및 fact_schedule_daily 기준",
+                    columns=[
+                        ("office_short", "시도", False),
+                        ("sigungu", "시·군·구", False),
+                        ("total", "학교수", True),
+                        ("mode_pct", "직영 · 위탁", False),
+                        ("neis", "NEIS", False),
+                        ("sched", "정상 / 휴업", False),
+                        ("status", "상태", False),
+                    ],
+                    rows=full_rows,
+                    right_badge=f"총 {len(full_rows)}곳",
+                )
+
+    with col_t3_r:
+        render_t3_v251_calendar_panel(t3m_bundle, period_mode=t3m_cur_mode)
 
 
 # ---------------------------------------------------------------------------

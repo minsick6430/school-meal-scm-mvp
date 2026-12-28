@@ -1454,3 +1454,671 @@ def _load_explorer_compact_cached(
 def get_explorer_compact_payload(db_path: str | None = None) -> tuple[str, int, int]:
     """Return cached (compact_json_str, total_schools, budget_p99) for Tab 2 SPA."""
     return _load_explorer_compact_cached(get_db_mtime(db_path), db_path)
+
+
+@_cache_data(ttl=600, max_entries=8)
+def _load_demand_calendar_overview_cached(
+    db_mtime: float,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Cached v2.5.0 Tab 3 overview KPIs, collected schools, and regional coverage."""
+    del db_mtime
+    conn = _open_readonly(db_path)
+    try:
+        total_schools = int(conn.execute("SELECT COUNT(*) FROM dim_school_bridge").fetchone()[0] or 0)
+        meal_rows = int(conn.execute("SELECT COUNT(*) FROM fact_meal_daily").fetchone()[0] or 0)
+        sched_rows = int(conn.execute("SELECT COUNT(*) FROM fact_schedule_daily").fetchone()[0] or 0)
+        latest_meal_date = conn.execute("SELECT MAX(meal_date) FROM fact_meal_daily").fetchone()[0]
+
+        meal_by_school = {
+            str(r[0]): (int(r[1] or 0), str(r[2] or ""))
+            for r in conn.execute(
+                "SELECT neis_code, COUNT(*), MAX(meal_date) FROM fact_meal_daily GROUP BY neis_code"
+            ).fetchall()
+            if r[0]
+        }
+        sched_by_school = {
+            str(r[0]): (int(r[1] or 0), str(r[2] or ""))
+            for r in conn.execute(
+                "SELECT neis_code, COUNT(*), MAX(aa_ymd) FROM fact_schedule_daily GROUP BY neis_code"
+            ).fetchall()
+            if r[0]
+        }
+        all_neis = sorted(set(meal_by_school.keys()) | set(sched_by_school.keys()))
+
+        db_names: dict[str, tuple[str, str]] = {}
+        for r in conn.execute(
+            "SELECT sd_schul_code, school_name, atpt_code, ju_org_nm, region_patched FROM dim_school_bridge WHERE sd_schul_code IS NOT NULL"
+        ).fetchall():
+            nc = str(r[0]).strip()
+            off_c = resolve_office_code(r[2], r[3], r[4])
+            db_names[nc] = (str(r[1] or nc), off_c)
+
+        collected_schools: list[dict[str, Any]] = []
+        synced_by_office: dict[str, int] = {}
+        for nc in all_neis:
+            s_nm, off_c = db_names.get(nc, (VERIFIED_NEIS_NAMES.get(nc, nc), ""))
+            _, off_short = EDU_OFFICE_NAMES.get(off_c, (off_c, off_c or "-"))
+            m_cnt, m_max = meal_by_school.get(nc, (0, ""))
+            sc_cnt, sc_max = sched_by_school.get(nc, (0, ""))
+            if off_c:
+                synced_by_office[off_c] = synced_by_office.get(off_c, 0) + 1
+            collected_schools.append(
+                {
+                    "neis_code": nc,
+                    "school_name": s_nm,
+                    "atpt_code": off_c,
+                    "office_short": off_short,
+                    "meal_rows": m_cnt,
+                    "sched_rows": sc_cnt,
+                    "latest_date": m_max or sc_max or "",
+                }
+            )
+        collected_schools.sort(key=lambda x: (-x["meal_rows"], -x["sched_rows"], x["school_name"]))
+
+        # Regional coverage bars from dim_school_bridge
+        reg_map: dict[str, dict[str, Any]] = {}
+        for r in conn.execute(
+            "SELECT atpt_code, ju_org_nm, region_patched, meal_mode, is_meal_target, has_zero_staff_direct_flag FROM dim_school_bridge"
+        ).fetchall():
+            off_c = resolve_office_code(r[0], r[1], r[2])
+            if off_c not in reg_map:
+                _, off_short = EDU_OFFICE_NAMES.get(off_c, (off_c, off_c))
+                reg_map[off_c] = {
+                    "atpt_code": off_c,
+                    "office_short": off_short,
+                    "total": 0,
+                    "direct": 0,
+                    "consign": 0,
+                    "other_mode": 0,
+                    "neis_synced": synced_by_office.get(off_c, 0),
+                }
+            b = reg_map[off_c]
+            b["total"] += 1
+            mm = str(r[3] or "")
+            is_tgt = int(r[4] or 0) == 1
+            if not is_tgt:
+                b["other_mode"] += 1
+            elif "위탁" in mm:
+                b["consign"] += 1
+            elif "직영" in mm:
+                b["direct"] += 1
+            else:
+                b["other_mode"] += 1
+
+        office_coverage = sorted(reg_map.values(), key=lambda x: (-x["total"], x["office_short"]))
+        return {
+            "total_schools": total_schools,
+            "neis_schools": len(all_neis),
+            "meal_rows": meal_rows,
+            "sched_rows": sched_rows,
+            "latest_meal_date": str(latest_meal_date) if latest_meal_date else "",
+            "collected_schools": collected_schools,
+            "office_coverage": office_coverage,
+        }
+    finally:
+        conn.close()
+
+
+def get_demand_calendar_overview(db_path: str | None = None) -> dict[str, Any]:
+    return _load_demand_calendar_overview_cached(get_db_mtime(db_path), db_path)
+
+
+@_cache_data(ttl=600, max_entries=24)
+def _load_school_demand_heatmap_cached(
+    db_mtime: float,
+    neis_code: str = "ALL",
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Cached v2.5.0 Tab 3 meal-first heatmap (fact_meal_daily as Source of Truth + DISTINCT schedule events)."""
+    del db_mtime
+    import json as _json
+
+    conn = _open_readonly(db_path)
+    try:
+        nc = str(neis_code or "ALL").strip()
+        if nc and nc != "ALL":
+            m_rows = conn.execute(
+                """
+                SELECT meal_date, meal_code, mlsv_fgr, menu_clean, cal_kcal, orplc_clean, orplc_quality_flag
+                FROM fact_meal_daily
+                WHERE neis_code = ?
+                ORDER BY meal_date DESC, meal_code ASC
+                """,
+                (nc,),
+            ).fetchall()
+            s_rows = conn.execute(
+                """
+                SELECT aa_ymd, api_result_code, is_normal_school_day, event_names_json
+                FROM fact_schedule_daily
+                WHERE neis_code = ?
+                ORDER BY aa_ymd DESC
+                """,
+                (nc,),
+            ).fetchall()
+        else:
+            m_rows = conn.execute(
+                """
+                SELECT meal_date, meal_code, SUM(COALESCE(mlsv_fgr, 0)) AS mlsv_fgr,
+                       COUNT(*) AS school_cnt, AVG(cal_kcal) AS cal_kcal
+                FROM fact_meal_daily
+                GROUP BY meal_date, meal_code
+                ORDER BY meal_date DESC, meal_code ASC
+                """
+            ).fetchall()
+            s_rows = conn.execute(
+                """
+                SELECT aa_ymd, api_result_code, is_normal_school_day, event_names_json
+                FROM fact_schedule_daily
+                ORDER BY aa_ymd DESC
+                """
+            ).fetchall()
+
+        days: dict[str, dict[str, Any]] = {}
+        max_fgr = 0
+
+        for r in m_rows:
+            dt = str(r[0] or "").strip()
+            mc = str(r[1] or "").strip()
+            if not dt:
+                continue
+            if dt not in days:
+                days[dt] = {"date": dt, "meals": {}, "events": [], "is_normal": None, "api_codes": []}
+            fgr = int(r[2] or 0) if r[2] is not None else None
+            if fgr is not None and fgr > max_fgr:
+                max_fgr = fgr
+            if nc and nc != "ALL":
+                days[dt]["meals"][mc] = {
+                    "mlsv_fgr": fgr,
+                    "menu_clean": str(r[3] or "").strip(),
+                    "cal_kcal": float(r[4]) if r[4] is not None else None,
+                    "orplc_clean": str(r[5] or "").strip(),
+                    "orplc_flag": str(r[6] or "detailed"),
+                }
+            else:
+                days[dt]["meals"][mc] = {
+                    "mlsv_fgr": fgr,
+                    "menu_clean": f"수집 {int(r[3] or 0)}개교 합산",
+                    "cal_kcal": float(r[4]) if r[4] is not None else None,
+                    "orplc_clean": "",
+                    "orplc_flag": "aggregate",
+                }
+
+        for r in s_rows:
+            dt = str(r[0] or "").strip()
+            if not dt:
+                continue
+            if dt not in days:
+                days[dt] = {"date": dt, "meals": {}, "events": [], "is_normal": None, "api_codes": []}
+            api_c = str(r[1] or "").strip()
+            if api_c and api_c not in days[dt]["api_codes"]:
+                days[dt]["api_codes"].append(api_c)
+            is_n = int(r[2]) if r[2] is not None else 1
+            if days[dt]["is_normal"] is None:
+                days[dt]["is_normal"] = is_n
+            else:
+                days[dt]["is_normal"] = min(days[dt]["is_normal"], is_n)
+            try:
+                evs = _json.loads(r[3] or "[]")
+                for ev in evs:
+                    ev_s = str(ev).strip()
+                    if ev_s and ev_s not in days[dt]["events"]:
+                        days[dt]["events"].append(ev_s)
+            except Exception:
+                pass
+
+        sorted_dates = sorted(days.keys(), reverse=True)
+        return {
+            "neis_code": nc,
+            "dates": sorted_dates,
+            "days": days,
+            "max_fgr": max(1, max_fgr),
+        }
+    finally:
+        conn.close()
+
+
+def get_school_demand_heatmap(neis_code: str = "ALL", db_path: str | None = None) -> dict[str, Any]:
+    return _load_school_demand_heatmap_cached(get_db_mtime(db_path), str(neis_code or "ALL"), db_path)
+
+
+def _iso_week_start(ymd: str) -> str:
+    """Return YYYYMMDD of the Monday starting the ISO week containing ymd."""
+    from datetime import date, timedelta
+    s = str(ymd or "").strip()
+    if len(s) != 8 or not s.isdigit():
+        return ""
+    d = date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+    mon = d - timedelta(days=d.weekday())
+    return mon.strftime("%Y%m%d")
+
+
+def _format_week_label(mon_ymd: str) -> str:
+    from datetime import date, timedelta
+    if len(mon_ymd) != 8 or not mon_ymd.isdigit():
+        return mon_ymd
+    mon = date(int(mon_ymd[:4]), int(mon_ymd[4:6]), int(mon_ymd[6:8]))
+    sun = mon + timedelta(days=6)
+    week_of_month = ((mon.day - 1) // 7) + 1
+    return f"{mon.year}년 {mon.month}월 · {week_of_month}주차 ({mon.month:02d}.{mon.day:02d} ~ {sun.month:02d}.{sun.day:02d})"
+
+
+def _format_month_label(ym: str) -> str:
+    if len(ym) == 7 and ym[4] == "-":
+        return f"{int(ym[:4])}년 {int(ym[5:7])}월"
+    return ym
+
+
+@_cache_data(ttl=600, max_entries=16)
+def _load_t3_available_periods_cached(
+    db_mtime: float,
+    office: str = "ALL",
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Return real-data weeks & months ranked by NEIS richness (default = richest real week)."""
+    del db_mtime
+    conn = _open_readonly(db_path)
+    try:
+        off = str(office or "ALL").strip()
+        allowed_neis: set[str] | None = None
+        if off != "ALL":
+            allowed_neis = set()
+            for r in conn.execute(
+                "SELECT sd_schul_code, atpt_code, ju_org_nm, region_patched FROM dim_school_bridge WHERE sd_schul_code IS NOT NULL"
+            ).fetchall():
+                if resolve_office_code(r[1], r[2], r[3]) == off:
+                    allowed_neis.add(str(r[0]).strip())
+
+        week_stats: dict[str, list[int]] = {}  # mon_ymd -> [meal_rows, sched_rows]
+        month_stats: dict[str, list[int]] = {}  # YYYY-MM -> [meal_rows, sched_rows]
+
+        for r in conn.execute("SELECT neis_code, meal_date FROM fact_meal_daily").fetchall():
+            nc, dt = str(r[0] or "").strip(), str(r[1] or "").strip()
+            if allowed_neis is not None and nc not in allowed_neis:
+                continue
+            if len(dt) == 8 and dt.isdigit():
+                wk = _iso_week_start(dt)
+                ym = f"{dt[:4]}-{dt[4:6]}"
+                week_stats.setdefault(wk, [0, 0])[0] += 1
+                month_stats.setdefault(ym, [0, 0])[0] += 1
+
+        for r in conn.execute("SELECT neis_code, aa_ymd FROM fact_schedule_daily").fetchall():
+            nc, dt = str(r[0] or "").strip(), str(r[1] or "").strip()
+            if allowed_neis is not None and nc not in allowed_neis:
+                continue
+            if len(dt) == 8 and dt.isdigit():
+                wk = _iso_week_start(dt)
+                ym = f"{dt[:4]}-{dt[4:6]}"
+                week_stats.setdefault(wk, [0, 0])[1] += 1
+                month_stats.setdefault(ym, [0, 0])[1] += 1
+
+        weeks_sorted = sorted(week_stats.keys())
+        months_sorted = sorted(month_stats.keys())
+
+        default_week = ""
+        if week_stats:
+            default_week = max(
+                week_stats.keys(),
+                key=lambda k: (week_stats[k][0], week_stats[k][1], k),
+            )
+        default_month = ""
+        if month_stats:
+            default_month = max(
+                month_stats.keys(),
+                key=lambda k: (month_stats[k][0], month_stats[k][1], k),
+            )
+
+        return {
+            "weeks": weeks_sorted,
+            "week_stats": week_stats,
+            "default_week": default_week,
+            "months": months_sorted,
+            "month_stats": month_stats,
+            "default_month": default_month,
+        }
+    finally:
+        conn.close()
+
+
+def get_t3_available_periods(office: str = "ALL", db_path: str | None = None) -> dict[str, Any]:
+    return _load_t3_available_periods_cached(get_db_mtime(db_path), str(office or "ALL"), db_path)
+
+
+@_cache_data(ttl=600, max_entries=48)
+def _load_t3_mockup_bundle_cached(
+    db_mtime: float,
+    office: str = "ALL",
+    period_mode: str = "week",
+    anchor_date: str | None = None,
+    sort_by: str = "collect_rate",
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """v2.5.1 Tab 3 full real-DB bundle matching mockup 3.webp."""
+    del db_mtime
+    import calendar
+    import json as _json
+    from datetime import date, timedelta
+
+    off = str(office or "ALL").strip()
+    pmode = "month" if str(period_mode or "week") == "month" else "week"
+
+    conn = _open_readonly(db_path)
+    try:
+        # 1. Load dim_school_bridge scoped to office
+        school_rows = conn.execute(
+            """
+            SELECT schoolinfo_code, atpt_code, ju_org_nm, region_patched, sd_schul_code,
+                   school_name, school_level_code, meal_mode, is_meal_target
+            FROM dim_school_bridge
+            """
+        ).fetchall()
+
+        neis_to_school: dict[str, dict[str, Any]] = {}
+        scoped_schools: list[dict[str, Any]] = []
+        for r in school_rows:
+            off_c = resolve_office_code(r[1], r[2], r[3])
+            if off != "ALL" and off_c != off:
+                continue
+            nc = str(r[4] or "").strip()
+            sg = extract_sigungu_label(r[3])
+            _, off_short = EDU_OFFICE_NAMES.get(off_c, (off_c, off_c or "-"))
+            info = {
+                "schoolinfo_code": str(r[0] or ""),
+                "atpt_code": off_c,
+                "office_short": off_short,
+                "sigungu": sg,
+                "neis_code": nc,
+                "school_name": str(r[5] or ""),
+                "level": str(r[6] or ""),
+                "meal_mode": str(r[7] or ""),
+                "is_meal_target": int(r[8] or 0) == 1,
+            }
+            scoped_schools.append(info)
+            if nc:
+                neis_to_school[nc] = info
+
+        scoped_neis = set(neis_to_school.keys())
+
+        # 2. All-time NEIS sync per school (for KPI 2 & region synced count)
+        meal_dates_all: dict[str, int] = {}
+        sched_summary_by_neis: dict[str, list[int]] = {}  # nc -> [normal_days, off_days]
+        if scoped_neis:
+            for r in conn.execute("SELECT neis_code, COUNT(*) FROM fact_meal_daily GROUP BY neis_code").fetchall():
+                nc = str(r[0] or "").strip()
+                if nc in scoped_neis:
+                    meal_dates_all[nc] = int(r[1] or 0)
+            for r in conn.execute(
+                "SELECT neis_code, is_normal_school_day FROM fact_schedule_daily"
+            ).fetchall():
+                nc = str(r[0] or "").strip()
+                if nc not in scoped_neis:
+                    continue
+                bucket = sched_summary_by_neis.setdefault(nc, [0, 0])
+                if int(r[1] or 0) == 1:
+                    bucket[0] += 1
+                else:
+                    bucket[1] += 1
+
+        synced_neis = set(meal_dates_all.keys()) | set(sched_summary_by_neis.keys())
+
+        # 3. KPI 1, 2, 3 aggregates + regional 시·군·구 breakdown
+        total_schools = len(scoped_schools)
+        elem_cnt = sum(1 for s in scoped_schools if s["level"] == "02")
+        mid_cnt = sum(1 for s in scoped_schools if s["level"] == "03")
+        high_cnt = sum(1 for s in scoped_schools if s["level"] == "04")
+        direct_cnt = sum(1 for s in scoped_schools if s["is_meal_target"] and "직영" in s["meal_mode"])
+        consign_cnt = sum(1 for s in scoped_schools if s["is_meal_target"] and "위탁" in s["meal_mode"])
+        other_cnt = max(0, total_schools - direct_cnt - consign_cnt)
+        neis_cnt = sum(1 for s in scoped_schools if s["neis_code"] and s["neis_code"] in synced_neis)
+        pending_cnt = max(0, total_schools - neis_cnt)
+        direct_pct = round(direct_cnt * 100.0 / total_schools, 1) if total_schools > 0 else 0.0
+        consign_pct = round(consign_cnt * 100.0 / total_schools, 1) if total_schools > 0 else 0.0
+        neis_pct = round(neis_cnt * 100.0 / total_schools, 2) if total_schools > 0 else 0.0
+
+        reg_map: dict[tuple[str, str], dict[str, Any]] = {}
+        for s in scoped_schools:
+            key = (s["atpt_code"], s["sigungu"])
+            b = reg_map.get(key)
+            if b is None:
+                b = {
+                    "atpt_code": s["atpt_code"],
+                    "office_short": s["office_short"],
+                    "sigungu": s["sigungu"],
+                    "total": 0,
+                    "direct": 0,
+                    "consign": 0,
+                    "neis_synced": 0,
+                    "normal_days": 0,
+                    "off_days": 0,
+                }
+                reg_map[key] = b
+            b["total"] += 1
+            if s["is_meal_target"] and "직영" in s["meal_mode"]:
+                b["direct"] += 1
+            elif s["is_meal_target"] and "위탁" in s["meal_mode"]:
+                b["consign"] += 1
+            if s["neis_code"] and s["neis_code"] in synced_neis:
+                b["neis_synced"] += 1
+                nd, od = sched_summary_by_neis.get(s["neis_code"], [0, 0])
+                b["normal_days"] += nd
+                b["off_days"] += od
+
+        regions = []
+        for b in reg_map.values():
+            t = max(1, b["total"])
+            b["direct_pct"] = round(b["direct"] * 100.0 / t, 1)
+            b["consign_pct"] = round(b["consign"] * 100.0 / t, 1)
+            b["collect_rate"] = round(b["neis_synced"] * 100.0 / t, 2)
+            regions.append(b)
+
+        if sort_by == "school_count":
+            regions.sort(key=lambda x: (-x["total"], -x["neis_synced"], x["sigungu"]))
+        elif sort_by == "direct_pct":
+            regions.sort(key=lambda x: (-x["direct_pct"], -x["total"], x["sigungu"]))
+        else:
+            regions.sort(key=lambda x: (-x["collect_rate"], -x["neis_synced"], -x["total"], x["sigungu"]))
+
+        total_normal_days = sum(v[0] for v in sched_summary_by_neis.values())
+        total_off_days = sum(v[1] for v in sched_summary_by_neis.values())
+        total_meal_rows = sum(meal_dates_all.values())
+
+        # 4. Determine active calendar date window
+        anc = str(anchor_date or "").strip()
+        if pmode == "month":
+            if len(anc) == 7 and anc[4] == "-":
+                yr, mo = int(anc[:4]), int(anc[5:7])
+            elif len(anc) == 8 and anc.isdigit():
+                yr, mo = int(anc[:4]), int(anc[4:6])
+            else:
+                today = date.today()
+                yr, mo = today.year, today.month
+            last_day = calendar.monthrange(yr, mo)[1]
+            start_d = date(yr, mo, 1)
+            end_d = date(yr, mo, last_day)
+            period_key = f"{yr:04d}-{mo:02d}"
+            period_label = _format_month_label(period_key)
+        else:
+            if len(anc) == 8 and anc.isdigit():
+                d0 = date(int(anc[:4]), int(anc[4:6]), int(anc[6:8]))
+            else:
+                d0 = date.today()
+            start_d = d0 - timedelta(days=d0.weekday())
+            end_d = start_d + timedelta(days=6)
+            period_key = start_d.strftime("%Y%m%d")
+            period_label = _format_week_label(period_key)
+
+        date_list = [
+            (start_d + timedelta(days=i)).strftime("%Y%m%d")
+            for i in range((end_d - start_d).days + 1)
+        ]
+        s_ymd, e_ymd = date_list[0], date_list[-1]
+
+        # 5. Fetch real meal & schedule rows strictly inside [s_ymd, e_ymd]
+        cal_meals: dict[tuple[str, str], dict[str, Any]] = {}  # (ymd, level) -> {schools:set, b, l, d}
+        cal_sched: dict[tuple[str, str], dict[str, Any]] = {}  # (ymd, level) -> {normal:int, off:int}
+        events_seen: set[tuple[str, str, str]] = set()
+        events_list: list[dict[str, Any]] = []
+
+        if scoped_neis:
+            for r in conn.execute(
+                """
+                SELECT neis_code, meal_date, meal_code
+                FROM fact_meal_daily
+                WHERE meal_date >= ? AND meal_date <= ?
+                """,
+                (s_ymd, e_ymd),
+            ).fetchall():
+                nc, dt, mc = str(r[0] or "").strip(), str(r[1] or "").strip(), str(r[2] or "").strip()
+                sc_info = neis_to_school.get(nc)
+                if not sc_info:
+                    continue
+                lv = sc_info["level"]
+                if lv not in ("02", "03", "04"):
+                    continue
+                cell = cal_meals.setdefault((dt, lv), {"schools": set(), "b": 0, "l": 0, "d": 0})
+                cell["schools"].add(nc)
+                if mc == "1":
+                    cell["b"] += 1
+                elif mc == "2":
+                    cell["l"] += 1
+                elif mc == "3":
+                    cell["d"] += 1
+                # Also aggregate into "ALL" level for monthly grid
+                acell = cal_meals.setdefault((dt, "ALL"), {"schools": set(), "b": 0, "l": 0, "d": 0})
+                acell["schools"].add(nc)
+                if mc == "1":
+                    acell["b"] += 1
+                elif mc == "2":
+                    acell["l"] += 1
+                elif mc == "3":
+                    acell["d"] += 1
+
+            for r in conn.execute(
+                """
+                SELECT neis_code, aa_ymd, is_normal_school_day, event_names_json
+                FROM fact_schedule_daily
+                WHERE aa_ymd >= ? AND aa_ymd <= ?
+                ORDER BY aa_ymd ASC, neis_code ASC
+                """,
+                (s_ymd, e_ymd),
+            ).fetchall():
+                nc, dt = str(r[0] or "").strip(), str(r[1] or "").strip()
+                sc_info = neis_to_school.get(nc)
+                if not sc_info:
+                    continue
+                is_n = int(r[2]) if r[2] is not None else 1
+                lv = sc_info["level"]
+                if lv in ("02", "03", "04"):
+                    sc_b = cal_sched.setdefault((dt, lv), {"normal": 0, "off": 0})
+                    sc_b["normal" if is_n == 1 else "off"] += 1
+                asc_b = cal_sched.setdefault((dt, "ALL"), {"normal": 0, "off": 0})
+                asc_b["normal" if is_n == 1 else "off"] += 1
+
+                try:
+                    evs = _json.loads(r[3] or "[]")
+                    for ev in evs:
+                        ev_s = str(ev).strip()
+                        if not ev_s:
+                            continue
+                        sig = (dt, sc_info["school_name"], ev_s)
+                        if sig not in events_seen:
+                            events_seen.add(sig)
+                            events_list.append(
+                                {
+                                    "date": dt,
+                                    "school_name": sc_info["school_name"],
+                                    "office_short": sc_info["office_short"],
+                                    "event_name": ev_s,
+                                    "is_normal": is_n,
+                                }
+                            )
+                except Exception:
+                    pass
+
+        # Build structured matrix cells
+        def _cell_info(dt: str, lv: str, is_weekend: bool) -> dict[str, Any]:
+            m = cal_meals.get((dt, lv))
+            sc = cal_sched.get((dt, lv))
+            if m and m["schools"]:
+                return {
+                    "status": "normal",
+                    "school_cnt": len(m["schools"]),
+                    "b": m["b"] > 0,
+                    "l": m["l"] > 0,
+                    "d": m["d"] > 0,
+                }
+            if sc and sc["off"] > 0 and sc["normal"] == 0:
+                return {"status": "off", "school_cnt": sc["off"], "b": False, "l": False, "d": False}
+            if is_weekend:
+                return {"status": "weekend", "school_cnt": 0, "b": False, "l": False, "d": False}
+            if sc and sc["normal"] > 0:
+                return {"status": "normal_no_meal", "school_cnt": sc["normal"], "b": False, "l": False, "d": False}
+            return {"status": "missing", "school_cnt": 0, "b": False, "l": False, "d": False}
+
+        calendar_days: list[dict[str, Any]] = []
+        for dt in date_list:
+            d_obj = date(int(dt[:4]), int(dt[4:6]), int(dt[6:8]))
+            is_wk = d_obj.weekday() >= 5
+            calendar_days.append(
+                {
+                    "date": dt,
+                    "month": d_obj.month,
+                    "day": d_obj.day,
+                    "weekday": d_obj.weekday(),
+                    "is_weekend": is_wk,
+                    "levels": {
+                        "02": _cell_info(dt, "02", is_wk),
+                        "03": _cell_info(dt, "03", is_wk),
+                        "04": _cell_info(dt, "04", is_wk),
+                        "ALL": _cell_info(dt, "ALL", is_wk),
+                    },
+                }
+            )
+
+        return {
+            "office": off,
+            "period_mode": pmode,
+            "period_key": period_key,
+            "period_label": period_label,
+            "start_date": s_ymd,
+            "end_date": e_ymd,
+            "kpis": {
+                "total_schools": total_schools,
+                "elem_count": elem_cnt,
+                "mid_count": mid_cnt,
+                "high_count": high_cnt,
+                "direct_count": direct_cnt,
+                "consign_count": consign_cnt,
+                "other_count": other_cnt,
+                "direct_pct": direct_pct,
+                "consign_pct": consign_pct,
+                "neis_schools": neis_cnt,
+                "pending_schools": pending_cnt,
+                "neis_pct": neis_pct,
+                "normal_days": total_normal_days,
+                "off_days": total_off_days,
+                "meal_rows_total": total_meal_rows,
+            },
+            "regions": regions,
+            "calendar_days": calendar_days,
+            "events": events_list,
+        }
+    finally:
+        conn.close()
+
+
+def get_t3_mockup_bundle(
+    office: str = "ALL",
+    period_mode: str = "week",
+    anchor_date: str | None = None,
+    sort_by: str = "collect_rate",
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    return _load_t3_mockup_bundle_cached(
+        get_db_mtime(db_path),
+        str(office or "ALL"),
+        str(period_mode or "week"),
+        anchor_date,
+        str(sort_by or "collect_rate"),
+        db_path,
+    )

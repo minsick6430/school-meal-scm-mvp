@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.4.5</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.5.1</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -3119,3 +3119,635 @@ def build_fast10_detail_iframe_doc(
         f"<script>{js}</script></body></html>"
     )
     return doc, initial_height
+
+
+def _fmt_ymd_dot(ymd: str | None) -> str:
+    s = str(ymd or "").strip()
+    if len(s) == 8 and s.isdigit():
+        return f"{s[:4]}.{s[4:6]}.{s[6:8]}"
+    return s or "-"
+
+
+def render_t3_overview_card(overview: dict[str, Any]) -> None:
+    """v2.5.0 Tab 3 top white card: title + coverage pills + 4 real-DB mini KPIs."""
+    total_sc = int(overview.get("total_schools") or 0)
+    neis_sc = int(overview.get("neis_schools") or 0)
+    meal_r = int(overview.get("meal_rows") or 0)
+    sched_r = int(overview.get("sched_rows") or 0)
+    latest_dt = _fmt_ymd_dot(overview.get("latest_meal_date"))
+
+    render_html(
+        f"""
+        <div class="t3-card t3-overview-card">
+          <div class="t3-head-row">
+            <div>
+              <div class="t3-title-row">
+                <span class="t3-card-title">수요 캘린더</span>
+                <span class="scm-pill scm-pill-green">NEIS 실수집 {neis_sc:,}교</span>
+                <span class="t3-soft-pill">전국 {total_sc:,}교 기준</span>
+              </div>
+              <div class="t3-card-sub">시도·학교별 학사일정과 끼니별(조·중·석) 실제 식수·급식 유무 현황</div>
+            </div>
+          </div>
+          <div class="t3-kpi-grid">
+            <div class="t3-kpi-chip">
+              <div class="t3-kpi-lbl">NEIS 수집 학교</div>
+              <div class="t3-kpi-val">{neis_sc:,}<span class="t3-kpi-unit">교</span></div>
+            </div>
+            <div class="t3-kpi-chip">
+              <div class="t3-kpi-lbl">집계 식단 행(끼니별)</div>
+              <div class="t3-kpi-val">{meal_r:,}<span class="t3-kpi-unit">행</span></div>
+            </div>
+            <div class="t3-kpi-chip">
+              <div class="t3-kpi-lbl">학사일정 행</div>
+              <div class="t3-kpi-val">{sched_r:,}<span class="t3-kpi-unit">행</span></div>
+            </div>
+            <div class="t3-kpi-chip">
+              <div class="t3-kpi-lbl">최신 급식일</div>
+              <div class="t3-kpi-val t3-kpi-date">{html.escape(latest_dt)}</div>
+            </div>
+          </div>
+        </div>
+        """
+    )
+
+
+def render_t3_regional_coverage_card(
+    office_coverage: Sequence[dict[str, Any]],
+    max_rows: int = 12,
+) -> None:
+    """v2.5.0 Tab 3 left column: Warm Ivory stacked horizontal bars of regional school counts & mode share."""
+    rows = list(office_coverage)[:max_rows]
+    max_tot = max((int(r.get("total") or 0) for r in rows), default=1)
+    bar_rows = []
+    for r in rows:
+        tot = max(0, int(r.get("total") or 0))
+        d_cnt = max(0, int(r.get("direct") or 0))
+        c_cnt = max(0, int(r.get("consign") or 0))
+        o_cnt = max(0, int(r.get("other_mode") or 0))
+        synced = int(r.get("neis_synced") or 0)
+
+        w_tot = (tot * 100.0 / max_tot) if max_tot > 0 else 0.0
+        w_d = (d_cnt * 100.0 / tot) if tot > 0 else 0.0
+        w_c = (c_cnt * 100.0 / tot) if tot > 0 else 0.0
+        w_o = max(0.0, 100.0 - w_d - w_c) if o_cnt > 0 else 0.0
+
+        sync_badge = f'<span class="t3-sync-dot" title="NEIS 수집 {synced}교">{synced}</span>' if synced > 0 else ""
+        bar_rows.append(
+            f'<div class="t3-reg-row">'
+            f'<div class="t3-reg-lbl">{html.escape(str(r.get("office_short") or "-"))}{sync_badge}</div>'
+            f'<div class="t3-reg-track">'
+            f'<div class="t3-reg-bar" style="width:{w_tot:.1f}%;">'
+            f'<span class="t3-seg-d" style="width:{w_d:.1f}%;"></span>'
+            f'<span class="t3-seg-c" style="width:{w_c:.1f}%;"></span>'
+            f'<span class="t3-seg-o" style="width:{w_o:.1f}%;"></span>'
+            f'</div>'
+            f'</div>'
+            f'<div class="t3-reg-cnt">{tot:,}교</div>'
+            f'</div>'
+        )
+    empty_html = '<div class="t3-empty">권역 집계 데이터가 없습니다.</div>'
+    render_html(
+        f"""
+        <div class="t3-card t3-panel">
+          <div class="t3-panel-head">
+            <span class="t3-panel-title">권역별 커버리지 · 운영 현황</span>
+            <span class="t3-legend-inline">
+              <span class="t3-dot" style="background:{FOREST_GREEN};"></span>직영
+              <span class="t3-dot" style="background:{SAGE_GREEN};"></span>위탁
+              <span class="t3-dot" style="background:{BRONZE};"></span>기타
+            </span>
+          </div>
+          <div class="t3-reg-list">{"".join(bar_rows) if bar_rows else empty_html}</div>
+          <div class="t3-panel-note">숫자 배지는 현재 NEIS 실수집 완료 학교 수를 의미합니다.</div>
+        </div>
+        """
+    )
+
+
+def _heat_cell_html(meal_info: dict[str, Any] | None, max_fgr: int) -> str:
+    if not meal_info:
+        return '<td class="t3-hc"><span class="t3-cell-miss">미수집</span></td>'
+    fgr = meal_info.get("mlsv_fgr")
+    if fgr is None:
+        return '<td class="t3-hc"><span class="t3-cell-miss">미수집</span></td>'
+    ratio = min(1.0, max(0.0, float(fgr) / max(1.0, float(max_fgr))))
+    if fgr == 0:
+        bg, fg = "#F6F3EC", "#777268"
+    elif ratio < 0.35:
+        bg, fg = "#E7F0E9", "#245439"
+    elif ratio < 0.70:
+        bg, fg = "#BFD8C6", "#1D442D"
+    else:
+        bg, fg = "#2C6E49", "#FFFFFF"
+    kcal = meal_info.get("cal_kcal")
+    tip = f"식수 {int(fgr):,}명" + (f" · {kcal:.0f}kcal" if kcal else "")
+    return f'<td class="t3-hc"><span class="t3-heat-pill" style="background:{bg};color:{fg};" title="{html.escape(tip)}">{int(fgr):,}명</span></td>'
+
+
+def render_t3_heatmap_card(
+    heatmap_data: dict[str, Any],
+    school_label: str,
+    max_dates: int = 18,
+) -> None:
+    """v2.5.0 Tab 3 right column: meal-first heatmap (fact_meal_daily as Source of Truth)."""
+    dates = list(heatmap_data.get("dates") or [])[:max_dates]
+    days = heatmap_data.get("days") or {}
+    max_fgr = int(heatmap_data.get("max_fgr") or 1)
+
+    if not dates:
+        body_html = '<div class="t3-empty">아직 수집된 일별 식단·학사일정 데이터가 없습니다.</div>'
+    else:
+        trs = []
+        for dt in dates:
+            entry = days.get(dt) or {}
+            meals = entry.get("meals") or {}
+            evs = entry.get("events") or []
+            is_norm = entry.get("is_normal")
+            if evs:
+                ev_txt = ", ".join(evs[:2]) + (f" 외 {len(evs)-2}" if len(evs) > 2 else "")
+                ev_cls = "t3-ev-amber" if is_norm == 0 else "t3-ev-gray"
+                ev_html = f'<span class="t3-ev-badge {ev_cls}" title="{html.escape(", ".join(evs))}">{html.escape(ev_txt)}</span>'
+            elif is_norm == 1:
+                ev_html = '<span class="t3-ev-badge t3-ev-norm">정상수업</span>'
+            else:
+                ev_html = '<span class="t3-cell-miss">미수집</span>'
+
+            tot_fgr = sum(int(m.get("mlsv_fgr") or 0) for m in meals.values() if m and m.get("mlsv_fgr") is not None)
+            has_any_meal = bool(meals)
+            tot_html = f"{tot_fgr:,}명" if has_any_meal else "-"
+
+            trs.append(
+                f"<tr>"
+                f'<td class="t3-dt-cell">{html.escape(_fmt_ymd_dot(dt))}</td>'
+                f'<td class="t3-ev-cell">{ev_html}</td>'
+                f'{_heat_cell_html(meals.get("1"), max_fgr)}'
+                f'{_heat_cell_html(meals.get("2"), max_fgr)}'
+                f'{_heat_cell_html(meals.get("3"), max_fgr)}'
+                f'<td class="t3-sum-cell">{tot_html}</td>'
+                f"</tr>"
+            )
+        body_html = (
+            '<div class="t3-hm-wrap"><table class="t3-hm-table">'
+            '<thead><tr>'
+            '<th>일자</th>'
+            '<th>학사일정</th>'
+            '<th class="c">조식</th>'
+            '<th class="c">중식</th>'
+            '<th class="c">석식</th>'
+            '<th class="r">일 합계</th>'
+            '</tr></thead>'
+            f'<tbody>{"".join(trs)}</tbody>'
+            '</table></div>'
+        )
+
+    render_html(
+        f"""
+        <div class="t3-card t3-panel">
+          <div class="t3-panel-head">
+            <div class="t3-title-row">
+              <span class="t3-panel-title">주간·월간 수요 히트맵 캘린더</span>
+              <span class="t3-soft-pill">{html.escape(school_label)}</span>
+            </div>
+            <span class="t3-legend-inline">
+              <span class="t3-leg-box" style="background:#F1EFEA;border:1px solid #DDD6CA;"></span>미수집
+              <span class="t3-leg-box" style="background:#E7F0E9;"></span>소규모
+              <span class="t3-leg-box" style="background:#BFD8C6;"></span>중규모
+              <span class="t3-leg-box" style="background:#2C6E49;"></span>대규모
+            </span>
+          </div>
+          {body_html}
+          <div class="t3-panel-note">급식 유무 기준: <code>fact_meal_daily</code> · 미수집 기간은 0식과 혼동하지 않도록 별도 표기합니다.</div>
+        </div>
+        """
+    )
+
+
+def render_t3_day_detail_card(
+    date_key: str | None,
+    day_entry: dict[str, Any] | None,
+    school_label: str,
+) -> None:
+    """v2.5.0 Tab 3 bottom standalone white card: per-meal menu/kcal/fgr + DISTINCT schedule events."""
+    if not date_key or not day_entry:
+        render_html(
+            """
+            <div class="t3-card t3-detail-card">
+              <div class="t3-card-title">선택일 끼니별 식단 · 학사일정 상세</div>
+              <div class="t3-empty" style="padding:18px 0;">상단에서 NEIS 수집 학교와 날짜를 선택하면 끼니별 식단·식수·학사일정이 표시됩니다.</div>
+              <div class="t3-scope-note">수집 범위 안내: 현재 NEIS 일별 데이터는 검증 학교(verified6) 중심 실수집 데이터이며, 추후 경기도(J10) 등 시도별 배치 확장이 가능합니다.</div>
+            </div>
+            """
+        )
+        return
+
+    meals = day_entry.get("meals") or {}
+    events = day_entry.get("events") or []
+    is_norm = day_entry.get("is_normal")
+    api_codes = day_entry.get("api_codes") or []
+
+    if events:
+        ev_badges = " ".join(
+            f'<span class="t3-ev-badge {"t3-ev-amber" if is_norm == 0 else "t3-ev-gray"}">{html.escape(str(e))}</span>'
+            for e in events
+        )
+    elif is_norm == 1:
+        ev_badges = '<span class="t3-ev-badge t3-ev-norm">정상수업 (일정 없음)</span>'
+    else:
+        ev_badges = '<span class="t3-cell-miss">학사일정 미수집</span>'
+    api_tag = f'<span class="t3-soft-pill">{html.escape(", ".join(api_codes))}</span>' if api_codes else ""
+
+    meal_cols = []
+    for mc, label, accent in [("1", "조식", "#86A789"), ("2", "중식", "#2C6E49"), ("3", "석식", "#A67C52")]:
+        m = meals.get(mc)
+        if not m:
+            meal_cols.append(
+                f'<div class="t3-meal-box t3-meal-empty">'
+                f'<div class="t3-meal-head"><span class="t3-meal-dot" style="background:{accent};"></span>{label}</div>'
+                f'<div class="t3-meal-miss">미수집 · 미제공</div>'
+                f'</div>'
+            )
+            continue
+        fgr = m.get("mlsv_fgr")
+        kcal = m.get("cal_kcal")
+        menu_txt = str(m.get("menu_clean") or "-").strip()
+        orplc_txt = str(m.get("orplc_clean") or "").strip()
+        fgr_txt = f"{int(fgr):,}명" if fgr is not None else "-"
+        kcal_txt = f"{float(kcal):.0f} kcal" if kcal is not None else "-"
+        orplc_html = (
+            f'<div class="t3-meal-orplc"><span class="t3-orplc-lbl">원산지:</span> {html.escape(orplc_txt[:140])}{"…" if len(orplc_txt) > 140 else ""}</div>'
+            if orplc_txt
+            else ""
+        )
+        meal_cols.append(
+            f'<div class="t3-meal-box">'
+            f'<div class="t3-meal-head">'
+            f'<span class="t3-meal-title"><span class="t3-meal-dot" style="background:{accent};"></span>{label}</span>'
+            f'<span class="t3-meal-meta">{fgr_txt} · {kcal_txt}</span>'
+            f'</div>'
+            f'<div class="t3-meal-menu">{html.escape(menu_txt)}</div>'
+            f'{orplc_html}'
+            f'</div>'
+        )
+
+    render_html(
+        f"""
+        <div class="t3-card t3-detail-card">
+          <div class="t3-detail-head">
+            <div class="t3-title-row">
+              <span class="t3-card-title">{html.escape(_fmt_ymd_dot(date_key))} 끼니별 식단 · 학사일정 상세</span>
+              <span class="t3-soft-pill">{html.escape(school_label)}</span>
+              {api_tag}
+            </div>
+            <div class="t3-ev-strip">{ev_badges}</div>
+          </div>
+          <div class="t3-meal-grid">{"".join(meal_cols)}</div>
+          <div class="t3-scope-note">수집 범위 안내: 현재 NEIS 일별 데이터는 검증 학교(verified6) 중심 실수집 데이터이며, 추후 경기도(J10) 등 시도별 배치 확장이 가능합니다.</div>
+        </div>
+        """
+    )
+
+
+def build_t3_excel_bytes(
+    regions: Sequence[dict[str, Any]],
+    events: Sequence[dict[str, Any]],
+    period_label: str,
+    office_label: str,
+) -> tuple[bytes, str, str]:
+    """Generate on-demand Excel workbook for Tab 3 using openpyxl write_only=True."""
+    import io
+    try:
+        from openpyxl import Workbook
+        wb = Workbook(write_only=True)
+        ws1 = wb.create_sheet(title="시군구_급식수집현황")
+        ws1.append(["시도", "시·군·구", "학교수", "직영(교)", "직영(%)", "위탁(교)", "위탁(%)", "NEIS수집교", "수집률(%)", "정상일수", "휴업일수"])
+        for r in regions:
+            ws1.append([
+                r.get("office_short", "-"),
+                r.get("sigungu", "-"),
+                int(r.get("total") or 0),
+                int(r.get("direct") or 0),
+                float(r.get("direct_pct") or 0.0),
+                int(r.get("consign") or 0),
+                float(r.get("consign_pct") or 0.0),
+                int(r.get("neis_synced") or 0),
+                float(r.get("collect_rate") or 0.0),
+                int(r.get("normal_days") or 0),
+                int(r.get("off_days") or 0),
+            ])
+        ws2 = wb.create_sheet(title="주요_학사일정")
+        ws2.append(["기간", "시도필터", "일자", "시도", "학교명", "일정명", "정상수업여부"])
+        for ev in events:
+            ws2.append([
+                period_label,
+                office_label,
+                _fmt_ymd_dot(ev.get("date")),
+                ev.get("office_short", "-"),
+                ev.get("school_name", "-"),
+                ev.get("event_name", "-"),
+                "정상" if int(ev.get("is_normal") or 0) == 1 else "휴업·준비",
+            ])
+        buf = io.BytesIO()
+        wb.save(buf)
+        safe_off = office_label.replace(" ", "_")
+        return (
+            buf.getvalue(),
+            f"tab3_demand_calendar_{safe_off}.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    except Exception:
+        # CSV fallback
+        lines = ["시도,시군구,학교수,직영교,직영%,위탁교,위탁%,NEIS수집교,수집률%,정상일수,휴업일수"]
+        for r in regions:
+            lines.append(
+                f"{r.get('office_short','-')},{r.get('sigungu','-')},{int(r.get('total') or 0)},"
+                f"{int(r.get('direct') or 0)},{float(r.get('direct_pct') or 0.0)},"
+                f"{int(r.get('consign') or 0)},{float(r.get('consign_pct') or 0.0)},"
+                f"{int(r.get('neis_synced') or 0)},{float(r.get('collect_rate') or 0.0)},"
+                f"{int(r.get('normal_days') or 0)},{int(r.get('off_days') or 0)}"
+            )
+        return ("\ufeff" + "\n".join(lines)).encode("utf-8"), "tab3_demand_calendar.csv", "text/csv;charset=utf-8"
+
+
+def render_t3_v251_kpi_row(bundle: dict[str, Any], office_label: str) -> None:
+    """v2.5.1 Tab 3 Row 2: 3 equal Warm Ivory KPI cards matching mockup 3.webp."""
+    k = bundle.get("kpis") or {}
+    tot = int(k.get("total_schools") or 0)
+    el_c = int(k.get("elem_count") or 0)
+    mid_c = int(k.get("mid_count") or 0)
+    hi_c = int(k.get("high_count") or 0)
+    d_pct = float(k.get("direct_pct") or 0.0)
+    c_pct = float(k.get("consign_pct") or 0.0)
+    neis_cnt = int(k.get("neis_schools") or 0)
+    pend_cnt = int(k.get("pending_schools") or 0)
+    neis_pct = float(k.get("neis_pct") or 0.0)
+    norm_d = int(k.get("normal_days") or 0)
+    off_d = int(k.get("off_days") or 0)
+    meal_r = int(k.get("meal_rows_total") or 0)
+
+    svg_school = (
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8C877E" '
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M3 21h18"/><path d="M5 21V9l7-4 7 4v12"/>'
+        '<path d="M9 21v-5h6v5"/><path d="M9 11h.01"/><path d="M15 11h.01"/></svg>'
+    )
+    svg_db = (
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8C877E" '
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+        '<ellipse cx="12" cy="5" rx="8" ry="3"/>'
+        '<path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>'
+        '<path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>'
+    )
+    svg_cal = (
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8C877E" '
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="4" width="18" height="18" rx="2"/>'
+        '<line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>'
+        '<line x1="3" y1="10" x2="21" y2="10"/>'
+        '<path d="M9 15l2 2 4-4"/></svg>'
+    )
+
+    bar_w_d = min(100.0, max(0.0, d_pct))
+    bar_w_c = min(max(0.0, 100.0 - bar_w_d), max(0.0, c_pct))
+    neis_bar_w = min(100.0, max(0.0, neis_pct))
+    if neis_cnt > 0 and neis_bar_w < 1.5:
+        neis_bar_w = 1.5
+
+    render_html(
+        f"""
+        <div class="t3m-kpi-row">
+          <div class="t3m-kpi-card">
+            <div class="t3m-kpi-head">{svg_school}<span>선택 시도 학교 수</span></div>
+            <div class="t3m-kpi-num">{tot:,}<span class="t3m-kpi-unit">개교</span></div>
+            <div class="t3m-kpi-sub">{html.escape(office_label)} 전체 {tot:,}교 · 초 {el_c:,} · 중 {mid_c:,} · 고 {hi_c:,}</div>
+            <div class="t3m-kpi-bar"><span class="t3m-seg-d" style="width:{bar_w_d:.1f}%;"></span><span class="t3m-seg-c" style="width:{bar_w_c:.1f}%;"></span></div>
+            <div class="t3m-kpi-foot">
+              <span class="t3m-leg-item"><i class="t3m-dot" style="background:{FOREST_GREEN};"></i>직영 {d_pct:.1f}%</span>
+              <span class="t3m-leg-item"><i class="t3m-dot" style="background:{SAGE_GREEN};"></i>위탁 {c_pct:.1f}%</span>
+            </div>
+          </div>
+
+          <div class="t3m-kpi-card">
+            <div class="t3m-kpi-head">{svg_db}<span>NEIS 연동 완료율</span></div>
+            <div class="t3m-kpi-num t3m-kpi-green">{neis_pct:.2f}%</div>
+            <div class="t3m-kpi-sub">{neis_cnt:,} / {tot:,}교 수집 완료 (식단 {meal_r:,}행 적재)</div>
+            <div class="t3m-kpi-bar t3m-kpi-bar-mt"><span class="t3m-seg-d" style="width:{neis_bar_w:.1f}%;"></span></div>
+            <div class="t3m-kpi-foot"><span class="t3m-muted-txt">실시간 NEIS 수집 완료 기준</span></div>
+          </div>
+
+          <div class="t3m-kpi-card">
+            <div class="t3m-kpi-head">{svg_cal}<span>정상·휴업 일정 요약</span></div>
+            <div class="t3m-kpi-num t3m-kpi-num-sm">정상 {norm_d:,}일 · 휴업 {off_d:,}일</div>
+            <div class="t3m-kpi-sub">fact_schedule_daily 누적 실집계 (INFO-200 포함)</div>
+            <div class="t3m-kpi-foot" style="margin-top:10px;">
+              <span class="t3m-amber-pill"><i class="t3m-dot" style="background:#D8A85A;"></i>수집 대기 {pend_cnt:,}교</span>
+            </div>
+          </div>
+        </div>
+        """
+    )
+
+
+def render_t3_v251_region_rows(
+    regions: Sequence[dict[str, Any]],
+    max_rows: int = 12,
+) -> None:
+    """v2.5.1 Tab 3 Left panel compact list rows matching mockup 3.webp."""
+    shown = list(regions)[:max_rows]
+    if not shown:
+        render_html('<div class="t3m-empty">표시할 시·군·구 데이터가 없습니다.</div>')
+        return
+
+    row_htmls = []
+    for r in shown:
+        sg = str(r.get("sigungu") or "-")
+        off_s = str(r.get("office_short") or "")
+        tot = int(r.get("total") or 0)
+        d_pct = float(r.get("direct_pct") or 0.0)
+        c_pct = float(r.get("consign_pct") or 0.0)
+        synced = int(r.get("neis_synced") or 0)
+        nd = int(r.get("normal_days") or 0)
+        od = int(r.get("off_days") or 0)
+
+        w_d = min(100.0, max(0.0, d_pct))
+        w_c = min(max(0.0, 100.0 - w_d), max(0.0, c_pct))
+
+        if synced > 0:
+            pill = '<span class="t3m-st-pill t3m-st-ok">● 수집 완료</span>'
+            sched_txt = f"정상 {nd} / 휴업 {od}"
+        else:
+            pill = '<span class="t3m-st-pill t3m-st-wait">● 수집 대기</span>'
+            sched_txt = "-"
+
+        sg_title = f"{off_s} {sg}" if off_s and sg != off_s else sg
+        row_htmls.append(
+            f'<div class="t3m-reg-row">'
+            f'<div class="t3m-reg-name" title="{html.escape(sg_title)}">{html.escape(sg)}</div>'
+            f'<div class="t3m-reg-tot">{tot:,}개교</div>'
+            f'<div class="t3m-reg-mix">'
+            f'<span class="t3m-mix-txt">직영 {d_pct:.1f}%</span>'
+            f'<span class="t3m-mix-bar"><i class="t3m-seg-d" style="width:{w_d:.1f}%;"></i><i class="t3m-seg-c" style="width:{w_c:.1f}%;"></i></span>'
+            f'<span class="t3m-mix-txt t3m-mix-r">위탁 {c_pct:.1f}%</span>'
+            f'</div>'
+            f'<div class="t3m-reg-neis">NEIS {synced}/{tot}</div>'
+            f'<div class="t3m-reg-pill">{pill}</div>'
+            f'<div class="t3m-reg-sched">{sched_txt}</div>'
+            f'</div>'
+        )
+    render_html(f'<div class="t3m-reg-list">{"".join(row_htmls)}</div>')
+
+
+def _t3m_dots_html(b: bool, l: bool, d: bool) -> str:
+    def _d(on: bool, title: str) -> str:
+        cls = "t3m-mdot on" if on else "t3m-mdot"
+        return f'<span class="{cls}" title="{title}"></span>'
+    return f'<div class="t3m-mdots">{_d(b, "조식")}{_d(l, "중식")}{_d(d, "석식")}</div>'
+
+
+def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "week") -> None:
+    """v2.5.1 Tab 3 Right panel: weekly 7-day x 3-level matrix OR monthly grid + DISTINCT events."""
+    pmode = "month" if period_mode == "month" else "week"
+    days = bundle.get("calendar_days") or []
+    events = bundle.get("events") or []
+    p_label = str(bundle.get("period_label") or "")
+    title = "월간 학사·급식 교차 캘린더" if pmode == "month" else "주간 학사·급식 교차 캘린더"
+    sub = f"{p_label} 운영 현황 (fact_meal_daily 기준 급식 유무 & 조·중·석식)"
+    wk_names = ["월", "화", "수", "목", "금", "토", "일"]
+
+    if pmode == "week":
+        ths = ['<th class="t3m-lvl-col">구분 / 대상</th>']
+        for d in days[:7]:
+            wk_lbl = wk_names[int(d["weekday"])]
+            cls = "t3m-th-wk" if d["is_weekend"] else ""
+            ths.append(f'<th class="{cls}">{d["day"]} ({wk_lbl})</th>')
+
+        k = bundle.get("kpis") or {}
+        lv_defs = [
+            ("02", "초등학교", int(k.get("elem_count") or 0)),
+            ("03", "중학교", int(k.get("mid_count") or 0)),
+            ("04", "고등학교", int(k.get("high_count") or 0)),
+        ]
+        trs = []
+        for lv_code, lv_name, lv_tot in lv_defs:
+            tds = [
+                f'<td class="t3m-lvl-cell"><div class="t3m-lvl-nm">{lv_name}</div>'
+                f'<div class="t3m-lvl-sub">({lv_tot:,}교)</div></td>'
+            ]
+            for d in days[:7]:
+                cell = (d.get("levels") or {}).get(lv_code) or {}
+                st = cell.get("status", "missing")
+                cnt = int(cell.get("school_cnt") or 0)
+                if st == "normal":
+                    tds.append(
+                        f'<td class="t3m-cal-cell t3m-c-norm">'
+                        f'<div class="t3m-c-txt">{cnt}교 정상</div>'
+                        f'{_t3m_dots_html(bool(cell.get("b")), bool(cell.get("l")), bool(cell.get("d")))}'
+                        f'</td>'
+                    )
+                elif st == "off":
+                    tds.append(
+                        f'<td class="t3m-cal-cell t3m-c-off">'
+                        f'<div class="t3m-c-txt">휴업·준비</div>'
+                        f'{_t3m_dots_html(False, False, False)}'
+                        f'</td>'
+                    )
+                elif st == "normal_no_meal":
+                    tds.append(
+                        f'<td class="t3m-cal-cell t3m-c-noml">'
+                        f'<div class="t3m-c-txt">일정만({cnt})</div>'
+                        f'{_t3m_dots_html(False, False, False)}'
+                        f'</td>'
+                    )
+                elif st == "weekend":
+                    tds.append(
+                        '<td class="t3m-cal-cell t3m-c-wk">'
+                        '<div class="t3m-c-txt t3m-c-muted">주말 미운영</div>'
+                        '</td>'
+                    )
+                else:
+                    tds.append(
+                        '<td class="t3m-cal-cell t3m-c-miss">'
+                        '<div class="t3m-c-txt t3m-c-muted">미수집</div>'
+                        '</td>'
+                    )
+            trs.append(f"<tr>{''.join(tds)}</tr>")
+
+        matrix_html = (
+            '<div class="t3m-cal-wrap"><table class="t3m-cal-table">'
+            f'<thead><tr>{"".join(ths)}</tr></thead>'
+            f'<tbody>{"".join(trs)}</tbody>'
+            '</table></div>'
+        )
+    else:
+        # Monthly Mon-Sun grid
+        head_cells = "".join(f'<span>{w}</span>' for w in wk_names)
+        grid_cells = []
+        if days:
+            lead = int(days[0]["weekday"])
+            for _ in range(lead):
+                grid_cells.append('<div class="t3m-m-cell t3m-m-pad"></div>')
+            for d in days:
+                cell = (d.get("levels") or {}).get("ALL") or {}
+                st = cell.get("status", "missing")
+                cnt = int(cell.get("school_cnt") or 0)
+                if st == "normal":
+                    badge = f'<div class="t3m-m-badge norm">{cnt}교 정상</div>{_t3m_dots_html(bool(cell.get("b")), bool(cell.get("l")), bool(cell.get("d")))}'
+                    c_cls = "t3m-m-cell t3m-c-norm"
+                elif st == "off":
+                    badge = '<div class="t3m-m-badge off">휴업·준비</div>'
+                    c_cls = "t3m-m-cell t3m-c-off"
+                elif st == "normal_no_meal":
+                    badge = f'<div class="t3m-m-badge miss">일정 {cnt}교</div>'
+                    c_cls = "t3m-m-cell t3m-c-noml"
+                elif st == "weekend":
+                    badge = '<div class="t3m-m-badge wk">주말</div>'
+                    c_cls = "t3m-m-cell t3m-c-wk"
+                else:
+                    badge = '<div class="t3m-m-badge miss">미수집</div>'
+                    c_cls = "t3m-m-cell t3m-c-miss"
+                grid_cells.append(f'<div class="{c_cls}"><div class="t3m-m-day">{d["day"]}</div>{badge}</div>')
+        matrix_html = (
+            '<div class="t3m-m-grid-wrap">'
+            f'<div class="t3m-m-head">{head_cells}</div>'
+            f'<div class="t3m-m-grid">{"".join(grid_cells)}</div>'
+            '</div>'
+        )
+
+    if events:
+        ev_rows = []
+        for ev in events[:10]:
+            dt_s = _fmt_ymd_dot(ev.get("date"))
+            dt_short = dt_s[5:] if len(dt_s) >= 10 else dt_s
+            ev_rows.append(
+                f'<div class="t3m-ev-row">'
+                f'<span class="t3m-ev-sc">{html.escape(str(ev.get("school_name") or "-"))}</span>'
+                f'<span class="t3m-ev-desc">{html.escape(dt_short)} · {html.escape(str(ev.get("event_name") or "-"))}</span>'
+                f'</div>'
+            )
+        ev_html = "".join(ev_rows)
+    else:
+        ev_html = '<div class="t3m-ev-empty">해당 기간에 등록된 NEIS 주요 학사 일정이 없습니다. (미수집 또는 정상수업)</div>'
+
+    render_html(
+        f"""
+        <div class="t3m-card t3m-cal-card">
+          <div class="t3m-panel-head">
+            <div>
+              <div class="t3m-panel-title">{title}</div>
+              <div class="t3m-panel-sub">{html.escape(sub)}</div>
+            </div>
+            <div class="t3m-cal-legend">
+              <span><i class="t3m-dot" style="background:{FOREST_GREEN};"></i>정상급식</span>
+              <span><i class="t3m-dot" style="background:#D8A85A;"></i>휴업·준비</span>
+              <span><i class="t3m-dot" style="background:#B8B3A9;"></i>미운영</span>
+              <span class="t3m-leg-dots">조·중·석 ○ ○ ●</span>
+            </div>
+          </div>
+          {matrix_html}
+          <div class="t3m-ev-box">
+            <div class="t3m-ev-title">주요 학사 일정 요약 <span class="t3m-ev-cnt">(DISTINCT {len(events)}건)</span></div>
+            {ev_html}
+          </div>
+        </div>
+        """
+    )

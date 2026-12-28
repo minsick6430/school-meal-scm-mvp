@@ -2877,5 +2877,788 @@ GLOBAL_CSS = f"""
     white-space: nowrap !important;
   }}
 
+  /* ===== v2.5.0 Tab 3 (수요 캘린더) Warm Ivory Unified Design (20/15/14/13px) ===== */
+  .t3-card {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5E0D5 !important;
+    border-radius: 14px !important;
+    padding: 1.05rem 1.35rem !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+    margin-bottom: 14px !important;
+  }}
+  .t3-overview-card {{
+    padding-bottom: 1.05rem !important;
+  }}
+  .t3-panel {{
+    height: 100% !important;
+    margin-bottom: 0 !important;
+  }}
+  .t3-detail-card {{
+    margin-top: 16px !important;
+    margin-bottom: 6px !important;
+  }}
+  .t3-title-row {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }}
+  .t3-card-title {{
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: {SLATE_TEXT};
+    letter-spacing: -0.02em;
+  }}
+  .t3-card-sub {{
+    font-size: 13.5px !important;
+    color: #777268;
+    margin-top: 3px;
+  }}
+  .t3-soft-pill {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #F1EFEA;
+    color: #5E5A52;
+    font-size: 13px !important;
+    font-weight: 500;
+    white-space: nowrap;
+  }}
+  .t3-kpi-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }}
+  .t3-kpi-chip {{
+    background: #F6F3EC;
+    border-radius: 10px;
+    padding: 11px 14px;
+  }}
+  .t3-kpi-lbl {{
+    font-size: 13px !important;
+    font-weight: 500;
+    color: #6E695F;
+    margin-bottom: 4px;
+  }}
+  .t3-kpi-val {{
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: {SLATE_TEXT};
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }}
+  .t3-kpi-unit {{
+    font-size: 14px !important;
+    font-weight: 600;
+    color: #5E5A52;
+    margin-left: 2px;
+  }}
+  .t3-kpi-date {{
+    font-size: 18px !important;
+  }}
+  .t3-panel-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid #EFECE5;
+  }}
+  .t3-panel-title {{
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: {SLATE_TEXT};
+  }}
+  .t3-legend-inline {{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px !important;
+    color: #5E5A52;
+    white-space: nowrap;
+  }}
+  .t3-dot {{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: -3px;
+  }}
+  .t3-leg-box {{
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    margin-right: -3px;
+  }}
+  .t3-reg-list {{
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }}
+  .t3-reg-row {{
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) 62px;
+    align-items: center;
+    gap: 8px;
+  }}
+  .t3-reg-lbl {{
+    font-size: 14px !important;
+    font-weight: 600;
+    color: {SLATE_TEXT};
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }}
+  .t3-sync-dot {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #2C6E49;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }}
+  .t3-reg-track {{
+    width: 100%;
+    height: 18px;
+    background: #F6F3EC;
+    border-radius: 5px;
+    overflow: hidden;
+  }}
+  .t3-reg-bar {{
+    display: flex;
+    height: 100%;
+    border-radius: 5px;
+    overflow: hidden;
+  }}
+  .t3-seg-d {{ background: {FOREST_GREEN}; height: 100%; }}
+  .t3-seg-c {{ background: {SAGE_GREEN}; height: 100%; }}
+  .t3-seg-o {{ background: {BRONZE}; height: 100%; }}
+  .t3-reg-cnt {{
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #4E5550;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+  .t3-hm-wrap {{
+    border: 1px solid #E5DFD3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #FFFFFF;
+  }}
+  table.t3-hm-table {{
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+  }}
+  table.t3-hm-table thead th {{
+    background: #FAF8F4;
+    color: #5E5A52;
+    font-size: 14px !important;
+    font-weight: 700;
+    padding: 9px 10px;
+    border-bottom: 1px solid #E5DFD3;
+    text-align: left;
+    white-space: nowrap;
+  }}
+  table.t3-hm-table thead th.c {{ text-align: center; }}
+  table.t3-hm-table thead th.r {{ text-align: right; }}
+  table.t3-hm-table tbody td {{
+    padding: 8px 10px;
+    border-bottom: 1px solid #EFECE5;
+    font-size: 14px !important;
+    vertical-align: middle;
+  }}
+  table.t3-hm-table tbody tr:last-child td {{ border-bottom: none; }}
+  .t3-dt-cell {{
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: {SLATE_TEXT};
+    white-space: nowrap;
+  }}
+  .t3-ev-cell {{ max-width: 170px; }}
+  .t3-hc {{ text-align: center; white-space: nowrap; }}
+  .t3-sum-cell {{
+    text-align: right;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: {SLATE_TEXT};
+    white-space: nowrap;
+  }}
+  .t3-heat-pill {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 68px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 13px !important;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t3-cell-miss {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #F1EFEA;
+    color: #8A857B;
+    font-size: 13px !important;
+    font-weight: 500;
+  }}
+  .t3-ev-badge {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 13px !important;
+    font-weight: 600;
+    white-space: nowrap;
+  }}
+  .t3-ev-norm {{ background: #E8F2EB; color: #2C6E49; }}
+  .t3-ev-amber {{ background: #F5ECD9; color: #8A5B0A; }}
+  .t3-ev-gray {{ background: #EFECE5; color: #5E5A52; }}
+  .t3-panel-note {{
+    margin-top: 10px;
+    font-size: 13px !important;
+    color: #777268;
+  }}
+  .t3-detail-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #EFECE5;
+  }}
+  .t3-ev-strip {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+  .t3-meal-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }}
+  .t3-meal-box {{
+    background: #F6F3EC;
+    border-radius: 10px;
+    padding: 12px 14px;
+    min-width: 0;
+  }}
+  .t3-meal-empty {{
+    background: #FAF8F4;
+    border: 1px dashed #DDD6CA;
+  }}
+  .t3-meal-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }}
+  .t3-meal-title {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+  }}
+  .t3-meal-dot {{
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }}
+  .t3-meal-meta {{
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #4E5550;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t3-meal-menu {{
+    font-size: 14px !important;
+    color: {SLATE_TEXT};
+    line-height: 1.5;
+    word-break: keep-all;
+  }}
+  .t3-meal-orplc {{
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid #E5DFD3;
+    font-size: 13px !important;
+    color: #6E695F;
+    line-height: 1.4;
+  }}
+  .t3-orplc-lbl {{ font-weight: 600; color: #5E5A52; }}
+  .t3-meal-miss {{
+    font-size: 14px !important;
+    color: #8A857B;
+    padding: 10px 0;
+  }}
+  .t3-empty {{
+    text-align: center;
+    font-size: 14px !important;
+    color: {MUTED_TEXT};
+    padding: 20px 0;
+  }}
+  .t3-scope-note {{
+    margin-top: 12px;
+    padding-top: 9px;
+    border-top: 1px solid #EFECE5;
+    font-size: 13px !important;
+    color: #777268;
+  }}
+
+
+  /* =========================================================================
+     v2.5.1 Tab 3 (수요 캘린더) Mockup 3.webp 1:1 Layout (20/15/14/13px)
+     ========================================================================= */
+  .st-key-t3m_filter_card {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 14px !important;
+    padding: 0.7rem 1.05rem !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+    margin-bottom: 12px !important;
+  }}
+  .st-key-t3m_filter_card [data-testid="stButton"] button {{
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 9px !important;
+    border-radius: 7px !important;
+    border: 1px solid #E3DDD2 !important;
+    background: #FFFFFF !important;
+    color: #4B463F !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+    box-shadow: none !important;
+  }}
+  .st-key-t3m_filter_card [data-testid="stButton"] button[kind="primary"] {{
+    background: {FOREST_GREEN} !important;
+    border-color: {FOREST_GREEN} !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+  }}
+  .t3m-filter-lbl {{
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    color: {SLATE_TEXT};
+    white-space: nowrap;
+    padding-top: 4px;
+  }}
+  .t3m-period-lbl {{
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    color: {SLATE_TEXT};
+    text-align: center;
+    white-space: nowrap;
+    padding: 4px 4px 0 4px;
+    font-variant-numeric: tabular-nums;
+  }}
+
+  /* Row 2: 3 equal KPI cards */
+  .t3m-kpi-row {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+  }}
+  .t3m-kpi-card {{
+    background: #FFFFFF;
+    border: 1px solid #E5DFD3;
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+  }}
+  .t3m-kpi-head {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: {SLATE_TEXT};
+    margin-bottom: 6px;
+  }}
+  .t3m-kpi-num {{
+    font-size: 28px !important;
+    font-weight: 700 !important;
+    color: {SLATE_TEXT};
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t3m-kpi-num-sm {{
+    font-size: 24px !important;
+  }}
+  .t3m-kpi-green {{
+    color: {FOREST_GREEN} !important;
+  }}
+  .t3m-kpi-unit {{
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #4E4A42;
+    margin-left: 3px;
+  }}
+  .t3m-kpi-sub {{
+    font-size: 13px !important;
+    color: #6E695F;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .t3m-kpi-bar {{
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #EFECE5;
+    overflow: hidden;
+    display: flex;
+    margin-top: 10px;
+  }}
+  .t3m-kpi-bar-mt {{ margin-top: 12px; }}
+  .t3m-seg-d {{ background: {FOREST_GREEN}; display: block; height: 100%; }}
+  .t3m-seg-c {{ background: {SAGE_GREEN}; display: block; height: 100%; }}
+  .t3m-kpi-foot {{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 13px !important;
+    color: #4E4A42;
+  }}
+  .t3m-leg-item {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }}
+  .t3m-dot {{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }}
+  .t3m-muted-txt {{
+    font-size: 13px !important;
+    color: #777268;
+  }}
+  .t3m-amber-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #FDF4E3;
+    border: 1px solid #F0DCB4;
+    color: #8A5B0A;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 13px !important;
+    font-weight: 600;
+  }}
+
+  /* Row 3: Left & Right white cards */
+  .st-key-t3m_left_card, .t3m-card {{
+    background: #FFFFFF !important;
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 14px !important;
+    padding: 1rem 1.2rem !important;
+    box-shadow: 0 2px 10px rgba(40, 36, 28, 0.04) !important;
+  }}
+  .t3m-panel-head {{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }}
+  .t3m-panel-title {{
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: {SLATE_TEXT};
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }}
+  .t3m-panel-sub {{
+    font-size: 13px !important;
+    color: #777268;
+    margin-top: 3px;
+  }}
+  .t3m-cnt-badge {{
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: #F4F1EA;
+    border: 1px solid #E5DFD3;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #4E4A42;
+    white-space: nowrap;
+  }}
+
+  /* Left Panel Compact Region Rows */
+  .t3m-reg-list {{
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid #EFECE5;
+  }}
+  .t3m-reg-row {{
+    display: grid;
+    grid-template-columns: 76px 54px minmax(145px, 1fr) 74px 80px 88px;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 2px;
+    border-bottom: 1px solid #F3F0E9;
+    font-size: 13px !important;
+  }}
+  .t3m-reg-name {{
+    font-size: 14px !important;
+    font-weight: 600;
+    color: {SLATE_TEXT};
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .t3m-reg-tot {{
+    text-align: right;
+    color: #4E4A42;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+  .t3m-reg-mix {{
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }}
+  .t3m-mix-txt {{
+    font-size: 12px !important;
+    color: #5E5A52;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }}
+  .t3m-mix-bar {{
+    flex: 1;
+    height: 7px;
+    border-radius: 999px;
+    background: #EFECE5;
+    overflow: hidden;
+    display: flex;
+    min-width: 30px;
+  }}
+  .t3m-mix-bar i {{ display: block; height: 100%; }}
+  .t3m-reg-neis {{
+    text-align: center;
+    font-size: 12.5px !important;
+    color: #5E5A52;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+  .t3m-reg-pill {{ display: flex; justify-content: center; }}
+  .t3m-st-pill {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px !important;
+    font-weight: 600;
+    white-space: nowrap;
+  }}
+  .t3m-st-ok {{ background: #E7F0E9; color: {FOREST_GREEN}; border: 1px solid #C2DEC9; }}
+  .t3m-st-wait {{ background: #F5F2EC; color: #777268; border: 1px solid #DDD6CA; }}
+  .t3m-reg-sched {{
+    text-align: right;
+    font-size: 12.5px !important;
+    color: #5E5A52;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+
+  /* Right Panel Calendar Matrix */
+  .t3m-cal-legend {{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px !important;
+    color: #5E5A52;
+    background: #FAF8F4;
+    border: 1px solid #EFECE5;
+    border-radius: 8px;
+    padding: 4px 10px;
+  }}
+  .t3m-cal-legend > span {{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }}
+  .t3m-leg-dots {{
+    padding-left: 6px;
+    border-left: 1px solid #E3DDD2;
+    color: #6E695F;
+  }}
+  .t3m-cal-wrap {{
+    width: 100%;
+    border: 1px solid #E5DFD3;
+    border-radius: 10px;
+    overflow-x: auto;
+    background: #FFFFFF;
+  }}
+  table.t3m-cal-table {{
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin: 0;
+  }}
+  table.t3m-cal-table thead th {{
+    background: #FAF8F4;
+    color: #5E5A52;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    padding: 9px 4px;
+    border-bottom: 1px solid #E5DFD3;
+    border-right: 1px solid #EFECE5;
+    white-space: nowrap;
+  }}
+  table.t3m-cal-table thead th:last-child {{ border-right: none; }}
+  table.t3m-cal-table thead th.t3m-th-wk {{ color: #8A857B; }}
+  table.t3m-cal-table thead th.t3m-lvl-col {{ width: 82px; }}
+  table.t3m-cal-table tbody td {{
+    border-bottom: 1px solid #EFECE5;
+    border-right: 1px solid #EFECE5;
+    vertical-align: middle;
+    text-align: center;
+    padding: 10px 4px;
+  }}
+  table.t3m-cal-table tbody td:last-child {{ border-right: none; }}
+  table.t3m-cal-table tbody tr:last-child td {{ border-bottom: none; }}
+  .t3m-lvl-cell {{ background: #FAF8F4; }}
+  .t3m-lvl-nm {{ font-size: 13.5px !important; font-weight: 700; color: {SLATE_TEXT}; }}
+  .t3m-lvl-sub {{ font-size: 12px !important; color: #777268; margin-top: 2px; }}
+  .t3m-c-norm {{ background: #EAF3EC; }}
+  .t3m-c-off {{ background: #FBF1DF; }}
+  .t3m-c-noml {{ background: #F6F4EF; }}
+  .t3m-c-wk {{ background: #F7F5F1; }}
+  .t3m-c-miss {{ background: #FAFAFA; }}
+  .t3m-c-txt {{ font-size: 12.5px !important; font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; }}
+  .t3m-c-muted {{ color: #908B82; font-weight: 500; }}
+  .t3m-mdots {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 5px;
+  }}
+  .t3m-mdot {{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid #B6B1A8;
+    background: transparent;
+    display: inline-block;
+  }}
+  .t3m-mdot.on {{
+    background: {FOREST_GREEN};
+    border-color: {FOREST_GREEN};
+  }}
+
+  /* Monthly grid */
+  .t3m-m-grid-wrap {{
+    border: 1px solid #E5DFD3;
+    border-radius: 10px;
+    overflow: hidden;
+  }}
+  .t3m-m-head {{
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    background: #FAF8F4;
+    border-bottom: 1px solid #E5DFD3;
+  }}
+  .t3m-m-head span {{
+    padding: 7px 4px;
+    font-size: 13px !important;
+    font-weight: 700;
+    color: #5E5A52;
+    text-align: center;
+    list-style: none;
+  }}
+  .t3m-m-grid {{
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+    background: #EFECE5;
+  }}
+  .t3m-m-cell {{
+    min-height: 60px;
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+  }}
+  .t3m-m-pad {{ background: #FAF9F6; }}
+  .t3m-m-day {{ font-size: 12.5px !important; font-weight: 700; color: {SLATE_TEXT}; }}
+  .t3m-m-badge {{ font-size: 11px !important; font-weight: 600; color: #5E5A52; white-space: nowrap; }}
+  .t3m-m-badge.norm {{ color: {FOREST_GREEN}; }}
+  .t3m-m-badge.off {{ color: #8A5B0A; }}
+  .t3m-m-badge.wk, .t3m-m-badge.miss {{ color: #9A958C; font-weight: 500; }}
+
+  /* Event summary below calendar */
+  .t3m-ev-box {{
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #EFECE5;
+  }}
+  .t3m-ev-title {{
+    font-size: 14px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    margin-bottom: 6px;
+  }}
+  .t3m-ev-cnt {{
+    font-size: 13px !important;
+    font-weight: 500;
+    color: #777268;
+  }}
+  .t3m-ev-row {{
+    display: grid;
+    grid-template-columns: 115px minmax(0, 1fr);
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid #F5F2EC;
+    font-size: 13.5px !important;
+  }}
+  .t3m-ev-row:last-child {{ border-bottom: none; }}
+  .t3m-ev-sc {{ font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .t3m-ev-desc {{ color: #4E4A42; }}
+  .t3m-ev-empty {{ font-size: 13px !important; color: #777268; padding: 6px 0; }}
+  .t3m-empty {{ text-align: center; font-size: 14px !important; color: {MUTED_TEXT}; padding: 18px 0; }}
+
 </style>
 """
