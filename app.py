@@ -33,6 +33,7 @@ from data_access.queries import (
     get_t3_available_periods,
     get_t3_mockup_bundle,
     get_footer_metadata,
+    get_period_selector_meta,
     get_g1_excess_summary,
     get_guardrail_counts,
     get_meal_rows,
@@ -59,6 +60,7 @@ from data_access.queries import (
 from ui.components import (
     render_callout,
     render_footer_strip,
+    render_period_selector_bar,
     render_guardrail_card,
     render_impact_cards,
     render_kpi_grid,
@@ -180,6 +182,9 @@ regional_rows = get_regional_summary(DB_PATH)
 guardrails = get_guardrail_counts(DB_PATH)
 g1_summary = get_g1_excess_summary(DB_PATH)
 footer_meta = get_footer_metadata(DB_PATH)
+period_meta = get_period_selector_meta(DB_PATH)
+if 'selected_ym' not in st.session_state:
+    st.session_state['selected_ym'] = period_meta.get('default_ym') or '2025-12'
 
 render_top_bar(
     title="전국 학교급식 SCM 컨트롤타워",
@@ -734,9 +739,24 @@ with tab3:
             st.session_state["t3m_mode"] = new_mode
             st.session_state.pop("t3_xl_ready_sig", None)
 
+        def _t3m_on_ym_change(_new_ym: str) -> None:
+            st.session_state.pop("t3m_anchor_week", None)
+            st.session_state.pop("t3m_anchor_month", None)
+            st.session_state.pop("t3_xl_ready_sig", None)
+
+        t3m_selected_ym = render_period_selector_bar(
+            period_meta,
+            key_prefix="t3",
+            on_change_cb=_t3m_on_ym_change,
+        )
+
         t3m_cur_off = st.session_state["t3m_office"]
         t3m_cur_mode = st.session_state["t3m_mode"]
-        t3m_periods = get_t3_available_periods(t3m_cur_off, DB_PATH)
+        t3m_periods = get_t3_available_periods(
+            t3m_cur_off,
+            DB_PATH,
+            selected_ym=t3m_selected_ym,
+        )
 
         t3m_weeks = t3m_periods.get("weeks") or []
         t3m_months = t3m_periods.get("months") or []
@@ -760,6 +780,7 @@ with tab3:
             anchor_date=t3m_anchor or None,
             sort_by=st.session_state.get("t3m_sort", "collect_rate"),
             db_path=DB_PATH,
+            selected_ym=t3m_selected_ym,
         )
         t3m_off_label = t3m_office_label_map.get(t3m_cur_off, "전체")
         if t3m_off_label == "전체":
@@ -941,6 +962,14 @@ with tab3:
 # Tab 4: 식단·원가 분석 (v2.6.0 Mockup 4.webp Layout — 100% Real DB)
 # ---------------------------------------------------------------------------
 with tab4:
+    def _t4_on_ym_change(_new_ym: str) -> None:
+        st.session_state["t4_origin_page"] = 1
+
+    t4_selected_ym = render_period_selector_bar(
+        period_meta,
+        key_prefix="t4",
+        on_change_cb=_t4_on_ym_change,
+    )
     t4_settlement = get_t4_settlement_bundle(DB_PATH)
     reg_budget_rows = get_regional_per_student_budget(DB_PATH)
 
@@ -953,8 +982,8 @@ with tab4:
 
     # Bottom Row — Full-Width Single White Card (ORPLC_INFO audit & pagination)
     with st.container(border=True, key="t4m_origin_card"):
-        t4_summary = get_t4_origin_summary(DB_PATH)
-        render_t4_origin_kpis_and_bar(t4_summary)
+        t4_summary = get_t4_origin_summary(DB_PATH, selected_ym=t4_selected_ym)
+        render_t4_origin_kpis_and_bar(t4_summary, selected_ym=t4_selected_ym)
 
         fc1, fc2, fc3, fc4 = st.columns([1.4, 1.0, 1.8, 0.8], gap="small")
         with fc1:
@@ -990,7 +1019,7 @@ with tab4:
             )
 
         # Reset page to 1 when filters change
-        t4_filter_sig = f"{t4_origin_opt}|{t4_level_opt}|{t4_kw.strip()}|{t4_page_size}"
+        t4_filter_sig = f"{t4_selected_ym}|{t4_origin_opt}|{t4_level_opt}|{t4_kw.strip()}|{t4_page_size}"
         if st.session_state.get("t4_last_filter_sig") != t4_filter_sig:
             st.session_state["t4_last_filter_sig"] = t4_filter_sig
             st.session_state["t4_origin_page"] = 1
@@ -1003,6 +1032,7 @@ with tab4:
             page=t4_cur_page,
             page_size=int(t4_page_size),
             db_path=DB_PATH,
+            selected_ym=t4_selected_ym,
         )
         t4_cur_page = int(t4_page_data["page"])
         t4_total_pages = int(t4_page_data["total_pages"])
@@ -1035,8 +1065,12 @@ with tab5:
     _st_frag_t5 = getattr(st, "fragment", None) or getattr(st, "experimental_fragment", None)
 
     def _render_tab5_interactive() -> None:
-        t5_bundle = get_t5_quality_bundle(DB_PATH)
-        render_t5_kpi_row(t5_bundle)
+        t5_selected_ym = render_period_selector_bar(
+            period_meta,
+            key_prefix="t5",
+        )
+        t5_bundle = get_t5_quality_bundle(DB_PATH, selected_ym=t5_selected_ym)
+        render_t5_kpi_row(t5_bundle, selected_ym=t5_selected_ym)
 
         gr = t5_bundle.get("guardrails") or {}
         g1_eok = int(gr.get("g1_excess_eok") or 0)

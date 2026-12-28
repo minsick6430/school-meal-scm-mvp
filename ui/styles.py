@@ -4674,5 +4674,134 @@ GLOBAL_CSS = f"""
     border-color: #CFC6B6 !important;
   }}
 
+  /* ======================================================================
+   * v2.9.0 Global Year × Month Period Selector (기준 기간)
+   * ====================================================================== */
+  .st-key-t3_ym_bar,
+  .st-key-t4_ym_bar,
+  .st-key-t5_ym_bar {{
+    background: #FFFFFF !important;
+    border: 1px solid #E6DFD3 !important;
+    border-radius: 12px !important;
+    padding: 0.42rem 0.9rem !important;
+    box-shadow: 0 1px 4px rgba(42, 38, 32, 0.04) !important;
+    margin-bottom: 10px !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stHorizontalBlock"],
+  .st-key-t4_ym_bar [data-testid="stHorizontalBlock"],
+  .st-key-t5_ym_bar [data-testid="stHorizontalBlock"] {{
+    align-items: center !important;
+    gap: 0.45rem !important;
+  }}
+  .ym-bar-lbl {{
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #6D665B !important;
+    white-space: nowrap !important;
+    line-height: 30px !important;
+    letter-spacing: -0.01em !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stButton"] button,
+  .st-key-t4_ym_bar [data-testid="stButton"] button,
+  .st-key-t5_ym_bar [data-testid="stButton"] button {{
+    height: 29px !important;
+    min-height: 29px !important;
+    padding: 0 12px !important;
+    border-radius: 999px !important;
+    border: 1px solid #E3DDD2 !important;
+    background: #F4F0E8 !important;
+    color: #5C564C !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    box-shadow: none !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stButton"] button:hover,
+  .st-key-t4_ym_bar [data-testid="stButton"] button:hover,
+  .st-key-t5_ym_bar [data-testid="stButton"] button:hover {{
+    border-color: #CFC6B6 !important;
+    color: #2D2A26 !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stButton"] button[kind="primary"],
+  .st-key-t4_ym_bar [data-testid="stButton"] button[kind="primary"],
+  .st-key-t5_ym_bar [data-testid="stButton"] button[kind="primary"] {{
+    background: #2C6E49 !important;
+    border-color: #2C6E49 !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stSelectbox"] > div > div,
+  .st-key-t4_ym_bar [data-testid="stSelectbox"] > div > div,
+  .st-key-t5_ym_bar [data-testid="stSelectbox"] > div > div {{
+    min-height: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+    border: 1px solid #E3DDD2 !important;
+    background: #FAF8F4 !important;
+    font-size: 13px !important;
+    color: #2D2A26 !important;
+  }}
+  .ym-status-wrap {{
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    min-height: 30px;
+  }}
+  .ym-status-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }}
+  .ym-status-pill.complete {{
+    background: #EEF5EF;
+    color: #2C6E49;
+    border: 1px solid #CFE2D2;
+  }}
+  .ym-status-pill.partial {{
+    background: #FBF4E6;
+    color: #9A6B20;
+    border: 1px solid #EAD6B0;
+  }}
+  .ym-status-dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }}
+  .ym-status-pill.complete .ym-status-dot {{
+    background: #2C6E49;
+  }}
+  .ym-status-pill.partial .ym-status-dot {{
+    background: #C7933E;
+  }}
+  .ym-period-chip {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #F4F0E8;
+    border: 1px solid #E6DFD3;
+    color: #5C564C;
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-left: 8px;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+  }}
+  @media (max-width: 900px) {{
+    .ym-status-wrap {{
+      justify-content: flex-start;
+      margin-top: 2px;
+    }}
+  }}
+
 </style>
 """

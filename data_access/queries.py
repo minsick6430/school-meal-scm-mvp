@@ -1743,7 +1743,7 @@ def _load_school_demand_heatmap_cached(
             api_c = str(r[1] or "").strip()
             if api_c and api_c not in days[dt]["api_codes"]:
                 days[dt]["api_codes"].append(api_c)
-            is_n = int(r[2]) if r[2] is not None else 1
+            is_n = int(r[2]) if (r[2] is not None and r[2] == r[2]) else 1
             if days[dt]["is_normal"] is None:
                 days[dt]["is_normal"] = is_n
             else:
@@ -1802,24 +1802,302 @@ def _format_month_label(ym: str) -> str:
 _T3_MEM_CACHE: dict[tuple[str, float], dict[str, Any]] = {}
 
 
-def _get_t3_snapshot(db_path: str | None = None) -> dict[str, Any]:
-    mtime = get_db_mtime(db_path)
-    return _load_t3_snapshot_cached(mtime, db_path)
+
+# ---------------------------------------------------------------------------
+# v2.9.0 Global Year × Month Period Selector & Parquet Partition Helpers
+# ---------------------------------------------------------------------------
+
+def get_manifest_mtime(data_dir: Path | str | None = None) -> float:
+    """Return mtime of data/manifest.json (0.0 if absent)."""
+    from data_access.parquet_store import DEFAULT_DATA_DIR, _manifest_path
+
+    mp = _manifest_path(data_dir or DEFAULT_DATA_DIR)
+    try:
+        return float(mp.stat().st_mtime) if mp.exists() else 0.0
+    except OSError:
+        return 0.0
 
 
-@_cache_data(ttl=600, max_entries=4)
-def _load_t3_snapshot_cached(
-    db_mtime: float,
+def _parquet_pair_mtime(
+    selected_ym: str | None,
+    data_dir: Path | str | None = None,
+) -> tuple[float, float]:
+    if not selected_ym:
+        return (0.0, 0.0)
+    from data_access.parquet_store import (
+        DEFAULT_DATA_DIR,
+        _meals_path,
+        _schedules_path,
+        normalize_year_month,
+    )
+
+    try:
+        ym = normalize_year_month(selected_ym)
+    except ValueError:
+        return (0.0, 0.0)
+    d = data_dir or DEFAULT_DATA_DIR
+    m_p = _meals_path(ym, d)
+    s_p = _schedules_path(ym, d)
+    try:
+        m_mt = float(m_p.stat().st_mtime) if m_p.exists() else 0.0
+    except OSError:
+        m_mt = 0.0
+    try:
+        s_mt = float(s_p.stat().st_mtime) if s_p.exists() else 0.0
+    except OSError:
+        s_mt = 0.0
+    return (m_mt, s_mt)
+
+
+def get_period_selector_meta(
     db_path: str | None = None,
+    data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Single-pass cached snapshot of all Tab 3 data per db_mtime.
+    """Build year/month selector options & per-month collection stats from manifest.json (with SQLite fallback)."""
+    from data_access.parquet_store import DEFAULT_DATA_DIR, load_manifest
+
+    d = data_dir or DEFAULT_DATA_DIR
+    manifest = load_manifest(d)
+    raw_parts = manifest.get("partitions") or {}
+    m_list = sorted({str(m).strip() for m in (manifest.get("months") or []) if m and len(str(m).strip()) == 7})
+
+    partitions: dict[str, dict[str, Any]] = {}
+    source = "manifest"
+    if m_list:
+        for ym in m_list:
+            rec = raw_parts.get(ym) or {}
+            offices = rec.get("offices") or {}
+            # Count unique valid NEIS education offices present in this month
+            valid_offices = [
+                k for k, v in offices.items()
+                if str(k).strip().upper() not in ("", "UNK", "NONE")
+                and (int((v or {}).get("meal_rows") or 0) > 0 or int((v or {}).get("sched_rows") or 0) > 0)
+            ]
+            off_cnt = len(valid_offices)
+            partitions[ym] = {
+                "meal_rows": int(rec.get("meal_rows") or 0),
+                "meal_schools": int(rec.get("meal_schools") or 0),
+                "sched_rows": int(rec.get("sched_rows") or 0),
+                "sched_schools": int(rec.get("sched_schools") or 0),
+                "offices_count": off_cnt,
+                "is_complete": off_cnt >= 17,
+                "updated_at": str(rec.get("updated_at") or ""),
+                "source": "parquet",
+            }
+    else:
+        source = "sqlite"
+        conn = _open_readonly(db_path)
+        try:
+            ym_map: dict[str, dict[str, Any]] = {}
+            for (ym, m_rows, m_sc, off_cnt) in conn.execute(
+                """
+                SELECT SUBSTR(meal_date, 1, 4) || '-' || SUBSTR(meal_date, 5, 2) AS ym,
+                       COUNT(*),
+                       COUNT(DISTINCT neis_code),
+                       COUNT(DISTINCT NULLIF(TRIM(atpt_code), ''))
+                FROM fact_meal_daily
+                WHERE LENGTH(meal_date) >= 6
+                GROUP BY ym
+                """
+            ).fetchall():
+                if ym and len(str(ym)) == 7:
+                    ym_map[str(ym)] = {
+                        "meal_rows": int(m_rows or 0),
+                        "meal_schools": int(m_sc or 0),
+                        "sched_rows": 0,
+                        "sched_schools": 0,
+                        "offices_count": int(off_cnt or 0),
+                        "is_complete": int(off_cnt or 0) >= 17,
+                        "updated_at": "",
+                        "source": "sqlite",
+                    }
+            for (ym, s_rows, s_sc, off_cnt) in conn.execute(
+                """
+                SELECT SUBSTR(aa_ymd, 1, 4) || '-' || SUBSTR(aa_ymd, 5, 2) AS ym,
+                       COUNT(*),
+                       COUNT(DISTINCT neis_code),
+                       COUNT(DISTINCT NULLIF(TRIM(atpt_code), ''))
+                FROM fact_schedule_daily
+                WHERE LENGTH(aa_ymd) >= 6
+                GROUP BY ym
+                """
+            ).fetchall():
+                if ym and len(str(ym)) == 7:
+                    rec = ym_map.setdefault(
+                        str(ym),
+                        {
+                            "meal_rows": 0,
+                            "meal_schools": 0,
+                            "sched_rows": 0,
+                            "sched_schools": 0,
+                            "offices_count": 0,
+                            "is_complete": False,
+                            "updated_at": "",
+                            "source": "sqlite",
+                        },
+                    )
+                    rec["sched_rows"] = int(s_rows or 0)
+                    rec["sched_schools"] = int(s_sc or 0)
+                    rec["offices_count"] = max(int(rec["offices_count"]), int(off_cnt or 0))
+                    rec["is_complete"] = rec["offices_count"] >= 17
+            m_list = sorted(ym_map.keys())
+            partitions = {k: ym_map[k] for k in m_list}
+        finally:
+            conn.close()
+
+    months_by_year: dict[str, list[str]] = {}
+    for ym in m_list:
+        yr = ym[:4]
+        months_by_year.setdefault(yr, []).append(ym)
+    years = sorted(months_by_year.keys())
+    if "2025-12" in m_list:
+        default_ym = "2025-12"
+    elif m_list:
+        default_ym = m_list[-1]
+    else:
+        default_ym = "2025-12"
+
+    return {
+        "months": m_list,
+        "years": years,
+        "months_by_year": months_by_year,
+        "partitions": partitions,
+        "default_ym": default_ym,
+        "source": source,
+    }
+
+
+def _load_meals_rows_for_period(
+    selected_ym: str | None,
+    columns: list[str],
+    db_path: str | None = None,
+    data_dir: Path | str | None = None,
+) -> tuple[list[tuple[Any, ...]], str]:
+    """Read meal rows from monthly Parquet if available & valid, else fall back to SQLite."""
+    from data_access.parquet_store import DEFAULT_DATA_DIR, _meals_path, normalize_year_month, read_meals_month
+
+    ym_norm: str | None = None
+    if selected_ym:
+        try:
+            ym_norm = normalize_year_month(selected_ym)
+        except ValueError:
+            ym_norm = None
+
+    if ym_norm:
+        mp = _meals_path(ym_norm, data_dir or DEFAULT_DATA_DIR)
+        if mp.exists():
+            try:
+                df = read_meals_month(ym_norm, data_dir=data_dir or DEFAULT_DATA_DIR, columns=columns)
+                if not df.empty:
+                    # Keep deterministic order for Tab 4 pagination when meal_date is requested
+                    if "meal_date" in df.columns and "neis_code" in df.columns and "meal_code" in df.columns:
+                        df = df.sort_values(
+                            by=["meal_date", "neis_code", "meal_code"],
+                            ascending=[False, True, True],
+                            kind="mergesort",
+                        )
+                    rows = list(df[columns].itertuples(index=False, name=None))
+                    return rows, "parquet"
+                return [], "parquet"
+            except Exception:
+                # Corrupt/unreadable Parquet: seamless fallback to SQLite
+                pass
+
+    conn = _open_readonly(db_path)
+    try:
+        meal_cols = _get_table_columns(conn, "fact_meal_daily")
+        exprs = [c if c in meal_cols else f"NULL AS {c}" for c in columns]
+        params: tuple[Any, ...] = ()
+        where_sql = ""
+        if ym_norm:
+            ym_prefix = ym_norm.replace("-", "")
+            where_sql = "WHERE meal_date LIKE ?"
+            params = (f"{ym_prefix}%",)
+        order_sql = ""
+        if "meal_date" in columns and "neis_code" in columns and "meal_code" in columns:
+            order_sql = "ORDER BY meal_date DESC, neis_code ASC, meal_code ASC"
+        sql = f"SELECT {', '.join(exprs)} FROM fact_meal_daily {where_sql} {order_sql}"
+        rows = [tuple(r) for r in conn.execute(sql, params).fetchall()]
+        return rows, "sqlite"
+    finally:
+        conn.close()
+
+
+def _load_schedule_rows_for_period(
+    selected_ym: str | None,
+    columns: list[str],
+    db_path: str | None = None,
+    data_dir: Path | str | None = None,
+) -> tuple[list[tuple[Any, ...]], str]:
+    """Read schedule rows from monthly Parquet if available & valid, else fall back to SQLite."""
+    from data_access.parquet_store import DEFAULT_DATA_DIR, _schedules_path, normalize_year_month, read_schedules_month
+
+    ym_norm: str | None = None
+    if selected_ym:
+        try:
+            ym_norm = normalize_year_month(selected_ym)
+        except ValueError:
+            ym_norm = None
+
+    if ym_norm:
+        sp = _schedules_path(ym_norm, data_dir or DEFAULT_DATA_DIR)
+        if sp.exists():
+            try:
+                df = read_schedules_month(ym_norm, data_dir=data_dir or DEFAULT_DATA_DIR, columns=columns)
+                if not df.empty:
+                    rows = list(df[columns].itertuples(index=False, name=None))
+                    return rows, "parquet"
+                return [], "parquet"
+            except Exception:
+                # Corrupt/unreadable Parquet: seamless fallback to SQLite
+                pass
+
+    conn = _open_readonly(db_path)
+    try:
+        sched_cols = _get_table_columns(conn, "fact_schedule_daily")
+        exprs = [c if c in sched_cols else f"NULL AS {c}" for c in columns]
+        params: tuple[Any, ...] = ()
+        where_sql = ""
+        if ym_norm:
+            ym_prefix = ym_norm.replace("-", "")
+            where_sql = "WHERE aa_ymd LIKE ?"
+            params = (f"{ym_prefix}%",)
+        sql = f"SELECT {', '.join(exprs)} FROM fact_schedule_daily {where_sql}"
+        rows = [tuple(r) for r in conn.execute(sql, params).fetchall()]
+        return rows, "sqlite"
+    finally:
+        conn.close()
+
+
+def _get_t3_snapshot(
+    db_path: str | None = None,
+    selected_ym: str | None = None,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    manifest_mtime = get_manifest_mtime(data_dir)
+    mtime = get_db_mtime(db_path)
+    ym_key = str(selected_ym or "").strip()
+    dd_key = str(data_dir or "")
+    return _load_t3_snapshot_cached(manifest_mtime, mtime, ym_key, db_path, dd_key or None)
+
+
+@_cache_data(ttl=600, max_entries=8)
+def _load_t3_snapshot_cached(
+    manifest_mtime: float,
+    db_mtime: float,
+    selected_ym: str = "",
+    db_path: str | None = None,
+    data_dir: str | None = None,
+) -> dict[str, Any]:
+    """Single-pass cached snapshot of all Tab 3 data per (manifest_mtime, db_mtime, selected_ym).
 
     Switching any of the 18 office chips, weeks/months, or sort options reads
     directly from this in-memory snapshot with ZERO SQL queries.
     """
     import json as _json
 
-    cache_key = (str(db_path or ""), float(db_mtime))
+    ym_val = str(selected_ym or "").strip() or None
+    cache_key = (str(db_path or ""), str(data_dir or ""), float(manifest_mtime), float(db_mtime), ym_val or "")
     cached_mem = _T3_MEM_CACHE.get(cache_key)
     if cached_mem is not None:
         return cached_mem
@@ -1924,7 +2202,10 @@ def _load_t3_snapshot_cached(
         # Temporary school sets for calendar cell distinct counts
         cal_meal_sets: dict[str, dict[tuple[str, str], list[Any]]] = {"ALL": {}}
 
-        for r in conn.execute("SELECT neis_code, meal_date, meal_code FROM fact_meal_daily"):
+        t3_meal_rows, t3_meal_src = _load_meals_rows_for_period(
+            ym_val, ["neis_code", "meal_date", "meal_code"], db_path=db_path, data_dir=data_dir
+        )
+        for r in t3_meal_rows:
             nc = str(r[0] or "").strip()
             dt = str(r[1] or "").strip()
             mc = str(r[2] or "").strip()
@@ -1981,9 +2262,10 @@ def _load_t3_snapshot_cached(
         events_seen_by_off: dict[str, set[tuple[str, str, str]]] = {"ALL": set()}
         events_by_off_ymd: dict[str, dict[str, list[dict[str, Any]]]] = {"ALL": {}}
 
-        for r in conn.execute(
-            "SELECT neis_code, aa_ymd, is_normal_school_day, event_names_json FROM fact_schedule_daily"
-        ):
+        t3_sched_rows, t3_sched_src = _load_schedule_rows_for_period(
+            ym_val, ["neis_code", "aa_ymd", "is_normal_school_day", "event_names_json"], db_path=db_path, data_dir=data_dir
+        )
+        for r in t3_sched_rows:
             nc = str(r[0] or "").strip()
             dt = str(r[1] or "").strip()
             is_n = int(r[2]) if r[2] is not None else 1
@@ -2015,7 +2297,7 @@ def _load_t3_snapshot_cached(
                 ym = f"{dt[:4]}-{dt[4:6]}"
 
             evs_parsed: list[str] = []
-            if ev_raw and ev_raw != "[]":
+            if ev_raw and isinstance(ev_raw, str) and ev_raw != "[]":
                 try:
                     raw_list = _json.loads(ev_raw)
                     for ev in raw_list:
@@ -2159,6 +2441,9 @@ def _load_t3_snapshot_cached(
             "cal_meals": cal_meals_compact,
             "cal_sched": cal_sched_by_off,
             "events_by_off_ymd": events_by_off_ymd,
+            "selected_ym": ym_val or "",
+            "meal_source": t3_meal_src,
+            "sched_source": t3_sched_src,
         }
         # Keep at most 2 snapshots in fallback memory cache
         if len(_T3_MEM_CACHE) >= 2:
@@ -2169,8 +2454,13 @@ def _load_t3_snapshot_cached(
         conn.close()
 
 
-def get_t3_available_periods(office: str = "ALL", db_path: str | None = None) -> dict[str, Any]:
-    snap = _get_t3_snapshot(db_path)
+def get_t3_available_periods(
+    office: str = "ALL",
+    db_path: str | None = None,
+    selected_ym: str | None = None,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    snap = _get_t3_snapshot(db_path, selected_ym=selected_ym, data_dir=data_dir)
     off = str(office or "ALL").strip()
     p = snap["periods_by_off"].get(off)
     if p is None:
@@ -2310,8 +2600,10 @@ def get_t3_mockup_bundle(
     anchor_date: str | None = None,
     sort_by: str = "collect_rate",
     db_path: str | None = None,
+    selected_ym: str | None = None,
+    data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    snap = _get_t3_snapshot(db_path)
+    snap = _get_t3_snapshot(db_path, selected_ym=selected_ym, data_dir=data_dir)
     return _build_t3_bundle_from_snapshot(
         snap,
         office=str(office or "ALL"),
@@ -2495,14 +2787,17 @@ def get_t4_settlement_bundle(db_path: str | None = None) -> dict[str, Any]:
 
 @_cache_data(ttl=300, max_entries=8)
 def _load_t4_meal_origin_index_cached(
+    manifest_mtime: float,
     db_mtime: float,
+    selected_ym: str = "",
     db_path: str | None = None,
+    data_dir: str | None = None,
 ) -> dict[str, Any]:
-    """Fast single-pass cached index of fact_meal_daily for 20k-50k+ rows."""
-    _ = db_mtime
+    """Fast single-pass cached index of meal origin rows per (manifest_mtime, db_mtime, selected_ym)."""
+    _ = (manifest_mtime, db_mtime)
+    ym_val = str(selected_ym or "").strip() or None
     conn = _open_readonly(db_path)
     try:
-        meal_cols = _get_table_columns(conn, "fact_meal_daily")
         bridge_rows = conn.execute(
             """
             SELECT sd_schul_code, school_name, school_level_code, school_level_name
@@ -2517,30 +2812,22 @@ def _load_t4_meal_origin_index_cached(
             lc = str(br[2] or "").strip()
             ln = LEVEL_LABELS.get(lc, str(br[3] or lc or "기타"))
             school_meta[code] = (nm, lc, ln)
+    finally:
+        conn.close()
 
-        has_orplc_clean = "orplc_clean" in meal_cols
-        has_orplc_raw = "orplc_raw" in meal_cols
-        has_orplc_flag = "orplc_quality_flag" in meal_cols
-        has_kcal = "cal_kcal" in meal_cols
-        has_fgr = "mlsv_fgr" in meal_cols
-
-        sel_cols = [
-            "neis_code",
-            "meal_date",
-            "meal_code",
-            "menu_clean",
-            "orplc_clean" if has_orplc_clean else "'' AS orplc_clean",
-            "orplc_raw" if has_orplc_raw else "'' AS orplc_raw",
-            "orplc_quality_flag" if has_orplc_flag else "'' AS orplc_quality_flag",
-            "cal_kcal" if has_kcal else "NULL AS cal_kcal",
-            "mlsv_fgr" if has_fgr else "NULL AS mlsv_fgr",
-        ]
-        sql = f"""
-            SELECT {", ".join(sel_cols)}
-            FROM fact_meal_daily
-            ORDER BY meal_date DESC, neis_code ASC, meal_code ASC
-        """
-        cur = conn.execute(sql)
+    t4_cols = [
+        "neis_code",
+        "meal_date",
+        "meal_code",
+        "menu_clean",
+        "orplc_clean",
+        "orplc_raw",
+        "orplc_quality_flag",
+        "cal_kcal",
+        "mlsv_fgr",
+    ]
+    cur, data_src = _load_meals_rows_for_period(ym_val, t4_cols, db_path=db_path, data_dir=data_dir)
+    try:
 
         orplc_memo: dict[str, str] = {}
         counts = {"국내산": 0, "혼합": 0, "수입산": 0, "미표기": 0}
@@ -2555,13 +2842,13 @@ def _load_t4_meal_origin_index_cached(
             neis_code = str(row[0] or "").strip()
             meal_date = str(row[1] or "").strip()
             meal_code = str(row[2] or "").strip()
-            menu_clean = str(row[3] or "").strip()
-            orplc_clean = str(row[4] or "").strip()
-            orplc_raw = str(row[5] or "").strip()
+            menu_clean = "" if (row[3] is None or row[3] != row[3]) else str(row[3]).strip()
+            orplc_clean = "" if (row[4] is None or row[4] != row[4]) else str(row[4]).strip()
+            orplc_raw = "" if (row[5] is None or row[5] != row[5]) else str(row[5]).strip()
             orplc_text = orplc_clean or orplc_raw
-            orplc_flag = str(row[6] or "").strip()
-            cal_kcal = row[7]
-            mlsv_fgr = row[8]
+            orplc_flag = "" if (row[6] is None or row[6] != row[6]) else str(row[6]).strip()
+            cal_kcal = None if (row[7] is None or row[7] != row[7]) else row[7]
+            mlsv_fgr = None if (row[8] is None or row[8] != row[8]) else row[8]
 
             comp = orplc_memo.get(orplc_text)
             if comp is None:
@@ -2610,15 +2897,27 @@ def _load_t4_meal_origin_index_cached(
             "import_pct": _pct_share(counts["수입산"], total),
             "missing_pct": _pct_share(counts["미표기"], total),
             "all_domestic_template_count": template_count,
+            "selected_ym": ym_val or "",
+            "source": data_src,
         }
         return {"summary": summary, "items": items}
     finally:
-        conn.close()
+        pass
 
 
-def get_t4_origin_summary(db_path: str | None = None) -> dict[str, Any]:
+def get_t4_origin_summary(
+    db_path: str | None = None,
+    selected_ym: str | None = None,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
     """Tab 4 Bottom KPI summary: ORPLC_INFO origin composition counts & shares."""
-    idx = _load_t4_meal_origin_index_cached(get_db_mtime(db_path), db_path)
+    idx = _load_t4_meal_origin_index_cached(
+        get_manifest_mtime(data_dir),
+        get_db_mtime(db_path),
+        str(selected_ym or "").strip(),
+        db_path,
+        str(data_dir or "") or None,
+    )
     return dict(idx["summary"])
 
 
@@ -2629,9 +2928,17 @@ def query_t4_meal_origin_page(
     page: int = 1,
     page_size: int = 15,
     db_path: str | None = None,
+    selected_ym: str | None = None,
+    data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Fast filtered & paginated slice from cached fact_meal_daily origin index."""
-    idx = _load_t4_meal_origin_index_cached(get_db_mtime(db_path), db_path)
+    """Fast filtered & paginated slice from cached meal origin index."""
+    idx = _load_t4_meal_origin_index_cached(
+        get_manifest_mtime(data_dir),
+        get_db_mtime(db_path),
+        str(selected_ym or "").strip(),
+        db_path,
+        str(data_dir or "") or None,
+    )
     items: list[tuple[Any, ...]] = idx["items"]
     o_flt = str(origin_filter or "ALL").strip()
     l_flt = str(level_filter or "ALL").strip()
@@ -2773,12 +3080,35 @@ def _summarize_audit_details(
     return "실행 완료"
 
 
-@_cache_by_db_mtime(ttl=300)
-def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
-    """Cached v2.7.0 Tab 5 snapshot: 4 KPIs, 6 guardrails, audit log (12), vendor norm."""
+def get_t5_quality_bundle(
+    db_path: str | None = None,
+    selected_ym: str | None = None,
+    data_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Cached v2.9.0 Tab 5 snapshot keyed by (manifest_mtime, db_mtime, selected_ym)."""
+    return _get_t5_quality_bundle_cached(
+        get_manifest_mtime(data_dir),
+        get_db_mtime(db_path),
+        str(selected_ym or "").strip(),
+        db_path,
+        str(data_dir or "") or None,
+    )
+
+
+@_cache_data(ttl=300, max_entries=8)
+def _get_t5_quality_bundle_cached(
+    manifest_mtime: float,
+    db_mtime: float,
+    selected_ym: str = "",
+    db_path: str | None = None,
+    data_dir: str | None = None,
+) -> dict[str, Any]:
+    """Cached Tab 5 snapshot: master bridge/settlement/guardrails + period-aware cards 3 & 4."""
+    _ = (manifest_mtime, db_mtime)
+    ym_val = str(selected_ym or "").strip() or None
     g_counts = get_guardrail_counts(db_path)
     g1_sum = get_g1_excess_summary(db_path)
-    origin_sum = get_t4_origin_summary(db_path)
+    origin_sum = get_t4_origin_summary(db_path=db_path, selected_ym=ym_val, data_dir=data_dir)
 
     conn = _open_readonly(db_path)
     try:
@@ -2825,19 +3155,59 @@ def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
         meal_with_orplc = max(0, meal_total - meal_missing)
         orplc_pct = round(meal_with_orplc * 100.0 / meal_total, 2) if meal_total > 0 else 0.0
 
-        # 4. Live NEIS collected coverage (NEIS 실수집 커버리지)
-        row_cov = conn.execute(
-            """
-            SELECT COUNT(DISTINCT d.sd_schul_code) AS collected
-            FROM dim_school_bridge d
-            WHERE d.sd_schul_code IS NOT NULL AND TRIM(d.sd_schul_code) != ''
-              AND (
-                d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_meal_daily)
-                OR d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_schedule_daily)
-              )
-            """
-        ).fetchone()
-        collected_schools = int(row_cov["collected"] or 0)
+        # 4. Live NEIS collected coverage (NEIS 실수집 커버리지 — period-aware in v2.9.0)
+        cov_source = "sqlite"
+        collected_schools = 0
+        if ym_val:
+            p_meta = get_period_selector_meta(db_path=db_path, data_dir=data_dir)
+            p_rec = (p_meta.get("partitions") or {}).get(ym_val)
+            if p_rec is not None:
+                m_sc = int(p_rec.get("meal_schools") or 0)
+                s_sc = int(p_rec.get("sched_schools") or 0)
+                # Prefer union from parquet if both exist, else max of manifest counts
+                m_rows_p, m_src_p = _load_meals_rows_for_period(ym_val, ["neis_code"], db_path=db_path, data_dir=data_dir)
+                s_rows_p, s_src_p = _load_schedule_rows_for_period(ym_val, ["neis_code"], db_path=db_path, data_dir=data_dir)
+                if m_src_p == "parquet" or s_src_p == "parquet":
+                    bridge_codes = {
+                        str(r[0]).strip()
+                        for r in conn.execute(
+                            "SELECT sd_schul_code FROM dim_school_bridge WHERE sd_schul_code IS NOT NULL AND TRIM(sd_schul_code) != ''"
+                        ).fetchall()
+                    }
+                    seen_p = {str(r[0]).strip() for r in m_rows_p if r[0]} | {str(r[0]).strip() for r in s_rows_p if r[0]}
+                    collected_schools = len(seen_p & bridge_codes)
+                    cov_source = "parquet"
+                else:
+                    collected_schools = max(m_sc, s_sc)
+                    cov_source = str(p_rec.get("source") or "manifest")
+            else:
+                ym_prefix = ym_val.replace("-", "")
+                row_cov = conn.execute(
+                    """
+                    SELECT COUNT(DISTINCT d.sd_schul_code) AS collected
+                    FROM dim_school_bridge d
+                    WHERE d.sd_schul_code IS NOT NULL AND TRIM(d.sd_schul_code) != ''
+                      AND (
+                        d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_meal_daily WHERE meal_date LIKE ?)
+                        OR d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_schedule_daily WHERE aa_ymd LIKE ?)
+                      )
+                    """,
+                    (f"{ym_prefix}%", f"{ym_prefix}%"),
+                ).fetchone()
+                collected_schools = int(row_cov["collected"] or 0)
+        else:
+            row_cov = conn.execute(
+                """
+                SELECT COUNT(DISTINCT d.sd_schul_code) AS collected
+                FROM dim_school_bridge d
+                WHERE d.sd_schul_code IS NOT NULL AND TRIM(d.sd_schul_code) != ''
+                  AND (
+                    d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_meal_daily)
+                    OR d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_schedule_daily)
+                  )
+                """
+            ).fetchone()
+            collected_schools = int(row_cov["collected"] or 0)
         coverage_pct = round(collected_schools * 100.0 / total_schools, 2) if total_schools > 0 else 0.0
         pending_schools = max(0, total_schools - collected_schools)
 
@@ -2916,6 +3286,9 @@ def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
             "audit_logs": audit_logs,
             "vendors": vendors,
             "vendor_count": len(vendors),
+            "selected_ym": ym_val or "",
+            "orplc_source": str(origin_sum.get("source") or "sqlite"),
+            "coverage_source": cov_source,
         }
     finally:
         conn.close()

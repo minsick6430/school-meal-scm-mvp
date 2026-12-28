@@ -444,7 +444,113 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.8.0</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.9.0</strong></div></div>')
+
+def render_period_selector_bar(
+    period_meta: dict[str, Any],
+    key_prefix: str = "t3",
+    on_change_cb: Any = None,
+) -> str:
+    """Slim v2.9.0 global Year × Month period selector bar synced via st.session_state['selected_ym'].
+
+    Matches watermarked_img_2928789076460922813.png:
+      Left : '기준 기간' label + segmented year pill toggle + compact month dropdown
+      Right: live collection status pill from data/manifest.json
+    """
+    months_by_year: dict[str, list[str]] = period_meta.get("months_by_year") or {}
+    years: list[str] = list(period_meta.get("years") or [])
+    partitions: dict[str, dict[str, Any]] = period_meta.get("partitions") or {}
+    default_ym = str(period_meta.get("default_ym") or "2025-12")
+    all_months: list[str] = list(period_meta.get("months") or [])
+
+    if not years:
+        years = ["2025"]
+        months_by_year = {"2025": [default_ym]}
+        all_months = [default_ym]
+
+    cur_ym = str(st.session_state.get("selected_ym") or "").strip()
+    if not cur_ym or (all_months and cur_ym not in all_months):
+        cur_ym = default_ym if (not all_months or default_ym in all_months) else all_months[-1]
+        st.session_state["selected_ym"] = cur_ym
+
+    cur_year = cur_ym[:4]
+    if cur_year not in months_by_year:
+        cur_year = years[-1]
+        cur_ym = months_by_year[cur_year][-1]
+        st.session_state["selected_ym"] = cur_ym
+
+    avail_yms_for_year = sorted(months_by_year.get(cur_year) or [cur_ym])
+
+    def _set_year(yr: str) -> None:
+        yr_months = sorted(months_by_year.get(yr) or [])
+        if not yr_months:
+            return
+        # Prefer same month number if available, else latest month in that year
+        cur_mo = str(st.session_state.get("selected_ym") or cur_ym)[5:7]
+        target = f"{yr}-{cur_mo}"
+        next_ym = target if target in yr_months else yr_months[-1]
+        st.session_state["selected_ym"] = next_ym
+        if callable(on_change_cb):
+            on_change_cb(next_ym)
+
+    def _on_month_select() -> None:
+        picked = st.session_state.get(f"{key_prefix}_ym_month_sel")
+        if picked and str(picked) != str(st.session_state.get("selected_ym") or ""):
+            st.session_state["selected_ym"] = str(picked)
+            if callable(on_change_cb):
+                on_change_cb(str(picked))
+
+    # Sync local selectbox state to shared selected_ym
+    sel_key = f"{key_prefix}_ym_month_sel"
+    if st.session_state.get(sel_key) not in avail_yms_for_year or st.session_state.get(sel_key) != cur_ym:
+        st.session_state[sel_key] = cur_ym
+
+    # Status pill values from manifest.json / partition meta
+    p_rec = partitions.get(cur_ym) or {}
+    off_cnt = int(p_rec.get("offices_count") or 0)
+    meal_rows = int(p_rec.get("meal_rows") or 0)
+    is_complete = bool(p_rec.get("is_complete")) or (off_cnt >= 17)
+    pill_cls = "complete" if is_complete else "partial"
+    if is_complete:
+        pill_text = f"17/17 시도 수집 완료 · 식단 {meal_rows:,}행"
+    else:
+        pill_text = f"{off_cnt}/17 시도 수집 · 식단 {meal_rows:,}행"
+
+    with st.container(key=f"{key_prefix}_ym_bar"):
+        # Compute dynamic column weights: label + year pills + month dropdown + flexible spacer + status pill
+        n_yrs = max(1, len(years))
+        col_weights = [0.68] + [0.64] * n_yrs + [0.85, 1.8, 2.5]
+        cols = st.columns(col_weights, gap="small")
+        with cols[0]:
+            render_html('<div class="ym-bar-lbl">기준 기간</div>')
+        for idx, yr in enumerate(years):
+            with cols[1 + idx]:
+                st.button(
+                    f"{yr}년",
+                    key=f"{key_prefix}_ym_yr_{yr}",
+                    type="primary" if yr == cur_year else "secondary",
+                    use_container_width=True,
+                    on_click=_set_year,
+                    args=(yr,),
+                )
+        with cols[1 + n_yrs]:
+            st.selectbox(
+                "월 선택",
+                options=avail_yms_for_year,
+                format_func=lambda v: f"{int(str(v)[5:7])}월",
+                key=sel_key,
+                label_visibility="collapsed",
+                on_change=_on_month_select,
+            )
+        with cols[3 + n_yrs]:
+            render_html(
+                f'<div class="ym-status-wrap">'
+                f'<span class="ym-status-pill {pill_cls}">'
+                f'<i class="ym-status-dot"></i>{html.escape(pill_text)}'
+                f'</span></div>'
+            )
+    return cur_ym
+
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4069,7 +4175,7 @@ def render_t4_top_row_grid(
     render_html(f'<div class="t4m-top-grid">{left_html}{right_html}</div>')
 
 
-def render_t4_origin_kpis_and_bar(summary: dict[str, Any]) -> None:
+def render_t4_origin_kpis_and_bar(summary: dict[str, Any], selected_ym: str | None = None) -> None:
     """Tab 4 Bottom Row: Header badge + 3 equal KPI cards + full-width stacked summary bar."""
     total = int(summary.get("total_count") or 0)
     dom_c = int(summary.get("domestic_count") or 0)
@@ -4083,12 +4189,17 @@ def render_t4_origin_kpis_and_bar(summary: dict[str, Any]) -> None:
     imp_p = float(summary.get("import_pct") or 0.0)
     mis_p = float(summary.get("missing_pct") or 0.0)
     mix_imp_p = round(mix_p + imp_p, 1)
+    ym_chip_html = (
+        f'<span class="ym-period-chip">{html.escape(str(selected_ym))} 기준</span>'
+        if selected_ym
+        else ""
+    )
 
     render_html(
         f"""
         <div class="t4m-sec-head">
           <div>
-            <div class="t4m-sec-title">식단 정규화 · 원산지(ORPLC_INFO) 품질 점검</div>
+            <div class="t4m-sec-title">식단 정규화 · 원산지(ORPLC_INFO) 품질 점검{ym_chip_html}</div>
             <div class="t4m-sec-sub">fact_meal_daily 원산지 신고내역 텍스트 파싱 기준 (일괄 국내산 템플릿 {tpl_c:,}건 포함)</div>
           </div>
           <span class="t4m-count-badge">전체 {total:,}건 분석</span>
@@ -4246,7 +4357,7 @@ def _svg_donut_ring(pct: float, color: str) -> str:
     )
 
 
-def render_t5_kpi_row(bundle: dict[str, Any]) -> None:
+def render_t5_kpi_row(bundle: dict[str, Any], selected_ym: str | None = None) -> None:
     """Tab 5 Top Row: 4 equal KPI cards (native CSS Grid)."""
     k = bundle.get("kpis") or {}
     tot_sc = int(k.get("total_schools") or 0)
@@ -4292,7 +4403,11 @@ def render_t5_kpi_row(bundle: dict[str, Any]) -> None:
             orplc_pct,
             "#86A789",
             f"{meal_orplc:,} / {meal_tot:,}건 표기",
-            f"일괄 국내산 템플릿 {tpl_c:,}건 포함 (실측)",
+            (
+                f"{selected_ym} 기준 · 일괄 국내산 템플릿 {tpl_c:,}건 포함"
+                if selected_ym
+                else f"일괄 국내산 템플릿 {tpl_c:,}건 포함 (실측)"
+            ),
         ),
         (
             "NEIS 실수집 커버리지",
@@ -4300,7 +4415,11 @@ def render_t5_kpi_row(bundle: dict[str, Any]) -> None:
             cov_pct,
             "#A67C52",
             f"{cov_sc:,} / {tot_sc:,}교 수집",
-            f"미수집/대기 {cov_pend:,}교 모니터링",
+            (
+                f"{selected_ym} 기준 · 미수집/대기 {cov_pend:,}교 모니터링"
+                if selected_ym
+                else f"미수집/대기 {cov_pend:,}교 모니터링"
+            ),
         ),
     ]
 

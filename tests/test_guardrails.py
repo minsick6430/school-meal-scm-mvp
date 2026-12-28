@@ -838,7 +838,7 @@ def test_v231_perf_caching_and_write_only_excel(tmp_path) -> None:
     assert rows[1][3] == "전남 (신안군)"
 
     comp_src = (Path(__file__).resolve().parent.parent / "ui" / "components.py").read_text(encoding="utf-8")
-    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src or "<strong>v2.5." in comp_src or "<strong>v2.6." in comp_src or "<strong>v2.7." in comp_src or "<strong>v2.8." in comp_src)
+    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src or "<strong>v2.5." in comp_src or "<strong>v2.6." in comp_src or "<strong>v2.7." in comp_src or "<strong>v2.8." in comp_src or "<strong>v2.9." in comp_src)
 
 
 def test_v232_tab2_micro_details() -> None:
@@ -862,7 +862,7 @@ def test_v232_tab2_micro_details() -> None:
 
     # 4. Calmer typography & v2.3.2 footer
     assert "scm-t2-school-name" in comps and "scm-t2-budget-amt" in comps
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v233_tab2_fixes() -> None:
@@ -881,7 +881,7 @@ def test_v233_tab2_fixes() -> None:
     assert "scm-t2-bar-cell" in comps
     assert "align-items: center !important;" in styles
     assert "height: 1.95rem !important;" in styles
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v234_topbar_and_row_click() -> None:
@@ -926,7 +926,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert "scm-t2-bar-cell" in row_html
     assert ("width:184px;" in row_html or "width:186px;" in row_html)
     assert "가거도초등학교" in row_html
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v235_tab2_detail_and_zero_gap() -> None:
@@ -953,7 +953,7 @@ def test_v235_tab2_detail_and_zero_gap() -> None:
         assert fake not in comps
 
     # 4. Footer v2.3.5
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v236_tab2_detail_polish() -> None:
@@ -984,7 +984,7 @@ def test_v236_tab2_detail_polish() -> None:
     assert _humanize_match_method(None) == ("-", "")
 
     # 5. Footer v2.3.6
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v237_tab2_unified_and_chips() -> None:
@@ -1013,7 +1013,7 @@ def test_v237_tab2_unified_and_chips() -> None:
     assert _short_level_label({"school_level_code": "25"}) == "방송통신중"
 
     # 3. Footer v2.3.7
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v238_tab2_opt_and_overflow() -> None:
@@ -1038,7 +1038,7 @@ def test_v238_tab2_opt_and_overflow() -> None:
     assert ("@_st_fragment" in app or "st_components.html(" in app)
 
     # 4. Footer v2.3.8
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v239_tab2_layout_recovery() -> None:
@@ -1060,7 +1060,7 @@ def test_v239_tab2_layout_recovery() -> None:
     assert ("t2_pg_section" in app or "spa-pg-bar" in comps) and "padding-top: 12px !important;" in styles
 
     # 4. Footer v2.3.9
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v2310_tab2_instant_iframe() -> None:
@@ -1145,7 +1145,7 @@ def test_v2310_tab2_instant_iframe() -> None:
             assert "unsafe_allow_html=True" not in txt
 
     # 4. Footer v2.3.10
-    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v240_tab2_full_spa(tmp_path) -> None:
@@ -1217,7 +1217,7 @@ def test_v240_tab2_full_spa(tmp_path) -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v241_safe_native_tab2_and_reset_callback() -> None:
@@ -1260,7 +1260,7 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v242_table_single_border() -> None:
@@ -1275,7 +1275,7 @@ def test_v242_table_single_border() -> None:
     assert "border-bottom-left-radius: 9px !important;" in styles
     assert "border-bottom-right-radius: 9px !important;" in styles
     assert "border-collapse: collapse !important;" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v243_fast10_lightweight_iframe() -> None:
@@ -1351,7 +1351,7 @@ def test_v243_fast10_lightweight_iframe() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v244_pagination_visibility_unclipped() -> None:
@@ -1369,7 +1369,7 @@ def test_v244_pagination_visibility_unclipped() -> None:
     assert "z-index: 2 !important;" in styles
     assert "t2_pg_section" in app and "t2_pg_prev" in app and "t2_pg_next" in app
     assert "(10개씩)" in app
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v245_split_broadcast_channel_final() -> None:
@@ -1443,7 +1443,7 @@ def test_v245_split_broadcast_channel_final() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v245_choseong_and_page_jump() -> None:
@@ -1478,7 +1478,7 @@ def test_v245_choseong_and_page_jump() -> None:
     assert 'st.session_state["exp_choseong"] = "ALL"' in app
     assert "max(1, min(total_pages, int(_jump_val)))" in app
     assert "#F6F2EB" in styles and "#2C6E49" in styles
-    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v250_tab3_demand_calendar(tmp_path: Path) -> None:
@@ -1581,7 +1581,7 @@ def test_v250_tab3_demand_calendar(tmp_path: Path) -> None:
     assert "unsafe_allow_html=True" not in app_src
     assert "unsafe_allow_html=True" not in comps_src
     assert "unsafe_allow_html=True" in styles_src
-    assert ("<strong>v2.5.0</strong>" in comps_src or "<strong>v2.5.1</strong>" in comps_src or "<strong>v2.6." in comps_src or "<strong>v2.7." in comps_src or "<strong>v2.8." in comps_src)
+    assert ("<strong>v2.5.0</strong>" in comps_src or "<strong>v2.5.1</strong>" in comps_src or "<strong>v2.6." in comps_src or "<strong>v2.7." in comps_src or "<strong>v2.8." in comps_src or "<strong>v2.9." in comps_src)
 
 
 def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
@@ -1691,7 +1691,7 @@ def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
     assert "unsafe_allow_html=True" not in app_src
     assert "unsafe_allow_html=True" not in comps_src
     assert "unsafe_allow_html=True" in styles_src
-    assert ("<strong>v2.5.1</strong>" in comps_src or "<strong>v2.6." in comps_src or "<strong>v2.7." in comps_src or "<strong>v2.8." in comps_src)
+    assert ("<strong>v2.5.1</strong>" in comps_src or "<strong>v2.6." in comps_src or "<strong>v2.7." in comps_src or "<strong>v2.8." in comps_src or "<strong>v2.9." in comps_src)
 
 
 def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
@@ -1962,7 +1962,7 @@ def test_v260_tab4_mockup_layout(tmp_path: Path) -> None:
     comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
     styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
     app_txt = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
-    assert ("<strong>v2.6.0</strong>" in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.6.0</strong>" in comps or "<strong>v2.6." in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
     assert "Layer A · 학교급별 2025 정제 결산" in comps
     assert "17개 시도별 학생 1인당 연간 급식 예산" in comps
     assert "칼로리 / 급식인원" in comps
@@ -2075,7 +2075,7 @@ def test_v262_t3_snapshot_perf(tmp_path: Path) -> None:
     comps_txt = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
     assert "_render_tab3_interactive" in app_txt
     assert "fragment" in app_txt
-    assert ("<strong>v2.6.2</strong>" in comps_txt or "<strong>v2.6.3</strong>" in comps_txt or "<strong>v2.6.4</strong>" in comps_txt or "<strong>v2.6.5</strong>" in comps_txt or "<strong>v2.6.6</strong>" in comps_txt or "<strong>v2.6.7</strong>" in comps_txt or "<strong>v2.7." in comps_txt or "<strong>v2.8." in comps_txt)
+    assert ("<strong>v2.6.2</strong>" in comps_txt or "<strong>v2.6.3</strong>" in comps_txt or "<strong>v2.6.4</strong>" in comps_txt or "<strong>v2.6.5</strong>" in comps_txt or "<strong>v2.6.6</strong>" in comps_txt or "<strong>v2.6.7</strong>" in comps_txt or "<strong>v2.7." in comps_txt or "<strong>v2.8." in comps_txt or "<strong>v2.9." in comps_txt)
 
 
 def test_v263_tab4_polish() -> None:
@@ -2092,7 +2092,7 @@ def test_v263_tab4_polish() -> None:
     assert "dom_p >= 6.0" in comps
     assert 'title="{menu_full}"' in comps
     assert 'title="{orplc_full}"' in comps
-    assert ("<strong>v2.6.3</strong>" in comps or "<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.6.3</strong>" in comps or "<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v264_tab4_white_card() -> None:
@@ -2106,7 +2106,7 @@ def test_v264_tab4_white_card() -> None:
     assert "#F9F7F3 !important;" in styles
     assert "#EDE8DF !important;" in styles
     assert "#E2DCD0 !important;" in styles
-    assert ("<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v265_tab4_layera_align() -> None:
@@ -2121,7 +2121,7 @@ def test_v265_tab4_layera_align() -> None:
     assert "학교급별 예산 비중" in comps
     assert "학교당 연평균 예산" in comps
     assert "_build_layera_mini_boxes_html" in comps
-    assert ("<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v266_tab4_equal_height() -> None:
@@ -2131,7 +2131,7 @@ def test_v266_tab4_equal_height() -> None:
     assert "stVerticalBlockBorderWrapper" in styles
     assert "stLayoutWrapper" in styles
     assert "justify-content: space-between !important;" in styles
-    assert ("<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.6.6</strong>" in comps or "<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v267_tab4_native_grid() -> None:
@@ -2146,7 +2146,7 @@ def test_v267_tab4_native_grid() -> None:
     assert ".t4m-top-grid" in styles
     assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in styles
     assert "@media (max-width: 1024px)" in styles
-    assert ("<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps)
+    assert ("<strong>v2.6.7</strong>" in comps or "<strong>v2.7." in comps or "<strong>v2.8." in comps or "<strong>v2.9." in comps)
 
 
 def test_v270_tab5_ui(tmp_path: Path) -> None:
@@ -2182,7 +2182,7 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
 
 
@@ -2235,7 +2235,7 @@ def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
     assert ("tint-amber" in styles and "#FBF6EE" in styles) or ("border-left: 4px solid #D19A44" in styles)
     assert ("tint-sage" in styles and "#F2F7F3" in styles) or ("border-left: 4px solid #7FA185" in styles)
     assert "on_click=_t5_toggle_guardrail" in app_txt
-    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
 
 
 def test_v272_tab5_fixes():
@@ -2277,7 +2277,7 @@ def test_v272_tab5_fixes():
 
     # 5. Footer version bumped to v2.7.2
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
 
 
 def test_v273_tab5_drilldown_parity(tmp_path):
@@ -2314,7 +2314,7 @@ def test_v273_tab5_drilldown_parity(tmp_path):
     assert counts["region_patched_count"] >= 2
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
     assert "ETL 집계" in comps
 
 
@@ -2336,7 +2336,7 @@ def test_v274_tab5_visual():
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
     assert 'stroke="#ECE7DE"' in comps
-    assert any(v in comps for v in ("<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
 
 
 def test_v275_tab5_overlay_and_region_flag(tmp_path):
@@ -2364,7 +2364,7 @@ def test_v275_tab5_overlay_and_region_flag(tmp_path):
     assert "on_click=_t5_close_drilldown" in app_txt
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
 
     # Verify idempotent column addition + exact query parity when region_patched_flag = 1
     db = tmp_path / "rp_flag.db"
@@ -2397,7 +2397,7 @@ def test_v276_tab3_overflow_and_formatting():
     assert '<div class="t3m-c-sub">정상</div>' in comps
     assert "{cnt}교 정상" not in comps
     assert "(DISTINCT {len(events):,}건)" in comps
-    assert any(v in comps for v in ("<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
 
     styles = Path("ui/styles.py").read_text(encoding="utf-8")
     assert "table-layout: fixed;" in styles

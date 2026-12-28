@@ -255,3 +255,177 @@ def test_collect_office_month_uses_real_neis_client(tmp_path: Path, monkeypatch=
     assert (data_dir / "meals" / "2026-12.parquet").exists()
     assert (data_dir / "schedules" / "2026-12.parquet").exists()
     assert (data_dir / "manifest.json").exists()
+
+
+def test_period_selector_meta_manifest_grouping(tmp_path: Path) -> None:
+    """v2.9.0: get_period_selector_meta groups manifest months by year and marks 17/17 complete vs partial."""
+    import json
+    from data_access.queries import get_period_selector_meta
+
+    data_dir = tmp_path / "pq"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    offices_17 = {
+        code: {"meal_rows": 10, "meal_schools": 2, "sched_rows": 20, "sched_schools": 2}
+        for code in [
+            "B10", "C10", "D10", "E10", "F10", "G10", "H10", "I10", "J10",
+            "K10", "M10", "N10", "P10", "Q10", "R10", "S10", "T10",
+        ]
+    }
+    manifest = {
+        "schema_version": 1,
+        "months": ["2025-11", "2025-12", "2026-12"],
+        "partitions": {
+            "2025-11": {"meal_rows": 500, "meal_schools": 100, "sched_rows": 800, "sched_schools": 100, "offices": {"B10": {"meal_rows": 500, "sched_rows": 800}}},
+            "2025-12": {"meal_rows": 100691, "meal_schools": 11984, "sched_rows": 42019, "sched_schools": 11984, "offices": offices_17},
+            "2026-12": {"meal_rows": 1234, "meal_schools": 210, "sched_rows": 2400, "sched_schools": 210, "offices": {"B10": {"meal_rows": 1000, "sched_rows": 1200}, "J10": {"meal_rows": 234, "sched_rows": 1200}}},
+        },
+    }
+    (data_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    meta = get_period_selector_meta(data_dir=data_dir)
+    assert meta["source"] == "manifest"
+    assert meta["years"] == ["2025", "2026"]
+    assert meta["months_by_year"]["2025"] == ["2025-11", "2025-12"]
+    assert meta["months_by_year"]["2026"] == ["2026-12"]
+    assert meta["default_ym"] == "2025-12"
+    assert meta["partitions"]["2025-12"]["offices_count"] == 17
+    assert meta["partitions"]["2025-12"]["is_complete"] is True
+    assert meta["partitions"]["2026-12"]["offices_count"] == 2
+    assert meta["partitions"]["2026-12"]["is_complete"] is False
+
+
+def test_parquet_backed_tab3_tab4_tab5_queries(tmp_path: Path) -> None:
+    """v2.9.0: Tab 3, Tab 4, and Tab 5 read selected_ym Parquet partitions dynamically."""
+    from data_access.parquet_store import rebuild_month_manifest, upsert_meals_month, upsert_schedules_month
+    from data_access.queries import (
+        get_t3_available_periods,
+        get_t3_mockup_bundle,
+        get_t4_origin_summary,
+        get_t5_quality_bundle,
+        query_t4_meal_origin_page,
+    )
+
+    db_path = Path("data/scm_mvp.db")
+    conn = sqlite3.connect(str(db_path))
+    row = conn.execute(
+        "SELECT sd_schul_code, atpt_code FROM dim_school_bridge "
+        "WHERE sd_schul_code IS NOT NULL AND TRIM(sd_schul_code) != '' LIMIT 1"
+    ).fetchone()
+    conn.close()
+    assert row is not None
+    neis_code, atpt_code = str(row[0]).strip(), str(row[1]).strip()
+
+    data_dir = tmp_path / "pq"
+    upsert_meals_month(
+        "2026-12",
+        [
+            {
+                "neis_code": neis_code,
+                "atpt_code": atpt_code,
+                "meal_date": "20261215",
+                "meal_code": "2",
+                "mlsv_fgr": 450,
+                "menu_raw": "현미밥<br/>김치찌개",
+                "menu_clean": "현미밥, 김치찌개",
+                "potato_signal": "",
+                "orplc_raw": "쌀:국내산<br/>돼지고기:국내산",
+                "orplc_clean": "쌀:국내산, 돼지고기:국내산",
+                "orplc_quality_flag": "ok",
+                "cal_kcal": 620.0,
+                "load_dtm": "2026-12-28T00:00:00",
+            },
+            {
+                "neis_code": neis_code,
+                "atpt_code": atpt_code,
+                "meal_date": "20261216",
+                "meal_code": "2",
+                "mlsv_fgr": 460,
+                "menu_raw": "잡곡밥",
+                "menu_clean": "잡곡밥",
+                "potato_signal": "",
+                "orplc_raw": "",
+                "orplc_clean": "",
+                "orplc_quality_flag": "missing",
+                "cal_kcal": 580.0,
+                "load_dtm": "2026-12-28T00:00:00",
+            },
+        ],
+        data_dir=data_dir,
+    )
+    upsert_schedules_month(
+        "2026-12",
+        [
+            {
+                "neis_code": neis_code,
+                "atpt_code": atpt_code,
+                "aa_ymd": "20261215",
+                "api_result_code": "INFO-000",
+                "is_normal_school_day": 1,
+                "raw_row_count": 1,
+                "event_names_json": '["기말고사"]',
+                "sbtr_types_json": '["해당없음"]',
+                "grade_flags_json": "{}",
+                "meal_rule_summary": "정상 급식",
+                "breakfast_served": 0,
+                "lunch_served": 1,
+                "dinner_served": 0,
+                "load_dtm": "2026-12-28T00:00:00",
+            }
+        ],
+        data_dir=data_dir,
+    )
+    rebuild_month_manifest("2026-12", data_dir=data_dir)
+
+    # Tab 3 reads 2026-12 Parquet partition
+    t3_p = get_t3_available_periods("ALL", db_path=str(db_path), selected_ym="2026-12", data_dir=data_dir)
+    assert t3_p["months"] == ["2026-12"]
+    assert t3_p["default_week"].startswith("202612")
+    t3_b = get_t3_mockup_bundle("ALL", "week", t3_p["default_week"], db_path=str(db_path), selected_ym="2026-12", data_dir=data_dir)
+    assert t3_b["kpis"]["meal_rows_total"] == 2
+    assert t3_b["kpis"]["normal_days"] == 1
+    assert any(e["event_name"] == "기말고사" for e in t3_b["events"])
+
+    # Tab 4 reads 2026-12 Parquet meal partition
+    t4_s = get_t4_origin_summary(db_path=str(db_path), selected_ym="2026-12", data_dir=data_dir)
+    assert t4_s["source"] == "parquet"
+    assert t4_s["selected_ym"] == "2026-12"
+    assert t4_s["total_count"] == 2
+    assert t4_s["missing_count"] == 1
+    t4_pg = query_t4_meal_origin_page(db_path=str(db_path), selected_ym="2026-12", data_dir=data_dir)
+    assert t4_pg["total_filtered"] == 2
+
+    # Tab 5 cards 3 & 4 read 2026-12 Parquet partition
+    t5_b = get_t5_quality_bundle(db_path=str(db_path), selected_ym="2026-12", data_dir=data_dir)
+    assert t5_b["selected_ym"] == "2026-12"
+    assert t5_b["orplc_source"] == "parquet"
+    assert t5_b["coverage_source"] == "parquet"
+    assert t5_b["kpis"]["meal_total"] == 2
+    assert t5_b["kpis"]["meal_with_orplc"] == 1
+    assert t5_b["kpis"]["orplc_pct"] == 50.0
+    assert t5_b["kpis"]["collected_schools"] == 1
+
+
+def test_sqlite_fallback_when_parquet_missing_or_corrupt(tmp_path: Path) -> None:
+    """v2.9.0: Missing or unreadable Parquet files fall back cleanly to SQLite without crashing."""
+    from data_access.queries import (
+        _load_meals_rows_for_period,
+        _load_schedule_rows_for_period,
+        get_t4_origin_summary,
+    )
+
+    db_path = Path("data/scm_mvp.db")
+    empty_dir = tmp_path / "empty_pq"
+    empty_dir.mkdir(parents=True, exist_ok=True)
+
+    # Case 1: missing Parquet file -> falls back to sqlite
+    _, m_src = _load_meals_rows_for_period("2025-12", ["neis_code", "meal_date", "meal_code"], db_path=str(db_path), data_dir=empty_dir)
+    _, s_src = _load_schedule_rows_for_period("2025-12", ["neis_code", "aa_ymd", "is_normal_school_day"], db_path=str(db_path), data_dir=empty_dir)
+    assert m_src == "sqlite"
+    assert s_src == "sqlite"
+
+    # Case 2: corrupt Parquet file -> falls back to sqlite
+    corrupt_dir = tmp_path / "corrupt_pq"
+    (corrupt_dir / "meals").mkdir(parents=True, exist_ok=True)
+    (corrupt_dir / "meals" / "2025-12.parquet").write_bytes(b"NOT_A_VALID_PARQUET_FILE")
+    t4_s = get_t4_origin_summary(db_path=str(db_path), selected_ym="2025-12", data_dir=corrupt_dir)
+    assert t4_s["source"] == "sqlite"
