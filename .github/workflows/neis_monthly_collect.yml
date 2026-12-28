@@ -1,18 +1,23 @@
-name: NEIS Monthly Collect (Parquet)
+name: NEIS Monthly Collect (Parquet v3.0.0)
 
 on:
+  schedule:
+    # Single daily off-peak trigger: 02:30 KST (17:30 UTC previous day)
+    - cron: "30 17 * * *"
   workflow_dispatch:
     inputs:
-      year_month:
-        description: "Target month (YYYY-MM, e.g. 2026-12)"
-        required: true
+      ym:
+        description: "Manual target month (YYYY-MM, e.g. 2026-12; leave blank for auto-queue)"
+        required: false
+        default: ""
         type: string
       office_code:
-        description: "Office code (e.g. B10, F10, J10)"
-        required: true
+        description: "Manual target office code (e.g. B10, F10, J10; leave blank for auto-queue)"
+        required: false
+        default: ""
         type: string
       dry_run:
-        description: "Dry run (do not call NEIS API or commit)"
+        description: "Dry run (zero API calls, zero writes, zero commits)"
         required: false
         default: false
         type: boolean
@@ -20,14 +25,27 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: neis-monthly-collect
+  cancel-in-progress: false
+
 jobs:
-  collect_monthly:
+  collect_slot_1:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    outputs:
+      status: ${{ steps.collect.outputs.status }}
+      targets: ${{ steps.collect.outputs.targets }}
+      rows_added: ${{ steps.collect.outputs.rows_added }}
+      calls_used: ${{ steps.collect.outputs.calls_used }}
+      last_error_code: ${{ steps.collect.outputs.last_error_code }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout latest main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -50,19 +68,28 @@ jobs:
             exit 1
           fi
 
-      - name: Run NEIS monthly Parquet collector
+      - name: Run NEIS monthly Parquet collector (Slot 1)
+        id: collect
         env:
           NEIS_SCHEDULE_KEY: ${{ secrets.NEIS_SCHEDULE_KEY }}
           NEIS_MEAL_KEY: ${{ secrets.NEIS_MEAL_KEY }}
+          INPUT_YM: ${{ inputs.ym }}
+          INPUT_OFFICE: ${{ inputs.office_code }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          ARGS="--year-month ${{ inputs.year_month }} --office ${{ inputs.office_code }} --db ${{ env.BRIDGE_DB }} --data-dir data"
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            ARGS="$ARGS --dry-run"
+          ARGS="--db ${BRIDGE_DB} --data-dir data --max-schools-per-run 2500 --github-output ${GITHUB_OUTPUT}"
+          if [ -n "${INPUT_YM}" ] && [ -n "${INPUT_OFFICE}" ]; then
+            ARGS="${ARGS} --year-month ${INPUT_YM} --office ${INPUT_OFFICE}"
+          else
+            ARGS="${ARGS} --auto-queue"
           fi
-          python etl/fetch_neis_monthly.py $ARGS
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            ARGS="${ARGS} --dry-run"
+          fi
+          python etl/fetch_neis_monthly.py ${ARGS}
 
-      - name: Commit and push Parquet partitions only
-        if: inputs.dry_run != true
+      - name: Commit and push Parquet partitions (Slot 1)
+        if: inputs.dry_run != true && steps.collect.outputs.status != 'nothing_todo' && steps.collect.outputs.status != 'dry_run'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -70,8 +97,96 @@ jobs:
           git add -f data/meals/*.parquet 2>/dev/null || true
           git add -f data/schedules/*.parquet 2>/dev/null || true
           if git diff --cached --quiet; then
-            echo "No Parquet changes to commit."
+            echo "No Parquet or manifest changes to commit."
             exit 0
           fi
-          git commit -m "data(parquet): collect ${{ inputs.year_month }} ${{ inputs.office_code }}"
-          git push
+          git commit -m "data(parquet): slot1 ${{ steps.collect.outputs.targets }} [${{ steps.collect.outputs.status }}]"
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              echo "Push succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            echo "Push failed (attempt ${attempt}/3), rebasing on origin/main..."
+            git pull --rebase origin main
+            sleep 2
+          done
+          echo "::error::Failed to push after 3 rebase retry attempts."
+          exit 1
+
+  collect_slot_2:
+    needs: collect_slot_1
+    if: success() && (needs.collect_slot_1.outputs.status == 'complete' || needs.collect_slot_1.outputs.status == 'empty_verified')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      status: ${{ steps.collect.outputs.status }}
+      targets: ${{ steps.collect.outputs.targets }}
+      rows_added: ${{ steps.collect.outputs.rows_added }}
+      calls_used: ${{ steps.collect.outputs.calls_used }}
+      last_error_code: ${{ steps.collect.outputs.last_error_code }}
+
+    steps:
+      - name: Checkout fresh main pushed by Slot 1
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal ETL & Parquet dependencies
+        run: |
+          pip install --no-cache-dir requests python-dotenv pandas pyarrow
+
+      - name: Decompress DB read-only for bridge lookup
+        run: |
+          if [ -f data/scm_mvp.db.gz ]; then
+            gzip -dc data/scm_mvp.db.gz > /tmp/scm_bridge_ro.db
+            echo "BRIDGE_DB=/tmp/scm_bridge_ro.db" >> "$GITHUB_ENV"
+          elif [ -f data/scm_mvp.db ]; then
+            echo "BRIDGE_DB=data/scm_mvp.db" >> "$GITHUB_ENV"
+          else
+            echo "::error::Neither data/scm_mvp.db.gz nor data/scm_mvp.db found."
+            exit 1
+          fi
+
+      - name: Run NEIS monthly Parquet collector (Slot 2)
+        id: collect
+        env:
+          NEIS_SCHEDULE_KEY: ${{ secrets.NEIS_SCHEDULE_KEY }}
+          NEIS_MEAL_KEY: ${{ secrets.NEIS_MEAL_KEY }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          ARGS="--auto-queue --db ${BRIDGE_DB} --data-dir data --max-schools-per-run 2500 --github-output ${GITHUB_OUTPUT}"
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            ARGS="${ARGS} --dry-run"
+          fi
+          python etl/fetch_neis_monthly.py ${ARGS}
+
+      - name: Commit and push Parquet partitions (Slot 2)
+        if: inputs.dry_run != true && steps.collect.outputs.status != 'nothing_todo' && steps.collect.outputs.status != 'dry_run'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/manifest.json 2>/dev/null || true
+          git add -f data/meals/*.parquet 2>/dev/null || true
+          git add -f data/schedules/*.parquet 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No Parquet or manifest changes to commit."
+            exit 0
+          fi
+          git commit -m "data(parquet): slot2 ${{ steps.collect.outputs.targets }} [${{ steps.collect.outputs.status }}]"
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              echo "Push succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            echo "Push failed (attempt ${attempt}/3), rebasing on origin/main..."
+            git pull --rebase origin main
+            sleep 2
+          done
+          echo "::error::Failed to push after 3 rebase retry attempts."
+          exit 1

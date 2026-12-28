@@ -3,7 +3,7 @@
 Layout under `data_dir` (default: `<project_root>/data`):
   - `meals/YYYY-MM.parquet`      (natural PK: neis_code, meal_date, meal_code)
   - `schedules/YYYY-MM.parquet`  (natural PK: neis_code, aa_ymd)
-  - `manifest.json`              (per-month, per-office coverage metadata)
+  - `manifest.json`              (per-month, per-office coverage & status metadata)
 """
 from __future__ import annotations
 
@@ -166,7 +166,11 @@ def write_parquet_atomic(
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     table = _coerce_table(df, schema)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.stem}_", suffix=".parquet.tmp", dir=str(target.parent))
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{target.stem}_",
+        suffix=".parquet.tmp",
+        dir=str(target.parent),
+    )
     os.close(fd)
     try:
         pq.write_table(table, tmp_name, compression=compression)
@@ -176,6 +180,27 @@ def write_parquet_atomic(
             os.remove(tmp_name)
         raise
     return int(table.num_rows)
+
+
+def write_manifest_atomic(
+    manifest: dict[str, Any],
+    data_dir: Path | str = DEFAULT_DATA_DIR,
+) -> dict[str, Any]:
+    """Atomically write `manifest.json` via temp file + `os.replace` with rollback cleanup."""
+    d = Path(data_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    mp = _manifest_path(d)
+    fd, tmp_name = tempfile.mkstemp(prefix=".manifest_", suffix=".json.tmp", dir=str(d))
+    os.close(fd)
+    try:
+        payload = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        Path(tmp_name).write_text(payload, encoding="utf-8")
+        os.replace(tmp_name, mp)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.remove(tmp_name)
+        raise
+    return manifest
 
 
 def read_meals_month(
@@ -292,8 +317,14 @@ def load_manifest(data_dir: Path | str = DEFAULT_DATA_DIR) -> dict[str, Any]:
 def rebuild_month_manifest(
     year_month: str,
     data_dir: Path | str = DEFAULT_DATA_DIR,
+    office_updates: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Recompute per-office stats for `year_month` from its Parquet files and atomically update `manifest.json`."""
+    """Recompute per-office stats for `year_month` from Parquet and atomically update `manifest.json`.
+
+    Preserves existing per-office collector metadata (e.g., `status`, `last_error_code`,
+    `last_attempt_at`, `calls_used`, `rows_added`, `completed_codes`) and merges any
+    optional `office_updates` entries.
+    """
     ym = normalize_year_month(year_month)
     d = Path(data_dir)
     d.mkdir(parents=True, exist_ok=True)
@@ -301,7 +332,20 @@ def rebuild_month_manifest(
     meals_df = read_meals_month(ym, d, columns=["neis_code", "atpt_code"])
     sched_df = read_schedules_month(ym, d, columns=["neis_code", "atpt_code"])
 
-    offices: dict[str, dict[str, int]] = {}
+    manifest = load_manifest(d)
+    partitions = dict(manifest.get("partitions") or {})
+    prev_offices = dict((partitions.get(ym) or {}).get("offices") or {})
+
+    # Preserve non-count metadata for offices already tracked in manifest
+    offices: dict[str, dict[str, Any]] = {}
+    for off_key, prev_meta in prev_offices.items():
+        if isinstance(prev_meta, dict):
+            preserved = dict(prev_meta)
+            preserved["meal_rows"] = 0
+            preserved["meal_schools"] = 0
+            preserved["sched_rows"] = 0
+            preserved["sched_schools"] = 0
+            offices[str(off_key).strip().upper()] = preserved
 
     if not meals_df.empty:
         meals_df["atpt_code"] = meals_df["atpt_code"].fillna("UNK").astype(str).str.strip().str.upper()
@@ -317,15 +361,34 @@ def rebuild_month_manifest(
             rec["sched_rows"] = int(len(grp))
             rec["sched_schools"] = int(grp["neis_code"].astype(str).nunique())
 
+    if office_updates:
+        for raw_off, patch in office_updates.items():
+            off = str(raw_off).strip().upper()
+            rec = offices.setdefault(off, {"meal_rows": 0, "meal_schools": 0, "sched_rows": 0, "sched_schools": 0})
+            for k, v in patch.items():
+                if k in {"meal_rows", "meal_schools", "sched_rows", "sched_schools"}:
+                    continue
+                if v is None:
+                    rec.pop(k, None)
+                else:
+                    rec[k] = v
+
+    # Drop empty ghost offices that have neither rows nor status metadata
+    cleaned_offices: dict[str, dict[str, Any]] = {}
+    for off in sorted(offices):
+        rec = offices[off]
+        has_counts = any(rec.get(k, 0) for k in ("meal_rows", "meal_schools", "sched_rows", "sched_schools"))
+        has_meta = any(k not in {"meal_rows", "meal_schools", "sched_rows", "sched_schools"} for k in rec)
+        if has_counts or has_meta:
+            cleaned_offices[off] = rec
+
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    manifest = load_manifest(d)
-    partitions = dict(manifest.get("partitions") or {})
     partitions[ym] = {
         "meal_rows": int(len(meals_df)),
         "meal_schools": int(meals_df["neis_code"].astype(str).nunique()) if not meals_df.empty else 0,
         "sched_rows": int(len(sched_df)),
         "sched_schools": int(sched_df["neis_code"].astype(str).nunique()) if not sched_df.empty else 0,
-        "offices": {k: offices[k] for k in sorted(offices)},
+        "offices": cleaned_offices,
         "updated_at": now_iso,
     }
     months = sorted(partitions.keys())
@@ -335,15 +398,18 @@ def rebuild_month_manifest(
         "partitions": {m: partitions[m] for m in months},
         "updated_at": now_iso,
     }
+    return write_manifest_atomic(updated, data_dir=d)
 
-    mp = _manifest_path(d)
-    fd, tmp_name = tempfile.mkstemp(prefix=".manifest_", suffix=".json.tmp", dir=str(d))
-    os.close(fd)
-    try:
-        Path(tmp_name).write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp_name, mp)
-    except Exception:
-        if os.path.exists(tmp_name):
-            os.remove(tmp_name)
-        raise
-    return updated
+
+def update_office_manifest_status(
+    year_month: str,
+    office_code: str,
+    metadata: dict[str, Any],
+    data_dir: Path | str = DEFAULT_DATA_DIR,
+) -> dict[str, Any]:
+    """Atomically update status metadata for a single `(year_month, office_code)` entry."""
+    return rebuild_month_manifest(
+        year_month,
+        data_dir=data_dir,
+        office_updates={str(office_code).strip().upper(): metadata},
+    )
