@@ -1813,3 +1813,77 @@ def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
         assert code == "INFO-000" and len(rows) == 1
         assert calls["n"] == 3
         assert sleeps == [0.5, 1.0]
+
+
+def test_v254_neis_bulk_diag_and_exit_code(tmp_path: Path) -> None:
+    """Verify v2.5.4 surfaces exact NEIS RESULT.CODE/MESSAGE (redacted), refuses fake SUCCESS, and exits non-zero."""
+    import json
+    from unittest.mock import patch
+    import requests
+    from etl.fetch_neis import main as fetch_main, sync_office_bulk
+
+    db_file = tmp_path / "diag_b10.db"
+    conn = get_connection(db_file)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    init_schema(conn)
+    conn.execute(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES ('B10', '서울특별시교육청', '서울특별시', '서울')"
+    )
+    conn.execute(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+            is_meal_target, ju_org_nm, region_patched
+        ) VALUES ('S_OK1', 'B10', '7061086', '서울한남초등학교', '02', 1, '서울특별시교육청', '서울특별시 용산구')
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    # Case 1: Top-level ERROR-290 (invalid key) must redact secret, NOT write audit row, and exit 1
+    secret_key = "SUPER_SECRET_KEY_290"
+
+    class FakeResp290:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self):
+            return {"RESULT": {"CODE": "ERROR-290", "MESSAGE": f"인증키가 유효하지 않습니다. ({secret_key})"}}
+
+    with patch.dict("os.environ", {"NEIS_SCHEDULE_KEY": secret_key, "NEIS_MEAL_KEY": secret_key}),          patch.object(requests, "get", return_value=FakeResp290()):
+        rc = fetch_main(["--office", "B10", "--from", "20251215", "--to", "20251226", "--pause", "0", "--db", str(db_file)])
+        assert rc == 1
+
+    # Verify zero fake SUCCESS audit rows written
+    conn = get_connection(db_file)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM etl_audit_log WHERE pipeline_name='fetch_neis_bulk'").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+    # Case 2: Check exact JSON fields returned on ERROR-290
+    class FakeErrClient:
+        last_result_message = {"SchoolSchedule": "인증키 오류", "mealServiceDietInfo": "인증키 오류"}
+        def _secret_values(self): return []
+        def fetch_schedule_by_office(self, atpt_code, from_ymd, to_ymd): return ("ERROR-290", [])
+        def fetch_meals_by_office(self, atpt_code, from_ymd, to_ymd): return ("ERROR-290", [])
+
+    res = sync_office_bulk("B10", "20251215", "20251226", db_path=db_file, pause_sec=0.0, client=FakeErrClient())
+    assert res["status"] == "ERROR"
+    assert res["schedule_api_code"] == "ERROR-290"
+    assert res["meal_api_code"] == "ERROR-290"
+    assert res["schedule_api_message"] == "인증키 오류"
+
+    # Case 3: INFO-000 with 0 written rows -> NO_DATA, zero fake SUCCESS audit rows
+    class FakeEmptyClient:
+        last_result_message = {"SchoolSchedule": "정상 처리", "mealServiceDietInfo": "정상 처리"}
+        def _secret_values(self): return []
+        def fetch_schedule_by_office(self, atpt_code, from_ymd, to_ymd): return ("INFO-000", [])
+        def fetch_meals_by_office(self, atpt_code, from_ymd, to_ymd): return ("INFO-000", [])
+
+    res2 = sync_office_bulk("B10", "20251215", "20251226", db_path=db_file, pause_sec=0.0, client=FakeEmptyClient())
+    assert res2["status"] == "NO_DATA"
+    conn = get_connection(db_file)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM etl_audit_log WHERE pipeline_name='fetch_neis_bulk'").fetchone()[0] == 0
+    finally:
+        conn.close()

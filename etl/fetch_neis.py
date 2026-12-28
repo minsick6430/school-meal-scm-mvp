@@ -125,6 +125,7 @@ class NeisReadOnlyClient:
             "SchoolSchedule": os.getenv("NEIS_SCHEDULE_KEY", "").strip(),
             "mealServiceDietInfo": os.getenv("NEIS_MEAL_KEY", "").strip(),
         }
+        self.last_result_message: dict[str, str] = {}
 
     def _secret_values(self) -> list[str]:
         return [v for v in self.keys.values() if v]
@@ -170,7 +171,10 @@ class NeisReadOnlyClient:
 
         # Case 1: Error / INFO-200 at top-level RESULT
         if "RESULT" in payload:
-            code = payload["RESULT"].get("CODE", "UNKNOWN")
+            res_obj = payload["RESULT"] if isinstance(payload["RESULT"], dict) else {}
+            code = str(res_obj.get("CODE", "UNKNOWN"))
+            msg = _redact_secrets(str(res_obj.get("MESSAGE", "")), self._secret_values())
+            self.last_result_message[endpoint] = msg
             if code == "ERROR-337":
                 raise NeisRateLimitError("NEIS API ERROR-337: 일일 트래픽 제한 도달 — 안전 중단")
             return code, [], 0
@@ -185,7 +189,11 @@ class NeisReadOnlyClient:
         list_total_count: int | None = None
         for item in head:
             if "RESULT" in item:
-                result_code = item["RESULT"].get("CODE", "INFO-000")
+                res_obj = item["RESULT"] if isinstance(item["RESULT"], dict) else {}
+                result_code = str(res_obj.get("CODE", "INFO-000"))
+                self.last_result_message[endpoint] = _redact_secrets(
+                    str(res_obj.get("MESSAGE", "")), self._secret_values()
+                )
             if "list_total_count" in item:
                 try:
                     list_total_count = int(item["list_total_count"])
@@ -716,6 +724,10 @@ def sync_office_bulk(
                 meal_skipped_unmatched += 1
         meal_written = upsert_meal_rows(conn, filtered_meals) if meal_code == "INFO-000" else 0
 
+        msg_map = getattr(neis_client, "last_result_message", {}) or {}
+        sched_msg = _redact_secrets(str(msg_map.get("SchoolSchedule", "")), getattr(neis_client, "_secret_values", lambda: [])())
+        meal_msg = _redact_secrets(str(msg_map.get("mealServiceDietInfo", "")), getattr(neis_client, "_secret_values", lambda: [])())
+
         details = {
             "mode": "office_bulk",
             "office": office,
@@ -723,14 +735,27 @@ def sync_office_bulk(
             "matched_target_schools": len(matched_targets),
             "unmatched_in_bridge": unmatched_cnt,
             "code25_or_non_target_in_bridge": code25_cnt,
+            "schedule_api_code": sched_code,
+            "schedule_api_message": sched_msg,
             "schedule_rows_read": len(sched_rows),
             "schedule_rows_written": sched_written,
             "schedule_rows_skipped_non_target": sched_skipped_unmatched,
             "info200_dates_expanded": info200_expanded,
+            "meal_api_code": meal_code,
+            "meal_api_message": meal_msg,
             "meal_rows_read": len(meal_rows),
             "meal_rows_written": meal_written,
             "meal_rows_skipped_non_target": meal_skipped_unmatched,
         }
+
+        ok_codes = {"INFO-000", "INFO-200"}
+        if sched_code not in ok_codes or meal_code not in ok_codes:
+            conn.rollback()
+            return {"status": "ERROR", **details}
+        if sched_written == 0 and meal_written == 0:
+            conn.rollback()
+            return {"status": "NO_DATA", **details}
+
         conn.execute(
             """
             INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
@@ -794,6 +819,8 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
+        if summary.get("status") not in ("SUCCESS", "DRY_RUN"):
+            return 1
         return 0
 
     if args.preset == "verified6":
