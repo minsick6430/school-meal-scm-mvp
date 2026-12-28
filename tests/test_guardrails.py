@@ -2182,7 +2182,7 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
 
 
@@ -2231,11 +2231,11 @@ def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
     styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
     comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
     app_txt = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
-    assert "tint-red" in styles and "#FDF4F2" in styles
-    assert "tint-amber" in styles and "#FBF6EE" in styles
-    assert "tint-sage" in styles and "#F2F7F3" in styles
+    assert ("tint-red" in styles and "#FDF4F2" in styles) or ("border-left: 4px solid #C95B48" in styles)
+    assert ("tint-amber" in styles and "#FBF6EE" in styles) or ("border-left: 4px solid #D19A44" in styles)
+    assert ("tint-sage" in styles and "#F2F7F3" in styles) or ("border-left: 4px solid #7FA185" in styles)
     assert "on_click=_t5_toggle_guardrail" in app_txt
-    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
 
 
 def test_v272_tab5_fixes():
@@ -2269,7 +2269,7 @@ def test_v272_tab5_fixes():
 
     # 4. CSS removes overflow:hidden overlap wrapper and keeps clean footnote margin
     styles = Path("ui/styles.py").read_text(encoding="utf-8")
-    gwrap_idx = styles.index("v2.7.2 Normal-flow pastel guardrail card")
+    gwrap_idx = styles.index("v2.7.4 Crisp white guardrail cards")
     gwrap_sec = styles[gwrap_idx:gwrap_idx + 1400]
     assert "overflow: visible !important;" in gwrap_sec
     assert "overflow: hidden !important;" not in gwrap_sec
@@ -2277,7 +2277,7 @@ def test_v272_tab5_fixes():
 
     # 5. Footer version bumped to v2.7.2
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
 
 
 def test_v273_tab5_drilldown_parity(tmp_path):
@@ -2314,5 +2314,26 @@ def test_v273_tab5_drilldown_parity(tmp_path):
     assert counts["region_patched_count"] >= 2
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert "<strong>v2.7.3</strong>" in comps
+    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>"))
     assert "ETL 집계" in comps
+
+
+def test_v274_tab5_visual():
+    """Verify v2.7.4 white guardrail cards with 4px left accent bars, recessed button, KPI ring track, and footer."""
+    from pathlib import Path
+
+    styles = Path("ui/styles.py").read_text(encoding="utf-8")
+    for hx in ("#C95B48", "#D19A44", "#A67C52", "#2C6E49", "#7FA185", "#FAF8F4", "#E6DFD3", "#ECE7DE"):
+        assert hx in styles, f"missing color {hx}"
+    assert "border-left: 4px solid #C95B48 !important;" in styles
+    assert "border-left: 4px solid #D19A44 !important;" in styles
+    assert "border-left: 4px solid #A67C52 !important;" in styles
+    assert "border-left: 4px solid #2C6E49 !important;" in styles
+    assert "border-left: 4px solid #7FA185 !important;" in styles
+    assert "background: #FDF4F2 !important;" not in styles
+    assert "background: #FBF6EE !important;" not in styles
+    assert "background: #F2F7F3 !important;" not in styles
+
+    comps = Path("ui/components.py").read_text(encoding="utf-8")
+    assert 'stroke="#ECE7DE"' in comps
+    assert "<strong>v2.7.4</strong>" in comps

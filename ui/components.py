@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.3</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.4</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4234,8 +4234,8 @@ def _svg_donut_ring(pct: float, color: str) -> str:
     f_size = "9.8" if len(label_txt) >= 6 else "11.2"
     return (
         f'<svg class="t5m-donut" viewBox="0 0 58 58" aria-label="{clamped:.2f}%">'
-        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="#EAE4D8" stroke-width="5.5"/>'
-        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="5.5" '
+        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="#ECE7DE" stroke-width="5.2"/>'
+        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="5.2" '
         f'stroke-linecap="round" stroke-dasharray="{dash:.2f} {circ:.2f}" '
         f'transform="rotate(-90 29 29)"/>'
         f'<text x="29" y="32.5" text-anchor="middle" font-size="{f_size}" font-weight="700" '

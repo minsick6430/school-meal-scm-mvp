@@ -4231,10 +4231,10 @@ GLOBAL_CSS = f"""
   }}
   .t5m-kpi-card {{
     background: #FFFFFF;
-    border: 1px solid #E5DFD3;
+    border: 1px solid #E6DFD3;
     border-radius: 12px;
     padding: 16px 18px;
-    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04);
+    box-shadow: 0 1px 3px rgba(42, 38, 32, 0.04);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -4271,9 +4271,9 @@ GLOBAL_CSS = f"""
   }}
   .t5m-bar-track {{
     width: 100%;
-    height: 8px;
+    height: 7px;
     border-radius: 999px;
-    background: #EDE8DF;
+    background: #ECE7DE;
     overflow: hidden;
   }}
   .t5m-bar-fill {{
@@ -4307,7 +4307,7 @@ GLOBAL_CSS = f"""
     width: 4px;
     height: 15px;
     border-radius: 2px;
-    background: #2C6E49;
+    background: #A7B9AA;
     display: inline-block;
   }}
   .t5m-sec-hint {{
@@ -4538,7 +4538,7 @@ GLOBAL_CSS = f"""
     transform: translate(-50%, -50%);
     box-shadow: 0 1px 2px rgba(45, 42, 38, 0.2);
   }}
-  /* v2.7.2 Normal-flow pastel guardrail card + clean detached button (zero overlap) */
+  /* v2.7.4 Crisp white guardrail cards with 4px left accent bar + recessed button */
   [class*="st-key-t5_gwrap_"] {{
     gap: 5px !important;
     margin-bottom: 12px !important;
@@ -4553,46 +4553,62 @@ GLOBAL_CSS = f"""
     display: block !important;
     height: auto !important;
     overflow: visible !important;
-    border: 1px solid #E5DFD3 !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E6DFD3 !important;
+    border-left: 4px solid #E6DFD3 !important;
     border-radius: 12px !important;
-    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04) !important;
+    box-shadow: 0 1px 3px rgba(42, 38, 32, 0.04) !important;
     margin: 0 !important;
-    padding: 14px 16px 14px 16px !important;
+    padding: 14px 16px 14px 15px !important;
   }}
-  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-red {{
-    background: #FDF4F2 !important;
-    border-color: #ECCBC3 !important;
+  .st-key-t5_gwrap_G1 .t5m-guard-card,
+  .st-key-t5_gwrap_UNMATCHED .t5m-guard-card {{
+    background: #FFFFFF !important;
+    border-color: #E6DFD3 !important;
+    border-left: 4px solid #C95B48 !important;
   }}
-  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-amber {{
-    background: #FBF6EE !important;
-    border-color: #E9D9BE !important;
+  .st-key-t5_gwrap_G2 .t5m-guard-card {{
+    background: #FFFFFF !important;
+    border-color: #E6DFD3 !important;
+    border-left: 4px solid #D19A44 !important;
   }}
-  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-sage {{
-    background: #F2F7F3 !important;
-    border-color: #CDE0D2 !important;
+  .st-key-t5_gwrap_G4 .t5m-guard-card {{
+    background: #FFFFFF !important;
+    border-color: #E6DFD3 !important;
+    border-left: 4px solid #A67C52 !important;
+  }}
+  .st-key-t5_gwrap_G3 .t5m-guard-card {{
+    background: #FFFFFF !important;
+    border-color: #E6DFD3 !important;
+    border-left: 4px solid #2C6E49 !important;
+  }}
+  .st-key-t5_gwrap_REGION_PATCHED .t5m-guard-card {{
+    background: #FFFFFF !important;
+    border-color: #E6DFD3 !important;
+    border-left: 4px solid #7FA185 !important;
   }}
   [class*="st-key-t5_gwrap_"] .t5m-guard-card.active {{
-    box-shadow: 0 0 0 1.5px #2C6E49 inset !important;
+    box-shadow: 0 0 0 1.5px #2C6E49 inset, 0 1px 3px rgba(42, 38, 32, 0.05) !important;
     border-color: #2C6E49 !important;
   }}
   [class*="st-key-t5_gwrap_"] button {{
     margin: 0 !important;
-    border: 1px solid #DFD8CA !important;
+    border: 1px solid #E6DFD3 !important;
     border-radius: 10px !important;
-    background: #FFFFFF !important;
-    color: #5C564C !important;
+    background: #FAF8F4 !important;
+    color: #6B655B !important;
     font-size: 13px !important;
     font-weight: 600 !important;
     padding: 7px 12px !important;
     min-height: 36px !important;
     height: auto !important;
     line-height: 1.3 !important;
-    box-shadow: 0 1px 1px rgba(45, 42, 38, 0.03) !important;
+    box-shadow: none !important;
   }}
   [class*="st-key-t5_gwrap_"] button:hover {{
-    background: #F4EFE6 !important;
+    background: #F1ECE3 !important;
     color: #2D2A26 !important;
-    border-color: #CFC6B6 !important;
+    border-color: #D5CCB9 !important;
   }}
   [class*="st-key-t5_gwrap_"] button[kind="primary"] {{
     background: #2C6E49 !important;
