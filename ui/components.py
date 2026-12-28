@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.5.1</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.0</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -3748,6 +3748,363 @@ def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "we
             <div class="t3m-ev-title">주요 학사 일정 요약 <span class="t3m-ev-cnt">(DISTINCT {len(events)}건)</span></div>
             {ev_html}
           </div>
+        </div>
+        """
+    )
+
+
+# ---------------------------------------------------------------------------
+# v2.6.0 Tab 4 (식단·원가 분석) — Mockup 4.webp Components (100% Real DB)
+# ---------------------------------------------------------------------------
+
+def _fmt_krw_amount_compact(thousand_krw: int) -> str:
+    """Format 천원 unit into 조 원 / 억 원 / 천원 cleanly."""
+    val = int(thousand_krw or 0)
+    if abs(val) >= 1_000_000_000:
+        return f"{val / 1_000_000_000.0:.2f}조 원"
+    if abs(val) >= 100_000:
+        return f"{val / 100_000.0:,.1f}억 원"
+    return f"{val:,}천원"
+
+
+def _fmt_krw_per_student(krw: int) -> str:
+    v = int(krw or 0)
+    return f"{v:,}원" if v > 0 else "-"
+
+
+def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
+    """Tab 4 Top-Left card: Layer A · 학교급별 2025 정제 결산."""
+    tot_schools = int(bundle.get("total_schools") or 0)
+    tot_th = int(bundle.get("total_thousand") or 0)
+    edu_th = int(bundle.get("edu_thousand") or 0)
+    loc_th = int(bundle.get("local_thousand") or 0)
+    par_th = int(bundle.get("parent_thousand") or 0)
+    oth_th = int(bundle.get("other_thousand") or 0)
+    edu_pct = float(bundle.get("edu_pct") or 0.0)
+    loc_pct = float(bundle.get("local_pct") or 0.0)
+    par_pct = float(bundle.get("parent_pct") or 0.0)
+    oth_pct = float(bundle.get("other_pct") or 0.0)
+    show_other = oth_th > 0
+
+    def _bar_html(ep: float, lp: float, pp: float, op: float, small: bool = False) -> str:
+        cls = "t4m-stack-bar sm" if small else "t4m-stack-bar"
+        segs = [
+            f'<span class="t4m-seg" style="width:{ep:.2f}%;background:{FOREST_GREEN};"></span>',
+            f'<span class="t4m-seg" style="width:{lp:.2f}%;background:#86A789;"></span>',
+            f'<span class="t4m-seg" style="width:{pp:.2f}%;background:#A67C52;"></span>',
+        ]
+        if show_other and op > 0:
+            segs.append(f'<span class="t4m-seg" style="width:{op:.2f}%;background:#C8C2B6;"></span>')
+        return f'<div class="{cls}">{"".join(segs)}</div>'
+
+    legend_items = [
+        f'<span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:{FOREST_GREEN};"></i>교육청 <strong>{edu_pct:.1f}%</strong> ({_fmt_krw_amount_compact(edu_th)})</span>',
+        f'<span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#86A789;"></i>지자체 <strong>{loc_pct:.1f}%</strong> ({_fmt_krw_amount_compact(loc_th)})</span>',
+        f'<span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#A67C52;"></i>보호자 <strong>{par_pct:.1f}%</strong> ({_fmt_krw_amount_compact(par_th)})</span>',
+    ]
+    if show_other:
+        legend_items.append(
+            f'<span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C8C2B6;"></i>기타 <strong>{oth_pct:.1f}%</strong> ({_fmt_krw_amount_compact(oth_th)})</span>'
+        )
+
+    rows_html_parts: list[str] = []
+    for lv in bundle.get("levels") or []:
+        rows_html_parts.append(
+            f"""
+            <tr>
+              <td><strong>{html.escape(str(lv.get("level_label") or "-"))}</strong></td>
+              <td class="r">{int(lv.get("school_count") or 0):,}</td>
+              <td class="r">{_fmt_krw_amount_compact(int(lv.get("total_thousand") or 0))}</td>
+              <td>{_bar_html(float(lv.get("edu_pct") or 0), float(lv.get("local_pct") or 0), float(lv.get("parent_pct") or 0), float(lv.get("other_pct") or 0), small=True)}</td>
+              <td class="r">{_fmt_krw_per_student(int(lv.get("per_student_krw") or 0))}</td>
+            </tr>
+            """
+        )
+
+    totals = bundle.get("totals") or {}
+    rows_html_parts.append(
+        f"""
+        <tr class="t4m-total-row">
+          <td>{html.escape(str(totals.get("level_label") or "합계 / 평균"))}</td>
+          <td class="r">{int(totals.get("school_count") or 0):,}</td>
+          <td class="r">{_fmt_krw_amount_compact(int(totals.get("total_thousand") or 0))}</td>
+          <td>{_bar_html(float(totals.get("edu_pct") or 0), float(totals.get("local_pct") or 0), float(totals.get("parent_pct") or 0), float(totals.get("other_pct") or 0), small=True)}</td>
+          <td class="r">{_fmt_krw_per_student(int(totals.get("per_student_krw") or 0))}</td>
+        </tr>
+        """
+    )
+
+    render_html(
+        f"""
+        <div class="t4m-card">
+          <div class="t4m-card-head">
+            <div>
+              <div class="t4m-card-title">Layer A · 학교급별 2025 정제 결산</div>
+              <div class="t4m-card-sub">100억 원 초과 단위 오기재(G1) 및 제외여부=Y(G5) 격리 후 집계</div>
+            </div>
+            <span class="t4m-scope-pill">단위: 원, % · {tot_schools:,}교</span>
+          </div>
+          <div class="t4m-big-kpi">총 급식 예산 <span class="t4m-kpi-num">{_fmt_krw_amount_compact(tot_th)}</span></div>
+          {_bar_html(edu_pct, loc_pct, par_pct, oth_pct, small=False)}
+          <div class="t4m-legend-row">{"".join(legend_items)}</div>
+          <table class="t4m-tbl">
+            <thead>
+              <tr>
+                <th>학교급</th>
+                <th class="r">학교 수</th>
+                <th class="r">총 급식 예산(결산)</th>
+                <th>재원 구성</th>
+                <th class="r">학생 1인당 연평균</th>
+              </tr>
+            </thead>
+            <tbody>
+              {"".join(rows_html_parts)}
+            </tbody>
+          </table>
+        </div>
+        """
+    )
+
+
+def render_t4_regional_budget_chart(
+    reg_rows: list[dict[str, Any]],
+    national_avg_krw: int,
+) -> None:
+    """Tab 4 Top-Right card: 17개 시도별 학생 1인당 연간 급식 예산 (stacked bar + dashed avg line)."""
+    rows = list(reg_rows or [])
+    has_other = any(int(r.get("other_per_student_krw") or 0) > 0 for r in rows)
+
+    legend_pills = [
+        f'<span class="t4m-leg-pill"><i class="t4m-leg-dot" style="background:{FOREST_GREEN};"></i>교육청</span>',
+        '<span class="t4m-leg-pill"><i class="t4m-leg-dot" style="background:#86A789;"></i>지자체</span>',
+        '<span class="t4m-leg-pill"><i class="t4m-leg-dot" style="background:#A67C52;"></i>보호자</span>',
+    ]
+    if has_other:
+        legend_pills.append('<span class="t4m-leg-pill"><i class="t4m-leg-dot" style="background:#C8C2B6;"></i>기타</span>')
+
+    if not rows:
+        render_html(
+            f"""
+            <div class="t4m-card">
+              <div class="t4m-card-head">
+                <div>
+                  <div class="t4m-card-title">17개 시도별 학생 1인당 연간 급식 예산 (결산 기준)</div>
+                  <div class="t4m-card-sub">정제 결산 합산 ÷ 학생수 (원/명)</div>
+                </div>
+              </div>
+              <div class="t3m-empty">시도별 예산 집계 데이터가 없습니다.</div>
+            </div>
+            """
+        )
+        return
+
+    max_val = max(
+        [int(r.get("total_per_student_krw") or 0) for r in rows] + [int(national_avg_krw or 0), 1]
+    )
+    axis_max = max_val * 1.06
+    avg_left_pct = min(max((float(national_avg_krw or 0) / axis_max) * 100.0, 0.0), 100.0)
+
+    bar_rows_html: list[str] = []
+    for r in rows:
+        sn = html.escape(str(r.get("short_name") or r.get("atpt_code") or "-"))
+        tot = int(r.get("total_per_student_krw") or 0)
+        edu = max(0, int(r.get("edu_per_student_krw") or 0))
+        loc = max(0, int(r.get("local_per_student_krw") or 0))
+        par = max(0, int(r.get("parent_per_student_krw") or 0))
+        oth = max(0, int(r.get("other_per_student_krw") or 0))
+
+        e_w = (edu / axis_max) * 100.0
+        l_w = (loc / axis_max) * 100.0
+        p_w = (par / axis_max) * 100.0
+        o_w = (oth / axis_max) * 100.0
+        segs = [
+            f'<span class="t4m-seg" style="width:{e_w:.2f}%;background:{FOREST_GREEN};"></span>',
+            f'<span class="t4m-seg" style="width:{l_w:.2f}%;background:#86A789;"></span>',
+            f'<span class="t4m-seg" style="width:{p_w:.2f}%;background:#A67C52;"></span>',
+        ]
+        if has_other and o_w > 0:
+            segs.append(f'<span class="t4m-seg" style="width:{o_w:.2f}%;background:#C8C2B6;"></span>')
+        val_txt = f"{round(tot / 10000):,}만" if tot >= 10000 else f"{tot:,}원"
+        title_attr = html.escape(
+            f"{r.get('office_name', sn)} · 합계 {tot:,}원 (교육청 {edu:,} / 지자체 {loc:,} / 보호자 {par:,})"
+        )
+        bar_rows_html.append(
+            f"""
+            <div class="t4m-reg-row" title="{title_attr}">
+              <div class="t4m-reg-name">{sn}</div>
+              <div class="t4m-reg-track">{"".join(segs)}</div>
+              <div class="t4m-reg-val">{val_txt}</div>
+            </div>
+            """
+        )
+
+    avg_line_html = ""
+    if int(national_avg_krw or 0) > 0:
+        avg_label = f"전국 평균 {round(national_avg_krw / 10000):,}만"
+        avg_line_html = (
+            f'<div class="t4m-reg-avg-wrap">'
+            f'<div class="t4m-reg-avg-label" style="left:{avg_left_pct:.2f}%;">{avg_label}</div>'
+            f'<div class="t4m-reg-avg-line" style="left:{avg_left_pct:.2f}%;"></div>'
+            f'</div>'
+        )
+
+    render_html(
+        f"""
+        <div class="t4m-card">
+          <div class="t4m-card-head">
+            <div>
+              <div class="t4m-card-title">17개 시도별 학생 1인당 연간 급식 예산 (결산 기준)</div>
+              <div class="t4m-card-sub">재원별 적층 · 정제 결산 총액 기준 내림차순</div>
+            </div>
+            <span class="t4m-scope-pill">{len(rows)}개 시도</span>
+          </div>
+          <div class="t4m-legend-row" style="margin-bottom:6px;">{"".join(legend_pills)}</div>
+          <div class="t4m-reg-chart">
+            {avg_line_html}
+            {"".join(bar_rows_html)}
+          </div>
+        </div>
+        """
+    )
+
+
+def render_t4_origin_kpis_and_bar(summary: dict[str, Any]) -> None:
+    """Tab 4 Bottom Row: Header badge + 3 equal KPI cards + full-width stacked summary bar."""
+    total = int(summary.get("total_count") or 0)
+    dom_c = int(summary.get("domestic_count") or 0)
+    mix_c = int(summary.get("mixed_count") or 0)
+    imp_c = int(summary.get("import_count") or 0)
+    mis_c = int(summary.get("missing_count") or 0)
+    tpl_c = int(summary.get("all_domestic_template_count") or 0)
+
+    dom_p = float(summary.get("domestic_pct") or 0.0)
+    mix_p = float(summary.get("mixed_pct") or 0.0)
+    imp_p = float(summary.get("import_pct") or 0.0)
+    mis_p = float(summary.get("missing_pct") or 0.0)
+    mix_imp_p = round(mix_p + imp_p, 1)
+
+    render_html(
+        f"""
+        <div class="t4m-sec-head">
+          <div>
+            <div class="t4m-sec-title">식단 정규화 · 원산지(ORPLC_INFO) 품질 점검</div>
+            <div class="t4m-sec-sub">fact_meal_daily 원산지 신고내역 텍스트 파싱 기준 (일괄 국내산 템플릿 {tpl_c:,}건 포함)</div>
+          </div>
+          <span class="t4m-count-badge">전체 {total:,}건 분석</span>
+        </div>
+        <div class="t4m-kpi-grid">
+          <div class="t4m-kpi-box">
+            <div class="t4m-kpi-box-label">국내산 식재료 비중</div>
+            <div class="t4m-kpi-box-val" style="color:{FOREST_GREEN};">{dom_p:.1f}%</div>
+            <div class="t4m-kpi-box-sub">{dom_c:,}건 (국내산 단일)</div>
+          </div>
+          <div class="t4m-kpi-box">
+            <div class="t4m-kpi-box-label">수입산·혼합 식재료</div>
+            <div class="t4m-kpi-box-val" style="color:#8A5D19;">{mix_imp_p:.1f}%</div>
+            <div class="t4m-kpi-box-sub">수입산 {imp_p:.1f}% ({imp_c:,}건) · 혼합 {mix_p:.1f}% ({mix_c:,}건)</div>
+          </div>
+          <div class="t4m-kpi-box">
+            <div class="t4m-kpi-box-label">원산지 미표기 / 오류</div>
+            <div class="t4m-kpi-box-val" style="color:#635E54;">{mis_c:,}건</div>
+            <div class="t4m-kpi-box-sub">전체 대비 {mis_p:.1f}%</div>
+          </div>
+        </div>
+        <div class="t4m-stack-bar" style="margin-bottom:6px;">
+          <span class="t4m-seg" style="width:{dom_p:.2f}%;background:{FOREST_GREEN};"></span>
+          <span class="t4m-seg" style="width:{mix_p:.2f}%;background:#C7923E;"></span>
+          <span class="t4m-seg" style="width:{imp_p:.2f}%;background:#B85A3F;"></span>
+          <span class="t4m-seg" style="width:{mis_p:.2f}%;background:#C8C2B6;"></span>
+        </div>
+        <div class="t4m-legend-row" style="margin-bottom:10px;">
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:{FOREST_GREEN};"></i>국내산 {dom_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C7923E;"></i>혼합 {mix_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#B85A3F;"></i>수입산 {imp_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C8C2B6;"></i>미표기 {mis_p:.1f}%</span>
+        </div>
+        """
+    )
+
+
+def render_t4_origin_table(page_data: dict[str, Any]) -> None:
+    """Tab 4 Bottom paginated ORPLC_INFO audit table."""
+    rows = page_data.get("rows") or []
+    if not rows:
+        render_html('<div class="t3m-empty">조건에 맞는 식단 데이터가 없습니다.</div>')
+        return
+
+    meal_code_label = {"1": "조식", "2": "중식", "3": "석식"}
+    comp_cls = {
+        "국내산": "t4m-pill-green",
+        "혼합": "t4m-pill-amber",
+        "수입산": "t4m-pill-terracotta",
+        "미표기": "t4m-pill-gray",
+    }
+
+    trs: list[str] = []
+    for r in rows:
+        s_name = html.escape(str(r.get("school_name") or r.get("neis_code") or "-"))
+        m_date = str(r.get("meal_date") or "")
+        if len(m_date) == 8 and m_date.isdigit():
+            m_date = f"{m_date[:4]}.{m_date[4:6]}.{m_date[6:8]}"
+        m_label = meal_code_label.get(str(r.get("meal_code") or ""), "-")
+        menu_txt = html.escape(str(r.get("menu_clean") or "-")[:90])
+        orplc_txt = html.escape(str(r.get("orplc_text") or "-")[:110])
+        comp = str(r.get("origin_composition") or "미표기")
+        pill_html = f'<span class="t4m-pill {comp_cls.get(comp, "t4m-pill-gray")}">{html.escape(comp)}</span>'
+
+        kcal = r.get("cal_kcal")
+        fgr = r.get("mlsv_fgr")
+        kcal_txt = f"{float(kcal):,.0f} kcal" if kcal not in (None, "", 0) else "-"
+        fgr_txt = f"{int(fgr):,}명" if fgr not in (None, "", 0) else "-"
+
+        lv = html.escape(str(r.get("level_label") or "-"))
+        flag = str(r.get("orplc_quality_flag") or "detailed")
+        if flag == "all_domestic_template":
+            st_html = '<span class="t4m-pill t4m-pill-amber">템플릿 주의</span>'
+        elif comp == "미표기":
+            st_html = '<span class="t4m-pill t4m-pill-gray">확인 필요</span>'
+        else:
+            st_html = '<span class="t4m-pill t4m-pill-green">정상 파싱</span>'
+
+        trs.append(
+            f"""
+            <tr>
+              <td>
+                <div class="t4m-audit-school">{s_name}</div>
+                <div class="t4m-audit-date">{html.escape(m_date)} · {m_label}</div>
+              </td>
+              <td class="t4m-audit-menu">{menu_txt}</td>
+              <td class="t4m-audit-orplc">{orplc_txt}</td>
+              <td class="c">{pill_html}</td>
+              <td class="r" style="white-space:nowrap;">
+                <div><strong>{kcal_txt}</strong></div>
+                <div class="t4m-audit-date">{fgr_txt}</div>
+              </td>
+              <td class="c" style="white-space:nowrap;">{lv}</td>
+              <td class="c">{st_html}</td>
+            </tr>
+            """
+        )
+
+    render_html(
+        f"""
+        <div class="t4m-audit-wrap">
+          <table class="t4m-audit-tbl">
+            <thead>
+              <tr>
+                <th>학교 / 일자</th>
+                <th>식단명 (메뉴 구성)</th>
+                <th>원산지 신고내역 (ORPLC_INFO)</th>
+                <th class="c">검증 결과</th>
+                <th class="r">칼로리 / 급식인원</th>
+                <th class="c">학교급</th>
+                <th class="c">점검 상태</th>
+              </tr>
+            </thead>
+            <tbody>
+              {"".join(trs)}
+            </tbody>
+          </table>
         </div>
         """
     )

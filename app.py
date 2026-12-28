@@ -46,6 +46,9 @@ from data_access.queries import (
     get_schedule_schools,
     get_school_detail,
     get_settlement_by_level,
+    get_t4_origin_summary,
+    get_t4_settlement_bundle,
+    query_t4_meal_origin_page,
     get_vendor_norm_rows,
     get_db_mtime,
     resolve_db_path,
@@ -76,6 +79,10 @@ from ui.components import (
     render_t3_v251_calendar_panel,
     render_t3_v251_kpi_row,
     render_t3_v251_region_rows,
+    render_t4_origin_kpis_and_bar,
+    render_t4_origin_table,
+    render_t4_regional_budget_chart,
+    render_t4_settlement_card,
     render_top_bar,
     status_pill,
 )
@@ -918,97 +925,97 @@ with tab3:
 
 
 # ---------------------------------------------------------------------------
-# Tab 4: 식단·원가 분석 (Layer A + 17개 시도 학생 1인당 예산 + 원산지 구분 배지)
+# Tab 4: 식단·원가 분석 (v2.6.0 Mockup 4.webp Layout — 100% Real DB)
 # ---------------------------------------------------------------------------
 with tab4:
-    render_callout(
-        "Layer A (2025 결산 총액) · 전국 17개 시도 학생 1인당 연간 급식 예산 분석",
-        "<strong>100억 원 초과 단위 오기재 격리(G1)</strong> 및 <strong>제외여부=Y(G5)</strong> 규칙을 일관 적용한 "
-        "전국 DB 기반 재원별(교육청·지자체·보호자·합계) 분석입니다. "
-        "심층 식재료 시계열 분석은 Phase 2B에서 별도 확장 예정입니다.",
-        tone="warn",
-    )
-
-    level_rows = get_settlement_by_level(DB_PATH)
-    render_table_card(
-        title="Layer A · 학교급별 2025 정제 결산 (천원)",
-        subtitle="100억 원 초과 단위 오기재 제외 · 재원별 분해",
-        columns=[
-            ("level_label", "학교급", False),
-            ("school_count", "학교수", True),
-            ("edu_office_amt", "교육청", True),
-            ("local_gov_amt", "지자체", True),
-            ("parent_amt", "보호자", True),
-            ("clean_total_amt", "합계(정제)", True),
-        ],
-        rows=level_rows,
-        right_badge="결산 총액",
-    )
-
+    t4_settlement = get_t4_settlement_bundle(DB_PATH)
     reg_budget_rows = get_regional_per_student_budget(DB_PATH)
-    render_table_card(
-        title="17개 시도별 학생 1인당 연간 급식 예산 (재원별 · 원/명)",
-        subtitle="정제 결산 기준 (제외여부=N, 100억 원 이하, 학생수 > 0 학교 합산 ÷ 전체 학생수)",
-        columns=[
-            ("short_name", "시도", False),
-            ("school_count", "학교수", True),
-            ("students", "학생수", True),
-            ("edu_per_student_krw", "교육청(원)", True),
-            ("local_per_student_krw", "지자체(원)", True),
-            ("parent_per_student_krw", "보호자(원)", True),
-            ("total_per_student_krw", "합계(원/명)", True),
-        ],
-        rows=reg_budget_rows,
-        right_badge=f"{len(reg_budget_rows)}개 시도",
-        empty_text="시도별 예산 집계 데이터가 없습니다.",
-    )
 
-    # Meal & ORPLC_INFO audit table with 국내산 / 수입산 / 혼합 / 미표기 badge
-    meal_rows = get_meal_rows(limit=150, db_path=DB_PATH)
-    meal_table = []
-    meal_code_label = {"1": "조식", "2": "중식", "3": "석식"}
-    origin_tone_map = {
-        "국내산": "green",
-        "수입산": "coral",
-        "혼합": "amber",
-        "미표기": "gray",
-    }
-    for r in meal_rows:
-        sig = str(r.get("potato_signal") or "none")
-        sig_tone = "coral" if sig == "explicit" else ("amber" if sig in {"hidden", "ambiguous"} else "gray")
-        orplc_flag = str(r.get("orplc_quality_flag") or "detailed")
-        orplc_tone = "amber" if orplc_flag == "all_domestic_template" else "green"
-        comp = str(r.get("origin_composition") or "미표기")
-        meal_table.append(
-            {
-                "meal_date": r.get("meal_date"),
-                "school_name": r.get("school_name_display"),
-                "meal_label": meal_code_label.get(str(r.get("meal_code") or ""), "-"),
-                "menu_clean": (str(r.get("menu_clean") or "-"))[:80],
-                "potato_pill": status_pill(sig, sig_tone),
-                "origin_comp_pill": status_pill(comp, origin_tone_map.get(comp, "gray")),
-                "orplc_clean": (str(r.get("orplc_clean") or "-"))[:95],
-                "orplc_pill": status_pill(orplc_flag, orplc_tone),
-            }
+    # Top Row — 2-Column Grid (1 : 1)
+    col_t4_l, col_t4_r = st.columns([1, 1], gap="medium")
+    with col_t4_l:
+        render_t4_settlement_card(t4_settlement)
+    with col_t4_r:
+        render_t4_regional_budget_chart(
+            reg_budget_rows,
+            int(t4_settlement.get("national_avg_per_student_krw") or 0),
         )
 
-    render_table_card(
-        title="식단 정규화 · 원산지(ORPLC_INFO) 품질 점검",
-        subtitle="원산지 구성비(국내산/수입산/혼합/미표기) 배지 및 일괄 국내산 템플릿 탐지",
-        columns=[
-            ("meal_date", "일자", False),
-            ("school_name", "학교명", False),
-            ("meal_label", "끼니", False),
-            ("menu_clean", "정제 식단", False),
-            ("potato_pill", "감자 시그널", False),
-            ("origin_comp_pill", "원산지 구분", False),
-            ("orplc_clean", "원산지 정제", False),
-            ("orplc_pill", "원산지 품질", False),
-        ],
-        rows=meal_table,
-        right_badge=f"샘플 {len(meal_table):,}건",
-        empty_text="적재된 식단 데이터가 없습니다.",
-    )
+    # Bottom Row — Full-Width Single White Card (ORPLC_INFO audit & pagination)
+    with st.container(border=True):
+        t4_summary = get_t4_origin_summary(DB_PATH)
+        render_t4_origin_kpis_and_bar(t4_summary)
+
+        fc1, fc2, fc3, fc4 = st.columns([1.4, 1.0, 1.8, 0.8], gap="small")
+        with fc1:
+            t4_origin_opt = st.selectbox(
+                "원산지 구분",
+                options=["ALL", "국내산", "혼합", "수입산", "미표기"],
+                format_func=lambda x: "전체 원산지" if x == "ALL" else x,
+                key="t4_origin_filter",
+                label_visibility="collapsed",
+            )
+        with fc2:
+            t4_level_opt = st.selectbox(
+                "학교급",
+                options=["ALL", "02", "03", "04"],
+                format_func=lambda x: {"ALL": "전체 학교급", "02": "초등학교", "03": "중학교", "04": "고등학교"}.get(x, x),
+                key="t4_level_filter",
+                label_visibility="collapsed",
+            )
+        with fc3:
+            t4_kw = st.text_input(
+                "검색",
+                placeholder="학교명 · 메뉴 · 원산지 검색",
+                key="t4_origin_keyword",
+                label_visibility="collapsed",
+            )
+        with fc4:
+            t4_page_size = st.selectbox(
+                "행 수",
+                options=[15, 10],
+                format_func=lambda x: f"{x}행/쪽",
+                key="t4_origin_page_size",
+                label_visibility="collapsed",
+            )
+
+        # Reset page to 1 when filters change
+        t4_filter_sig = f"{t4_origin_opt}|{t4_level_opt}|{t4_kw.strip()}|{t4_page_size}"
+        if st.session_state.get("t4_last_filter_sig") != t4_filter_sig:
+            st.session_state["t4_last_filter_sig"] = t4_filter_sig
+            st.session_state["t4_origin_page"] = 1
+
+        t4_cur_page = int(st.session_state.get("t4_origin_page") or 1)
+        t4_page_data = query_t4_meal_origin_page(
+            origin_filter=t4_origin_opt,
+            level_filter=t4_level_opt,
+            keyword=t4_kw,
+            page=t4_cur_page,
+            page_size=int(t4_page_size),
+            db_path=DB_PATH,
+        )
+        t4_cur_page = int(t4_page_data["page"])
+        t4_total_pages = int(t4_page_data["total_pages"])
+        st.session_state["t4_origin_page"] = t4_cur_page
+
+        render_t4_origin_table(t4_page_data)
+
+        pg_l, pg_m, pg_r = st.columns([1, 2, 1], gap="small")
+        with pg_l:
+            if st.button("← 이전", key="t4_pg_prev", disabled=(t4_cur_page <= 1), use_container_width=True):
+                st.session_state["t4_origin_page"] = max(1, t4_cur_page - 1)
+                st.rerun()
+        with pg_m:
+            render_html(
+                f'<div style="text-align:center;font-size:13px;color:#5C564C;padding-top:8px;">'
+                f'검색 <strong>{t4_page_data["total_filtered"]:,}</strong>건 · '
+                f'<strong>{t4_cur_page:,}</strong> / {t4_total_pages:,} 페이지'
+                f'</div>'
+            )
+        with pg_r:
+            if st.button("다음 →", key="t4_pg_next", disabled=(t4_cur_page >= t4_total_pages), use_container_width=True):
+                st.session_state["t4_origin_page"] = min(t4_total_pages, t4_cur_page + 1)
+                st.rerun()
 
 
 # ---------------------------------------------------------------------------

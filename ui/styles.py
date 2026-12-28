@@ -3660,5 +3660,337 @@ GLOBAL_CSS = f"""
   .t3m-ev-empty {{ font-size: 13px !important; color: #777268; padding: 6px 0; }}
   .t3m-empty {{ text-align: center; font-size: 14px !important; color: {MUTED_TEXT}; padding: 18px 0; }}
 
+
+  /* =========================================================================
+     v2.6.0 Tab 4 (식단·원가 분석) Mockup 4.webp Layout (20/15/14/13px)
+     ========================================================================= */
+  .t4m-card {{
+    background: #FFFFFF;
+    border: 1px solid #E6E0D4;
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04);
+    margin-bottom: 12px;
+    font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }}
+  .t4m-card-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+  }}
+  .t4m-card-title {{
+    font-size: 15px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    line-height: 1.3;
+  }}
+  .t4m-card-sub {{
+    font-size: 13px !important;
+    color: #6B655B;
+    margin-top: 2px;
+  }}
+  .t4m-scope-pill {{
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #F4EFE6;
+    border: 1px solid #E4DDD0;
+    font-size: 13px !important;
+    font-weight: 500;
+    color: #5C564C;
+    white-space: nowrap;
+  }}
+  .t4m-big-kpi {{
+    font-size: 20px !important;
+    font-weight: 800;
+    color: {SLATE_TEXT};
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    margin: 2px 0 10px 0;
+  }}
+  .t4m-big-kpi .t4m-kpi-num {{
+    font-size: 20px !important;
+    font-weight: 800;
+    color: {FOREST_GREEN};
+  }}
+  .t4m-stack-bar {{
+    display: flex;
+    width: 100%;
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #EEEAE2;
+    margin-bottom: 8px;
+  }}
+  .t4m-stack-bar.sm {{
+    height: 10px;
+    margin-bottom: 0;
+    min-width: 96px;
+  }}
+  .t4m-seg {{
+    height: 100%;
+    display: block;
+  }}
+  .t4m-legend-row {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 13px !important;
+    color: #4E4A42;
+  }}
+  .t4m-leg-item {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }}
+  .t4m-leg-dot {{
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+    flex: 0 0 9px;
+  }}
+  .t4m-leg-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #F7F3EC;
+    border: 1px solid #E6E0D4;
+    font-size: 13px !important;
+    color: #4E4A42;
+    white-space: nowrap;
+  }}
+  .t4m-tbl {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px !important;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t4m-tbl th {{
+    text-align: left;
+    font-weight: 600;
+    color: #6B655B;
+    font-size: 13px !important;
+    padding: 7px 6px;
+    border-bottom: 1px solid #E6E0D4;
+    background: #FAF7F2;
+    white-space: nowrap;
+  }}
+  .t4m-tbl th.r, .t4m-tbl td.r {{ text-align: right; }}
+  .t4m-tbl th.c, .t4m-tbl td.c {{ text-align: center; }}
+  .t4m-tbl td {{
+    padding: 8px 6px;
+    border-bottom: 1px solid #F1ECE3;
+    color: {SLATE_TEXT};
+    vertical-align: middle;
+    font-size: 13px !important;
+  }}
+  .t4m-tbl tr.t4m-total-row td {{
+    font-weight: 700;
+    background: #FAF7F2;
+    border-top: 1px solid #E2DBD0;
+    border-bottom: none;
+  }}
+
+  /* Right card: 17개 시도 stacked horizontal bar chart */
+  .t4m-reg-chart {{
+    position: relative;
+    padding-top: 18px;
+    padding-bottom: 4px;
+  }}
+  .t4m-reg-avg-wrap {{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 48px;
+    right: 76px;
+    pointer-events: none;
+    z-index: 2;
+  }}
+  .t4m-reg-avg-line {{
+    position: absolute;
+    top: 16px;
+    bottom: 2px;
+    width: 0;
+    border-left: 1.5px dashed #5C564C;
+  }}
+  .t4m-reg-avg-label {{
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 12px !important;
+    font-weight: 700;
+    color: #4E4A42;
+    background: rgba(255, 255, 255, 0.94);
+    padding: 0 4px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }}
+  .t4m-reg-row {{
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 72px;
+    gap: 6px;
+    align-items: center;
+    height: 19px;
+    margin-bottom: 3px;
+    position: relative;
+    z-index: 1;
+  }}
+  .t4m-reg-name {{
+    font-size: 13px !important;
+    font-weight: 600;
+    color: {SLATE_TEXT};
+    text-align: right;
+    white-space: nowrap;
+  }}
+  .t4m-reg-track {{
+    position: relative;
+    width: 100%;
+    height: 12px;
+    background: #F3EFE8;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+  }}
+  .t4m-reg-val {{
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #4E4A42;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+
+  /* Bottom row: Origin KPI cards & summary bar */
+  .t4m-kpi-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }}
+  .t4m-kpi-box {{
+    background: #FAF7F2;
+    border: 1px solid #EAE4D8;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }}
+  .t4m-kpi-box-label {{
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #5C564C;
+    margin-bottom: 4px;
+  }}
+  .t4m-kpi-box-val {{
+    font-size: 20px !important;
+    font-weight: 800;
+    color: {SLATE_TEXT};
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }}
+  .t4m-kpi-box-sub {{
+    font-size: 13px !important;
+    color: #6B655B;
+    margin-top: 3px;
+  }}
+
+  /* Origin audit table */
+  .t4m-audit-wrap {{
+    overflow-x: auto;
+    border: 1px solid #EAE4D8;
+    border-radius: 10px;
+    background: #FFFFFF;
+  }}
+  .t4m-audit-tbl {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px !important;
+  }}
+  .t4m-audit-tbl th {{
+    text-align: left;
+    padding: 9px 10px;
+    background: #FAF7F2;
+    border-bottom: 1px solid #E6E0D4;
+    font-weight: 600;
+    color: #5C564C;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }}
+  .t4m-audit-tbl th.r, .t4m-audit-tbl td.r {{ text-align: right; }}
+  .t4m-audit-tbl th.c, .t4m-audit-tbl td.c {{ text-align: center; }}
+  .t4m-audit-tbl td {{
+    padding: 8px 10px;
+    border-bottom: 1px solid #F3EFE8;
+    color: {SLATE_TEXT};
+    vertical-align: top;
+    line-height: 1.38;
+    font-size: 13px !important;
+  }}
+  .t4m-audit-tbl tr:last-child td {{ border-bottom: none; }}
+  .t4m-audit-school {{ font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; }}
+  .t4m-audit-date {{ font-size: 13px !important; color: #777268; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+  .t4m-audit-menu {{
+    max-width: 300px;
+    color: {SLATE_TEXT};
+    word-break: keep-all;
+  }}
+  .t4m-audit-orplc {{
+    max-width: 320px;
+    color: #524D45;
+    word-break: break-word;
+  }}
+  .t4m-pill {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 13px !important;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }}
+  .t4m-pill-green {{ background: #EDF5F0; color: #245B3C; border-color: #CFE2D6; }}
+  .t4m-pill-amber {{ background: #FAF3E6; color: #8A5D19; border-color: #EAD8B5; }}
+  .t4m-pill-terracotta {{ background: #FDF2EE; color: #A0462B; border-color: #EDCBC0; }}
+  .t4m-pill-gray {{ background: #F2EFE9; color: #635E54; border-color: #DFD9CE; }}
+  .t4m-sec-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }}
+  .t4m-sec-title {{
+    font-size: 15px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+  }}
+  .t4m-sec-sub {{
+    font-size: 13px !important;
+    color: #6B655B;
+    margin-top: 2px;
+  }}
+  .t4m-count-badge {{
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #EDF5F0;
+    border: 1px solid #CFE2D6;
+    color: #245B3C;
+    font-size: 13px !important;
+    font-weight: 700;
+    white-space: nowrap;
+  }}
+
 </style>
 """
