@@ -1052,6 +1052,7 @@ with tab5:
                 "key": "G1",
                 "title": "G1 단위 오기재",
                 "color": "#C2594B",
+                "tint": "red",
                 "count": int(gr.get("g1_count") or 0),
                 "impact": g1_impact,
                 "desc": "단위 오류(100억 초과) 자동 격리 및 정제",
@@ -1060,6 +1061,7 @@ with tab5:
                 "key": "G2",
                 "title": "G2 비급식 코드25",
                 "color": "#C7933E",
+                "tint": "amber",
                 "count": int(gr.get("g2_count") or 0),
                 "impact": "평균 예산 분모 보호",
                 "desc": "방송통신고·방송통신중 등 비급식 대상 분리",
@@ -1068,6 +1070,7 @@ with tab5:
                 "key": "G3",
                 "title": "G3 급식비율 >100%",
                 "color": "#2C6E49",
+                "tint": "sage",
                 "count": int(gr.get("g3_count") or 0),
                 "impact": "교직원·다식 식수 보존",
                 "desc": "재학생 초과 식수 및 복수 배식 보존(절삭 금지)",
@@ -1076,6 +1079,7 @@ with tab5:
                 "key": "G4",
                 "title": "G4 직영 인력 0명",
                 "color": "#A67C52",
+                "tint": "amber",
                 "count": int(gr.get("g4_count") or 0),
                 "impact": "공동조리·운반 거점 식별",
                 "desc": "조리인력 미배치 직영 학교 연계 분석",
@@ -1084,6 +1088,7 @@ with tab5:
                 "key": "REGION_PATCHED",
                 "title": "지역명 결측 보정",
                 "color": "#86A789",
+                "tint": "sage",
                 "count": int(gr.get("region_patched_count") or 0),
                 "impact": "행정구역 정합성 보완",
                 "desc": "도로명/지번 누락 지역 시도교육청 교차 보정",
@@ -1092,6 +1097,7 @@ with tab5:
                 "key": "UNMATCHED",
                 "title": "NEIS 미매칭",
                 "color": "#C2594B",
+                "tint": "red",
                 "count": int(gr.get("unmatched_count") or 0),
                 "impact": "폐교·구교명 이력 추적",
                 "desc": "미매칭 코드 이력 관리 및 API 오류 차단",
@@ -1106,6 +1112,16 @@ with tab5:
             '</div>'
         )
 
+        def _t5_toggle_guardrail(key_name: str) -> None:
+            if st.session_state.get("t5_active_guardrail") == key_name:
+                st.session_state["t5_active_guardrail"] = None
+            else:
+                st.session_state["t5_active_guardrail"] = key_name
+                st.session_state["t5_drill_page"] = 1
+
+        def _t5_step_page(new_pg: int) -> None:
+            st.session_state["t5_drill_page"] = max(1, int(new_pg))
+
         active_key = st.session_state.get("t5_active_guardrail")
         for row_start in (0, 3):
             cols = st.columns(3, gap="small")
@@ -1113,19 +1129,16 @@ with tab5:
                 k = it["key"]
                 is_act = (active_key == k)
                 with cols[idx]:
-                    render_t5_guardrail_card_preview(it, is_active=is_act)
-                    if st.button(
-                        "닫기 ▲" if is_act else f"상세 보기 ({it['count']:,}교)",
-                        key=f"t5_gr_btn_{k}",
-                        use_container_width=True,
-                        type="primary" if is_act else "secondary",
-                    ):
-                        if is_act:
-                            st.session_state["t5_active_guardrail"] = None
-                        else:
-                            st.session_state["t5_active_guardrail"] = k
-                            st.session_state["t5_drill_page"] = 1
-                        st.rerun()
+                    with st.container(key=f"t5_gwrap_{k}"):
+                        render_t5_guardrail_card_preview(it, is_active=is_act)
+                        st.button(
+                            "닫기 ▲" if is_act else f"상세 보기 ({it['count']:,}교)",
+                            key=f"t5_gr_btn_{k}",
+                            use_container_width=True,
+                            type="primary" if is_act else "secondary",
+                            on_click=_t5_toggle_guardrail,
+                            args=(k,),
+                        )
 
         render_html(
             f'<div class="t5m-guard-foot">'
@@ -1137,7 +1150,7 @@ with tab5:
         active_key = st.session_state.get("t5_active_guardrail")
         if active_key:
             cur_pg = int(st.session_state.get("t5_drill_page") or 1)
-            page_data = query_t5_drilldown_page(active_key, page=cur_pg, page_size=15, db_path=DB_PATH)
+            page_data = query_t5_drilldown_page(active_key, page=cur_pg, page_size=10, db_path=DB_PATH)
             cur_pg = int(page_data["page"])
             tot_pg = int(page_data["total_pages"])
             st.session_state["t5_drill_page"] = cur_pg
@@ -1145,19 +1158,29 @@ with tab5:
             if tot_pg > 1:
                 pl, pm, pr = st.columns([1, 2, 1], gap="small")
                 with pl:
-                    if st.button("← 이전", key="t5_pg_prev", disabled=(cur_pg <= 1), use_container_width=True):
-                        st.session_state["t5_drill_page"] = max(1, cur_pg - 1)
-                        st.rerun()
+                    st.button(
+                        "← 이전",
+                        key="t5_pg_prev",
+                        disabled=(cur_pg <= 1),
+                        use_container_width=True,
+                        on_click=_t5_step_page,
+                        args=(max(1, cur_pg - 1),),
+                    )
                 with pm:
                     render_html(
                         f'<div style="text-align:center;font-size:13px;color:#5C564C;padding-top:6px;">'
-                        f'<strong>{cur_pg:,}</strong> / {tot_pg:,} 페이지 (총 {page_data["total_rows"]:,}교)'
+                        f'<strong>{cur_pg:,}</strong> / {tot_pg:,} 페이지 (총 {page_data["total_rows"]:,}교 · 10행/쪽)'
                         f'</div>'
                     )
                 with pr:
-                    if st.button("다음 →", key="t5_pg_next", disabled=(cur_pg >= tot_pg), use_container_width=True):
-                        st.session_state["t5_drill_page"] = min(tot_pg, cur_pg + 1)
-                        st.rerun()
+                    st.button(
+                        "다음 →",
+                        key="t5_pg_next",
+                        disabled=(cur_pg >= tot_pg),
+                        use_container_width=True,
+                        on_click=_t5_step_page,
+                        args=(min(tot_pg, cur_pg + 1),),
+                    )
 
         render_t5_bottom_grid(t5_bundle)
 

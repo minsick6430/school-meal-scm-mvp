@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.0</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.1</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4230,14 +4230,16 @@ def _svg_donut_ring(pct: float, color: str) -> str:
     r = 23
     circ = 2.0 * 3.141592653589793 * r
     dash = circ * (clamped / 100.0)
+    label_txt = f"{clamped:.2f}%" if (99.90 <= clamped < 100.0) else f"{clamped:.1f}%"
+    f_size = "9.8" if len(label_txt) >= 6 else "11.2"
     return (
         f'<svg class="t5m-donut" viewBox="0 0 58 58" aria-label="{clamped:.2f}%">'
         f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="#EAE4D8" stroke-width="5.5"/>'
         f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="5.5" '
         f'stroke-linecap="round" stroke-dasharray="{dash:.2f} {circ:.2f}" '
         f'transform="rotate(-90 29 29)"/>'
-        f'<text x="29" y="33" text-anchor="middle" font-size="11.5" font-weight="700" '
-        f'fill="#2D2A26">{clamped:.1f}%</text>'
+        f'<text x="29" y="32.5" text-anchor="middle" font-size="{f_size}" font-weight="700" '
+        f'fill="#2D2A26">{label_txt}</text>'
         f'</svg>'
     )
 
@@ -4301,19 +4303,26 @@ def render_t5_kpi_row(bundle: dict[str, Any]) -> None:
     ]
 
     html_cards = []
-    for title, val_str, pct, col, sub, foot in cards:
+    for idx_c, (title, val_str, pct, col, sub, foot) in enumerate(cards):
+        check_html = '<span class="t5m-kpi-check" title="검증 완료">✓</span>' if idx_c == 0 else ""
+        w_pct = min(max(pct, 0.0), 100.0)
+        dot_html = (
+            f'<span class="t5m-bar-dot" style="left:{w_pct:.2f}%;background:{col};"></span>'
+            if idx_c == 3
+            else ""
+        )
         html_cards.append(
             f"""
             <div class="t5m-kpi-card">
               <div class="t5m-kpi-top">
                 <div style="min-width:0;">
                   <div class="t5m-kpi-title">{html.escape(title)}</div>
-                  <div class="t5m-kpi-val" style="color:{col};">{html.escape(val_str)}</div>
+                  <div class="t5m-kpi-val" style="color:{col};">{html.escape(val_str)}{check_html}</div>
                   <div class="t5m-kpi-sub">{html.escape(sub)}</div>
                 </div>
                 {_svg_donut_ring(pct, col)}
               </div>
-              <div class="t5m-bar-track"><span class="t5m-bar-fill" style="width:{min(max(pct, 0.0), 100.0):.2f}%;background:{col};"></span></div>
+              <div class="t5m-bar-track"><span class="t5m-bar-fill" style="width:{w_pct:.2f}%;background:{col};"></span>{dot_html}</div>
               <div class="t5m-kpi-foot">{html.escape(foot)}</div>
             </div>
             """
@@ -4323,12 +4332,14 @@ def render_t5_kpi_row(bundle: dict[str, Any]) -> None:
 
 
 def render_t5_guardrail_card_preview(item: dict[str, Any], is_active: bool = False) -> None:
-    """Single Tab 5 guardrail card HTML (paired with clickable Streamlit drilldown button)."""
+    """Single Tab 5 guardrail card HTML (paired flush with clickable footer button)."""
     col = str(item.get("color") or "#2C6E49")
+    tint = str(item.get("tint") or "")
+    tint_cls = f" tint-{tint}" if tint else ""
     act_cls = " active" if is_active else ""
     render_html(
         f"""
-        <div class="t5m-guard-card{act_cls}">
+        <div class="t5m-guard-card{tint_cls}{act_cls}">
           <div class="t5m-guard-head">
             <span class="t5m-guard-label" style="color:{col};">
               <i class="t5m-guard-dot" style="background:{col};"></i>
@@ -4441,12 +4452,13 @@ def render_t5_bottom_grid(bundle: dict[str, Any]) -> None:
         else:
             pill = f'<span class="t5m-pill t5m-pill-err">{html.escape(st_raw)}</span>'
         sum_txt = html.escape(str(a.get("summary") or "-"))
+        sum_tip = html.escape(str(a.get("summary_full") or a.get("summary") or "-"))
         audit_trs.append(
             f"""
             <tr>
               <td style="white-space:nowrap;">{html.escape(str(a.get("run_at") or "-"))}</td>
               <td style="white-space:nowrap;"><strong>{html.escape(str(a.get("pipeline_name") or "-"))}</strong></td>
-              <td class="t5m-ellipsis" title="{sum_txt}">{sum_txt}</td>
+              <td class="t5m-ellipsis" title="{sum_tip}">{sum_txt}</td>
               <td class="r" style="white-space:nowrap;">{int(a.get("records_read") or 0):,} / {int(a.get("records_written") or 0):,}</td>
               <td class="r">{int(a.get("warnings_count") or 0):,}</td>
               <td class="c">{pill}</td>

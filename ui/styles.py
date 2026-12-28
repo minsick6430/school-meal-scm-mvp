@@ -4503,5 +4503,94 @@ GLOBAL_CSS = f"""
   .t5m-pill-err {{ background: #C2594B; color: #FFFFFF; }}
   .t5m-pill-grp {{ background: #F4EFE6; color: #4E4A42; border: 1px solid #E2DBD0; font-weight: 600; }}
 
+
+  /* =========================================================================
+     v2.7.1 Tab 5 Polish: Flush Pastel Guardrail Cards + KPI Dot/Checkmark
+     ========================================================================= */
+  .t5m-kpi-check {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #2C6E49;
+    color: #FFFFFF;
+    font-size: 11px !important;
+    font-weight: 800;
+    vertical-align: middle;
+    margin-left: 4px;
+    transform: translateY(-1px);
+  }}
+  .t5m-bar-track {{
+    position: relative;
+    overflow: visible !important;
+  }}
+  .t5m-bar-dot {{
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.2);
+  }}
+  /* Flush card + footer trigger button (zero gap) */
+  [class*="st-key-t5_gwrap_"] {{
+    gap: 0 !important;
+    margin-bottom: 10px !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    border: 1px solid #E5DFD3 !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04) !important;
+  }}
+  [class*="st-key-t5_gwrap_"] > div,
+  [class*="st-key-t5_gwrap_"] [data-testid="stVerticalBlock"],
+  [class*="st-key-t5_gwrap_"] [data-testid="stElementContainer"] {{
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card {{
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin-bottom: 0 !important;
+    padding: 13px 15px 10px 15px !important;
+  }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-red {{ background: #FDF4F2 !important; }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-amber {{ background: #FBF6EE !important; }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-sage {{ background: #F2F7F3 !important; }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.active {{
+    box-shadow: 0 0 0 1.5px #2C6E49 inset !important;
+  }}
+  .st-key-t5_gwrap_G1, .st-key-t5_gwrap_UNMATCHED {{ border-color: #ECCBC3 !important; }}
+  .st-key-t5_gwrap_G2, .st-key-t5_gwrap_G4 {{ border-color: #E9D9BE !important; }}
+  .st-key-t5_gwrap_G3, .st-key-t5_gwrap_REGION_PATCHED {{ border-color: #CDE0D2 !important; }}
+  [class*="st-key-t5_gwrap_"] button {{
+    border: none !important;
+    border-top: 1px solid #EAE4D8 !important;
+    border-radius: 0 !important;
+    background: #FFFFFF !important;
+    color: #5C564C !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 6px 12px !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    box-shadow: none !important;
+  }}
+  [class*="st-key-t5_gwrap_"] button:hover {{
+    background: #F4EFE6 !important;
+    color: #2D2A26 !important;
+  }}
+  [class*="st-key-t5_gwrap_"] button[kind="primary"] {{
+    background: #2C6E49 !important;
+    color: #FFFFFF !important;
+    border-top-color: #2C6E49 !important;
+  }}
+
 </style>
 """

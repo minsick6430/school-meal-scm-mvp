@@ -2660,35 +2660,48 @@ def query_t4_meal_origin_page(
 # v2.7.0 Tab 5 (데이터 품질 점검) — 5.webp Real-DB Snapshot & Drilldown
 # ---------------------------------------------------------------------------
 
+def _fmt_ymd_range_short(s: str, e: str) -> str:
+    s_c = str(s or "").strip()
+    e_c = str(e or "").strip()
+    if len(s_c) == 8 and len(e_c) == 8 and s_c.isdigit() and e_c.isdigit():
+        if s_c[:6] == e_c[:6]:
+            return f"{s_c[:4]}.{s_c[4:6]}.{s_c[6:8]}~{e_c[6:8]}"
+        return f"{s_c[:4]}.{s_c[4:6]}.{s_c[6:8]}~{e_c[4:6]}.{e_c[6:8]}"
+    return f"{s_c}~{e_c}"
+
+
 def _summarize_audit_details(details_json: str | None) -> str:
-    """Extract a concise real-data summary string from etl_audit_log.details_json."""
+    """Extract a concise, readable real-data summary string from etl_audit_log.details_json."""
     if not details_json:
         return "-"
     try:
         d = json.loads(details_json)
     except Exception:
-        return str(details_json)[:60]
+        return str(details_json)[:48]
     if not isinstance(d, dict):
-        return str(details_json)[:60]
+        return str(details_json)[:48]
     parts: list[str] = []
     if d.get("office"):
-        parts.append(f"교육청 {d['office']}")
+        parts.append(str(d["office"]).strip())
     dr = d.get("date_range")
     if isinstance(dr, dict) and dr.get("from") and dr.get("to"):
-        parts.append(f"{dr['from']}..{dr['to']}")
+        parts.append(_fmt_ymd_range_short(dr["from"], dr["to"]))
     elif d.get("from_date") and d.get("to_date"):
-        parts.append(f"{d['from_date']}..{d['to_date']}")
-    if d.get("mode"):
-        parts.append(str(d["mode"]))
+        parts.append(_fmt_ymd_range_short(d["from_date"], d["to_date"]))
     if d.get("schools_attempted") is not None:
-        ok = d.get("schools_succeeded", 0)
-        fail = d.get("schools_failed", 0)
-        parts.append(f"{ok}/{d['schools_attempted']}교 (실패 {fail})")
+        ok = int(d.get("schools_succeeded") or 0)
+        att = int(d.get("schools_attempted") or 0)
+        if ok == att:
+            parts.append(f"{att:,}교")
+        else:
+            parts.append(f"{ok:,}/{att:,}교")
     elif d.get("matched_target_schools") is not None:
-        parts.append(f"대상 {d['matched_target_schools']}교")
-    if d.get("sd_schul_code"):
+        parts.append(f"{int(d['matched_target_schools']):,}교")
+    elif d.get("sd_schul_code"):
         parts.append(f"코드 {d['sd_schul_code']}")
-    return " · ".join(parts) if parts else str(details_json)[:60]
+    elif d.get("mode"):
+        parts.append(str(d["mode"]))
+    return " · ".join(parts) if parts else str(details_json)[:48]
 
 
 @_cache_by_db_mtime(ttl=300)
@@ -2778,6 +2791,7 @@ def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
                 "records_written": int(r["records_written"] or 0),
                 "warnings_count": int(r["warnings_count"] or 0),
                 "summary": _summarize_audit_details(r["details_json"]),
+                "summary_full": str(r["details_json"] or "")[:300],
             }
             for r in audit_rows_raw
         ]
@@ -2833,16 +2847,20 @@ def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
         conn.close()
 
 
-@_cache_by_db_mtime(ttl=300)
-def query_t5_drilldown_page(
-    guardrail_key: str,
-    page: int = 1,
-    page_size: int = 15,
+_T5_MEM_CACHE: dict[tuple[str, float], dict[str, list[dict[str, Any]]]] = {}
+
+
+@_cache_data(ttl=600, max_entries=4)
+def _load_t5_drilldown_snapshot_cached(
+    db_mtime: float,
     db_path: str | None = None,
-) -> dict[str, Any]:
-    """Paginated live DB drilldown for any of the 6 Tab 5 guardrail cards."""
-    key = str(guardrail_key or "G1").upper()
-    p_size = max(1, min(50, int(page_size or 15)))
+) -> dict[str, list[dict[str, Any]]]:
+    """Load ALL 6 guardrail school lists in ONE SQL pass per db_mtime (0 SQL on click)."""
+    cache_key = (str(db_path or ""), float(db_mtime))
+    cached = _T5_MEM_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
     conn = _open_readonly(db_path)
     try:
         cols = _get_table_columns(conn, "dim_school_bridge")
@@ -2858,26 +2876,6 @@ def query_t5_drilldown_page(
         else:
             rp_where = "0 = 1"
 
-        where_map = {
-            "G1": "d.unit_error_flag = 1",
-            "G2": "(d.school_level_code = '25' OR d.is_meal_target = 0)",
-            "G3": "d.high_meal_ratio_flag = 1",
-            "G4": "d.has_zero_staff_direct_flag = 1",
-            "REGION_PATCHED": rp_where,
-            "UNMATCHED": f"{status_expr} != 'MATCHED'",
-        }
-        where_sql = where_map.get(key, "1 = 0")
-
-        total_rows = int(
-            conn.execute(
-                f"SELECT COUNT(*) FROM dim_school_bridge d WHERE {where_sql}"
-            ).fetchone()[0]
-            or 0
-        )
-        total_pages = max(1, (total_rows + p_size - 1) // p_size)
-        cur_page = min(max(1, int(page or 1)), total_pages)
-        offset = (cur_page - 1) * p_size
-
         reason_col = "a.unit_error_reason" if has_unit_reason else "NULL AS unit_error_reason"
         note_col = "d.source_note" if has_src_note else "NULL AS source_note"
 
@@ -2889,51 +2887,99 @@ def query_t5_drilldown_page(
                 d.ju_org_nm,
                 d.region_patched,
                 d.school_level_code,
+                d.is_meal_target,
                 d.meal_mode,
                 d.student_count,
                 d.staff_count,
                 d.meal_ratio_pct,
+                d.unit_error_flag,
+                d.high_meal_ratio_flag,
+                d.has_zero_staff_direct_flag,
+                CASE WHEN {rp_where} THEN 1 ELSE 0 END AS is_rp,
                 a.total_amt,
                 {reason_col},
                 {note_col},
                 {status_expr} AS match_status
             FROM dim_school_bridge d
             LEFT JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
-            WHERE {where_sql}
+            WHERE d.unit_error_flag = 1
+               OR d.school_level_code = '25'
+               OR d.is_meal_target = 0
+               OR d.high_meal_ratio_flag = 1
+               OR d.has_zero_staff_direct_flag = 1
+               OR {rp_where}
+               OR {status_expr} != 'MATCHED'
             ORDER BY COALESCE(a.total_amt, 0) DESC, d.school_name ASC
-            LIMIT ? OFFSET ?
         """
-        raw_rows = conn.execute(sql, (p_size, offset)).fetchall()
-        out_rows = []
-        for r in raw_rows:
+        buckets: dict[str, list[dict[str, Any]]] = {
+            "G1": [],
+            "G2": [],
+            "G3": [],
+            "G4": [],
+            "REGION_PATCHED": [],
+            "UNMATCHED": [],
+        }
+        for r in conn.execute(sql).fetchall():
             off_c = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
             _, off_short = EDU_OFFICE_NAMES.get(off_c, (off_c, off_c or "-"))
             sg = extract_sigungu_label(r["region_patched"])
             lc = str(r["school_level_code"] or "")
             lv_label = LEVEL_LABELS.get(lc, f"코드 {lc}" if lc else "-")
-            out_rows.append(
-                {
-                    "schoolinfo_code": str(r["schoolinfo_code"] or ""),
-                    "school_name": str(r["school_name"] or "-"),
-                    "region_label": f"{off_short} · {sg}" if sg and sg != "-" else off_short,
-                    "level_label": lv_label,
-                    "meal_mode": str(r["meal_mode"] or "-"),
-                    "student_count": r["student_count"],
-                    "staff_count": r["staff_count"],
-                    "meal_ratio_pct": r["meal_ratio_pct"],
-                    "total_amt": r["total_amt"],
-                    "unit_error_reason": str(r["unit_error_reason"] or ""),
-                    "source_note": str(r["source_note"] or ""),
-                    "match_status": str(r["match_status"] or ""),
-                }
-            )
-        return {
-            "guardrail_key": key,
-            "total_rows": total_rows,
-            "page": cur_page,
-            "page_size": p_size,
-            "total_pages": total_pages,
-            "rows": out_rows,
-        }
+            item = {
+                "schoolinfo_code": str(r["schoolinfo_code"] or ""),
+                "school_name": str(r["school_name"] or "-"),
+                "region_label": f"{off_short} · {sg}" if sg and sg != "-" else off_short,
+                "level_label": lv_label,
+                "meal_mode": str(r["meal_mode"] or "-"),
+                "student_count": r["student_count"],
+                "staff_count": r["staff_count"],
+                "meal_ratio_pct": r["meal_ratio_pct"],
+                "total_amt": r["total_amt"],
+                "unit_error_reason": str(r["unit_error_reason"] or ""),
+                "source_note": str(r["source_note"] or ""),
+                "match_status": str(r["match_status"] or ""),
+            }
+            if int(r["unit_error_flag"] or 0) == 1:
+                buckets["G1"].append(item)
+            if lc == "25" or int(r["is_meal_target"] or 0) == 0:
+                buckets["G2"].append(item)
+            if int(r["high_meal_ratio_flag"] or 0) == 1:
+                buckets["G3"].append(item)
+            if int(r["has_zero_staff_direct_flag"] or 0) == 1:
+                buckets["G4"].append(item)
+            if int(r["is_rp"] or 0) == 1:
+                buckets["REGION_PATCHED"].append(item)
+            if str(r["match_status"] or "") != "MATCHED":
+                buckets["UNMATCHED"].append(item)
+
+        if len(_T5_MEM_CACHE) >= 2:
+            _T5_MEM_CACHE.clear()
+        _T5_MEM_CACHE[cache_key] = buckets
+        return buckets
     finally:
         conn.close()
+
+
+def query_t5_drilldown_page(
+    guardrail_key: str,
+    page: int = 1,
+    page_size: int = 10,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Zero-SQL paginated slice from cached Tab 5 guardrail snapshot (default 10 rows/page)."""
+    key = str(guardrail_key or "G1").upper()
+    p_size = max(1, min(50, int(page_size or 10)))
+    snap = _load_t5_drilldown_snapshot_cached(get_db_mtime(db_path), db_path)
+    items = snap.get(key) or []
+    total_rows = len(items)
+    total_pages = max(1, (total_rows + p_size - 1) // p_size)
+    cur_page = min(max(1, int(page or 1)), total_pages)
+    start = (cur_page - 1) * p_size
+    return {
+        "guardrail_key": key,
+        "total_rows": total_rows,
+        "page": cur_page,
+        "page_size": p_size,
+        "total_pages": total_pages,
+        "rows": items[start : start + p_size],
+    }

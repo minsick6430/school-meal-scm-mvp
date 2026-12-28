@@ -2182,5 +2182,57 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert "<strong>v2.7.0</strong>" in comps
+    assert ("<strong>v2.7.0</strong>" in comps or "<strong>v2.7.1</strong>" in comps)
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
+
+
+def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
+    """Verify v2.7.1 0-SQL drilldown snapshot, 2-decimal donut rounding, clean audit summary, and flush pastel cards."""
+    import json
+    import sqlite3
+    import time
+    from data_access.queries import _summarize_audit_details, query_t5_drilldown_page
+    from ui.components import _svg_donut_ring
+
+    # Donut ring rounding: 99.97% MUST NOT falsely round to 100.0%
+    svg_9997 = _svg_donut_ring(99.97, "#2C6E49")
+    assert "99.97%" in svg_9997 and ">100.0%<" not in svg_9997
+    svg_100 = _svg_donut_ring(100.0, "#2C6E49")
+    assert "100.0%" in svg_100
+
+    # Clean audit summary (no ugly '교육청 ... office_per_school')
+    s = _summarize_audit_details(json.dumps({
+        "office": "T10",
+        "date_range": {"from": "20251215", "to": "20251226"},
+        "mode": "office_per_school",
+        "schools_attempted": 194,
+        "schools_succeeded": 194,
+    }))
+    assert "T10" in s and "2025.12.15~26" in s and "194교" in s
+    assert "office_per_school" not in s and "교육청" not in s
+
+    # Cached snapshot warm switch timing (< 5ms)
+    seed_db = PROJECT_ROOT / "data" / "scm_mvp.db"
+    test_db = tmp_path / "t5_snap.db"
+    src = sqlite3.connect(seed_db)
+    dst = sqlite3.connect(test_db)
+    src.backup(dst)
+    src.close()
+    dst.close()
+
+    _ = query_t5_drilldown_page("G1", page=1, page_size=10, db_path=str(test_db))
+    t0 = time.perf_counter()
+    for k in ("G2", "G3", "G4", "REGION_PATCHED", "UNMATCHED", "G1"):
+        res = query_t5_drilldown_page(k, page=1, page_size=10, db_path=str(test_db))
+        assert res["page_size"] == 10
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert elapsed_ms < 5.0, f"Warm drilldown switches too slow: {elapsed_ms:.2f}ms"
+
+    styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
+    app_txt = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
+    assert "tint-red" in styles and "#FDF4F2" in styles
+    assert "tint-amber" in styles and "#FBF6EE" in styles
+    assert "tint-sage" in styles and "#F2F7F3" in styles
+    assert "on_click=_t5_toggle_guardrail" in app_txt
+    assert "<strong>v2.7.1</strong>" in comps
