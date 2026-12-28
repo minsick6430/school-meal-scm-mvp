@@ -1695,7 +1695,7 @@ def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
 
 
 def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
-    """Verify v2.5.2 --office bulk mode: pagination, 5xx retry backoff, bridge filtering, 1 audit row, and dry-run masking."""
+    """Verify v2.5.5 --office per-school concurrent mode: SD_SCHUL_CODE sent, 5xx retry, bridge filter, 1 audit row."""
     import json
     import os
     import time
@@ -1703,7 +1703,6 @@ def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
     import requests
     from etl.fetch_neis import NeisReadOnlyClient, sync_office_bulk
 
-    # 1. Seed temp DB with 2 matched Seoul target schools, 1 unmatched, 1 code-25
     db_file = tmp_path / "bulk_b10.db"
     conn = get_connection(db_file)
     conn.execute("PRAGMA foreign_keys = OFF")
@@ -1728,7 +1727,6 @@ def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
     conn.commit()
     conn.close()
 
-    # 2. Dry-run never leaks API key
     sentinel = "SECRET_BULK_SENTINEL_XYZ"
     old_mk = os.environ.get("NEIS_MEAL_KEY")
     os.environ["NEIS_MEAL_KEY"] = sentinel
@@ -1738,7 +1736,7 @@ def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
         assert dry["matched_target_schools"] == 2
         assert dry["unmatched_skipped"] == 1
         assert dry["code25_or_non_target_skipped"] == 1
-        assert dry["env_keys"]["NEIS_MEAL_KEY"] == "SET"
+        assert dry["estimated_api_calls"] == 4
         assert sentinel not in json.dumps(dry, ensure_ascii=False)
     finally:
         if old_mk is None:
@@ -1746,47 +1744,37 @@ def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
         else:
             os.environ["NEIS_MEAL_KEY"] = old_mk
 
-    # 3. Bulk pagination + bridge filtering + 1 single audit row (no schoolInfo called)
-    class FakeBulkClient:
-        def fetch_schedule_by_office(self, atpt_code, from_ymd, to_ymd):
-            assert atpt_code == "B10"
-            return (
-                "INFO-000",
-                [
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7061086", "AA_YMD": "20261116", "EVENT_NM": "현장학습", "SBTR_DD_SC_NM": "해당없음"},
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7061086", "AA_YMD": "20261116", "EVENT_NM": "현장학습", "SBTR_DD_SC_NM": "해당없음"},
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7999999", "AA_YMD": "20261116", "EVENT_NM": "코드25행사", "SBTR_DD_SC_NM": "해당없음"},
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "8888888", "AA_YMD": "20261116", "EVENT_NM": "미매칭행사", "SBTR_DD_SC_NM": "해당없음"},
-                ],
-            )
+    seen_codes_sched = set()
+    seen_codes_meal = set()
 
-        def fetch_meals_by_office(self, atpt_code, from_ymd, to_ymd):
-            assert atpt_code == "B10"
-            return (
-                "INFO-000",
-                [
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7061086", "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "비빔밥", "MLSV_FGR": "450", "CAL_INFO": "650 Kcal", "ORPLC_INFO": "쌀: 국내산"},
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7010057", "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "제육덮밥", "MLSV_FGR": "900", "CAL_INFO": "820 Kcal", "ORPLC_INFO": "돼지고기: 국내산"},
-                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7999999", "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "제외됨", "MLSV_FGR": "50", "CAL_INFO": "500 Kcal", "ORPLC_INFO": ""},
-                ],
-            )
+    class FakePerSchoolClient:
+        last_result_message = {"SchoolSchedule": "정상 처리", "mealServiceDietInfo": "정상 처리"}
+        def _secret_values(self): return []
+        def fetch_schedule(self, atpt_code, sd_schul_code, from_ymd, to_ymd):
+            assert atpt_code == "B10" and sd_schul_code in {"7061086", "7010057"}
+            seen_codes_sched.add(sd_schul_code)
+            return ("INFO-000", [{"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": sd_schul_code, "AA_YMD": "20261116", "EVENT_NM": "현장학습", "SBTR_DD_SC_NM": "해당없음"}])
+        def fetch_meals(self, atpt_code, sd_schul_code, from_ymd, to_ymd):
+            assert atpt_code == "B10" and sd_schul_code in {"7061086", "7010057"}
+            seen_codes_meal.add(sd_schul_code)
+            return ("INFO-000", [{"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": sd_schul_code, "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "비빔밥", "MLSV_FGR": "450", "CAL_INFO": "650 Kcal", "ORPLC_INFO": "쌀: 국내산"}])
 
-    res = sync_office_bulk("B10", "20261116", "20261120", db_path=db_file, pause_sec=0.0, client=FakeBulkClient())
+    res = sync_office_bulk("B10", "20261116", "20261120", db_path=db_file, pause_sec=0.0, workers=4, client=FakePerSchoolClient())
     assert res["status"] == "SUCCESS"
-    assert res["meal_rows_written"] == 2
-    assert res["meal_rows_skipped_non_target"] == 1
-    assert res["schedule_rows_written"] == 1
-    assert res["schedule_rows_skipped_non_target"] == 2
+    assert seen_codes_sched == {"7061086", "7010057"}
+    assert seen_codes_meal == {"7061086", "7010057"}
+    assert res["schools_attempted"] == 2 and res["schools_succeeded"] == 2 and res["schools_failed"] == 0
+    assert res["meal_rows_written"] == 2 and res["schedule_rows_written"] == 2
 
     conn = get_connection(db_file)
     try:
         assert conn.execute("SELECT COUNT(*) FROM fact_meal_daily").fetchone()[0] == 2
-        assert conn.execute("SELECT COUNT(*) FROM fact_schedule_daily").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM fact_schedule_daily").fetchone()[0] == 2
         assert conn.execute("SELECT COUNT(*) FROM etl_audit_log WHERE pipeline_name='fetch_neis_bulk'").fetchone()[0] == 1
     finally:
         conn.close()
 
-    # 4. Transient HTTP 500 exponential-backoff retry (2 failures -> 3rd succeeds)
+    # Transient HTTP 503 exponential-backoff retry
     client = NeisReadOnlyClient(pause_sec=0.0)
     client.keys["mealServiceDietInfo"] = "DUMMY_KEY_TEST_1234"
     calls = {"n": 0}
@@ -1803,21 +1791,20 @@ def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
             return self._body
 
     def fake_get(url, params=None, timeout=15):
+        assert params.get("SD_SCHUL_CODE") == "7061086"
         calls["n"] += 1
         if calls["n"] <= 2:
             return FakeResp(503, {})
         return FakeResp(200, {"mealServiceDietInfo": [{"head": [{"list_total_count": 1}, {"RESULT": {"CODE": "INFO-000"}}]}, {"row": [{"SD_SCHUL_CODE": "7061086"}]}]})
 
     with patch.object(requests, "get", side_effect=fake_get), patch.object(time, "sleep", side_effect=lambda s: sleeps.append(s)):
-        code, rows = client.fetch_meals_by_office("B10", "20261116", "20261120")
+        code, rows = client.fetch_meals("B10", "7061086", "20261116", "20261120")
         assert code == "INFO-000" and len(rows) == 1
-        assert calls["n"] == 3
-        assert sleeps == [0.5, 1.0]
+        assert calls["n"] == 3 and sleeps == [0.5, 1.0]
 
 
 def test_v254_neis_bulk_diag_and_exit_code(tmp_path: Path) -> None:
-    """Verify v2.5.4 surfaces exact NEIS RESULT.CODE/MESSAGE (redacted), refuses fake SUCCESS, and exits non-zero."""
-    import json
+    """Verify v2.5.5 surfaces ERROR-290/ERROR-300 (redacted), refuses fake SUCCESS, and exits non-zero."""
     from unittest.mock import patch
     import requests
     from etl.fetch_neis import main as fetch_main, sync_office_bulk
@@ -1840,7 +1827,6 @@ def test_v254_neis_bulk_diag_and_exit_code(tmp_path: Path) -> None:
     conn.commit()
     conn.close()
 
-    # Case 1: Top-level ERROR-290 (invalid key) must redact secret, NOT write audit row, and exit 1
     secret_key = "SUPER_SECRET_KEY_290"
 
     class FakeResp290:
@@ -1853,32 +1839,28 @@ def test_v254_neis_bulk_diag_and_exit_code(tmp_path: Path) -> None:
         rc = fetch_main(["--office", "B10", "--from", "20251215", "--to", "20251226", "--pause", "0", "--db", str(db_file)])
         assert rc == 1
 
-    # Verify zero fake SUCCESS audit rows written
     conn = get_connection(db_file)
     try:
         assert conn.execute("SELECT COUNT(*) FROM etl_audit_log WHERE pipeline_name='fetch_neis_bulk'").fetchone()[0] == 0
     finally:
         conn.close()
 
-    # Case 2: Check exact JSON fields returned on ERROR-290
     class FakeErrClient:
-        last_result_message = {"SchoolSchedule": "인증키 오류", "mealServiceDietInfo": "인증키 오류"}
+        last_result_message = {"SchoolSchedule": "필수값 누락", "mealServiceDietInfo": "필수값 누락"}
         def _secret_values(self): return []
-        def fetch_schedule_by_office(self, atpt_code, from_ymd, to_ymd): return ("ERROR-290", [])
-        def fetch_meals_by_office(self, atpt_code, from_ymd, to_ymd): return ("ERROR-290", [])
+        def fetch_schedule(self, atpt_code, sd_schul_code, from_ymd, to_ymd): return ("ERROR-300", [])
+        def fetch_meals(self, atpt_code, sd_schul_code, from_ymd, to_ymd): return ("ERROR-300", [])
 
     res = sync_office_bulk("B10", "20251215", "20251226", db_path=db_file, pause_sec=0.0, client=FakeErrClient())
     assert res["status"] == "ERROR"
-    assert res["schedule_api_code"] == "ERROR-290"
-    assert res["meal_api_code"] == "ERROR-290"
-    assert res["schedule_api_message"] == "인증키 오류"
+    assert "ERROR-300" in res["first_schedule_error"]
+    assert "ERROR-300" in res["first_meal_error"]
 
-    # Case 3: INFO-000 with 0 written rows -> NO_DATA, zero fake SUCCESS audit rows
     class FakeEmptyClient:
-        last_result_message = {"SchoolSchedule": "정상 처리", "mealServiceDietInfo": "정상 처리"}
+        last_result_message = {"SchoolSchedule": "정상", "mealServiceDietInfo": "정상"}
         def _secret_values(self): return []
-        def fetch_schedule_by_office(self, atpt_code, from_ymd, to_ymd): return ("INFO-000", [])
-        def fetch_meals_by_office(self, atpt_code, from_ymd, to_ymd): return ("INFO-000", [])
+        def fetch_schedule(self, atpt_code, sd_schul_code, from_ymd, to_ymd): return ("INFO-000", [])
+        def fetch_meals(self, atpt_code, sd_schul_code, from_ymd, to_ymd): return ("INFO-000", [])
 
     res2 = sync_office_bulk("B10", "20251215", "20251226", db_path=db_file, pause_sec=0.0, client=FakeEmptyClient())
     assert res2["status"] == "NO_DATA"

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 import json
 import os
@@ -618,14 +619,19 @@ def sync_office_bulk(
     pause_sec: float = DEFAULT_PAUSE_SEC,
     dry_run: bool = False,
     client: NeisReadOnlyClient | None = None,
+    workers: int = 8,
+    limit: int = 0,
 ) -> dict[str, Any]:
-    """Bulk fetch NEIS schedule + meals for an entire education office (no schoolInfo calls).
+    """Collect NEIS schedule + meals for all matched meal-target schools in an office.
 
-    Filters rows strictly against matched meal-target schools in dim_school_bridge
-    and writes exactly 1 summary row to etl_audit_log per run.
+    NEIS SchoolSchedule and mealServiceDietInfo require SD_SCHUL_CODE (omitting it causes
+    ERROR-300). This function skips redundant schoolInfo calls, fetches each matched school
+    with bounded ThreadPoolExecutor concurrency, and performs ALL SQLite writes safely on
+    the main thread with a single etl_audit_log summary row.
     """
     office = atpt_code.strip().upper()
     dates = iter_yyyymmdd(from_ymd, to_ymd)
+    max_workers = max(1, int(workers or 1))
 
     db_file = Path(db_path)
     matched_targets: set[str] = set()
@@ -639,32 +645,43 @@ def sync_office_bulk(
         finally:
             conn_ro.close()
 
+    target_codes = sorted(matched_targets)
+    if limit and int(limit) > 0:
+        target_codes = target_codes[: int(limit)]
+
     if dry_run:
-        est_meal_pages = max(1, (len(matched_targets) * max(1, len(dates)) // 1000) + 1)
-        est_sched_pages = max(1, (len(matched_targets) * 2 // 1000) + 1)
         return {
             "status": "DRY_RUN",
-            "mode": "office_bulk",
+            "mode": "office_per_school",
             "office": office,
             "env_keys": env_key_status(),
             "date_range": {"from": from_ymd, "to": to_ymd},
             "days_count": len(dates),
+            "workers": max_workers,
+            "limit": int(limit or 0),
             "pause_sec": pause_sec,
-            "page_size": DEFAULT_PAGE_SIZE,
             "db_path": str(db_path),
-            "matched_target_schools": len(matched_targets),
+            "matched_target_schools": len(target_codes),
+            "total_matched_in_office": len(matched_targets),
             "unmatched_skipped": unmatched_cnt,
             "code25_or_non_target_skipped": code25_cnt,
-            "estimated_api_calls": est_meal_pages + est_sched_pages,
+            "estimated_api_calls": len(target_codes) * 2,
         }
 
-    neis_client = client or NeisReadOnlyClient(pause_sec=pause_sec, max_pages=MAX_BULK_PAGES)
+    neis_client = client or NeisReadOnlyClient(pause_sec=pause_sec)
+    secrets = getattr(neis_client, "_secret_values", lambda: [])()
+
     conn = get_connection(db_path)
     init_schema(conn)
     try:
         matched_targets, unmatched_cnt, code25_cnt = _load_office_bridge_sets(conn, office)
-        if not matched_targets:
+        target_codes = sorted(matched_targets)
+        if limit and int(limit) > 0:
+            target_codes = target_codes[: int(limit)]
+
+        if not target_codes:
             summary = {
+                "mode": "office_per_school",
                 "office": office,
                 "date_range": {"from": from_ymd, "to": to_ymd},
                 "matched_target_schools": 0,
@@ -680,101 +697,194 @@ def sync_office_bulk(
             conn.commit()
             return {"status": "NO_TARGETS", **summary}
 
-        # 1. Bulk SchoolSchedule (skipping schoolInfo entirely)
-        sched_code, sched_rows = neis_client.fetch_schedule_by_office(office, from_ymd, to_ymd)
-        if pause_sec > 0:
-            time.sleep(pause_sec)
-
-        grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
-        sched_skipped_unmatched = 0
-        for r in sched_rows:
-            nc = str(r.get("SD_SCHUL_CODE", "")).strip()
-            ymd = str(r.get("AA_YMD", "")).strip()
-            if not nc or not ymd:
-                continue
-            if nc not in matched_targets:
-                sched_skipped_unmatched += 1
-                continue
-            grouped[(nc, ymd)].append(r)
-
-        sched_written = 0
-        info200_expanded = 0
-        if sched_code == "INFO-200":
-            for nc in sorted(matched_targets):
-                for ymd in dates:
-                    agg = aggregate_schedule_rows(office, nc, ymd, "INFO-200", [])
-                    _upsert_schedule_agg(conn, agg)
-                    sched_written += 1
-                    info200_expanded += 1
-        else:
-            for (nc, ymd), grp_rows in sorted(grouped.items()):
-                agg = aggregate_schedule_rows(office, nc, ymd, sched_code, grp_rows)
-                _upsert_schedule_agg(conn, agg)
-                sched_written += 1
-
-        # 2. Bulk mealServiceDietInfo
-        meal_code, meal_rows = neis_client.fetch_meals_by_office(office, from_ymd, to_ymd)
-        filtered_meals: list[dict[str, Any]] = []
-        meal_skipped_unmatched = 0
-        for r in meal_rows:
-            nc = str(r.get("SD_SCHUL_CODE", "")).strip()
-            if nc in matched_targets:
-                filtered_meals.append(r)
-            else:
-                meal_skipped_unmatched += 1
-        meal_written = upsert_meal_rows(conn, filtered_meals) if meal_code == "INFO-000" else 0
-
-        msg_map = getattr(neis_client, "last_result_message", {}) or {}
-        sched_msg = _redact_secrets(str(msg_map.get("SchoolSchedule", "")), getattr(neis_client, "_secret_values", lambda: [])())
-        meal_msg = _redact_secrets(str(msg_map.get("mealServiceDietInfo", "")), getattr(neis_client, "_secret_values", lambda: [])())
-
-        details = {
-            "mode": "office_bulk",
-            "office": office,
-            "date_range": {"from": from_ymd, "to": to_ymd},
-            "matched_target_schools": len(matched_targets),
-            "unmatched_in_bridge": unmatched_cnt,
-            "code25_or_non_target_in_bridge": code25_cnt,
-            "schedule_api_code": sched_code,
-            "schedule_api_message": sched_msg,
-            "schedule_rows_read": len(sched_rows),
-            "schedule_rows_written": sched_written,
-            "schedule_rows_skipped_non_target": sched_skipped_unmatched,
-            "info200_dates_expanded": info200_expanded,
-            "meal_api_code": meal_code,
-            "meal_api_message": meal_msg,
-            "meal_rows_read": len(meal_rows),
-            "meal_rows_written": meal_written,
-            "meal_rows_skipped_non_target": meal_skipped_unmatched,
-        }
+        def _fetch_one(nc: str) -> dict[str, Any]:
+            sc_code = "UNKNOWN"
+            sc_msg = ""
+            sc_rows: list[dict[str, Any]] = []
+            ml_code = "UNKNOWN"
+            ml_msg = ""
+            ml_rows: list[dict[str, Any]] = []
+            try:
+                sc_code, sc_rows = neis_client.fetch_schedule(office, nc, from_ymd, to_ymd)
+                sc_msg = _redact_secrets(
+                    str((getattr(neis_client, "last_result_message", {}) or {}).get("SchoolSchedule", "")),
+                    secrets,
+                )
+                if pause_sec > 0:
+                    time.sleep(pause_sec)
+                ml_code, ml_rows = neis_client.fetch_meals(office, nc, from_ymd, to_ymd)
+                ml_msg = _redact_secrets(
+                    str((getattr(neis_client, "last_result_message", {}) or {}).get("mealServiceDietInfo", "")),
+                    secrets,
+                )
+                return {
+                    "neis_code": nc,
+                    "rate_limited": False,
+                    "sched_code": sc_code,
+                    "sched_msg": sc_msg,
+                    "sched_rows": sc_rows,
+                    "meal_code": ml_code,
+                    "meal_msg": ml_msg,
+                    "meal_rows": ml_rows,
+                    "error": "",
+                }
+            except NeisRateLimitError as exc:
+                return {
+                    "neis_code": nc,
+                    "rate_limited": True,
+                    "sched_code": "ERROR-337",
+                    "sched_msg": _redact_secrets(str(exc), secrets),
+                    "sched_rows": [],
+                    "meal_code": "ERROR-337",
+                    "meal_msg": _redact_secrets(str(exc), secrets),
+                    "meal_rows": [],
+                    "error": _redact_secrets(str(exc), secrets),
+                }
+            except Exception as exc:
+                return {
+                    "neis_code": nc,
+                    "rate_limited": False,
+                    "sched_code": "EXCEPTION",
+                    "sched_msg": _redact_secrets(str(exc), secrets),
+                    "sched_rows": [],
+                    "meal_code": "EXCEPTION",
+                    "meal_msg": _redact_secrets(str(exc), secrets),
+                    "meal_rows": [],
+                    "error": _redact_secrets(str(exc), secrets),
+                }
 
         ok_codes = {"INFO-000", "INFO-200"}
-        if sched_code not in ok_codes or meal_code not in ok_codes:
+        schools_attempted = 0
+        schools_succeeded = 0
+        schools_failed = 0
+        rate_limited = False
+        first_sched_error = ""
+        first_meal_error = ""
+        sched_rows_read = 0
+        sched_rows_written = 0
+        info200_expanded = 0
+        meal_rows_read = 0
+        meal_rows_written = 0
+
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(_fetch_one, nc): nc for nc in target_codes}
+            for fut in as_completed(futures):
+                schools_attempted += 1
+                item = fut.result()
+                nc = item["neis_code"]
+
+                if item["rate_limited"]:
+                    rate_limited = True
+                    schools_failed += 1
+                    if not first_sched_error:
+                        first_sched_error = f"ERROR-337: {item['sched_msg']}"
+                    for pending in futures:
+                        if not pending.done():
+                            pending.cancel()
+                    break
+
+                sc_code = item["sched_code"]
+                ml_code = item["meal_code"]
+                sc_ok = sc_code in ok_codes
+                ml_ok = ml_code in ok_codes
+
+                if not sc_ok and not first_sched_error:
+                    first_sched_error = f"{sc_code}: {item['sched_msg']}"
+                if not ml_ok and not first_meal_error:
+                    first_meal_error = f"{ml_code}: {item['meal_msg']}"
+
+                if sc_ok and ml_ok:
+                    schools_succeeded += 1
+                else:
+                    schools_failed += 1
+
+                # Main-thread SQLite writes ONLY (thread-safe)
+                sc_rows = item["sched_rows"]
+                sched_rows_read += len(sc_rows)
+                if sc_code == "INFO-200":
+                    for ymd in dates:
+                        agg = aggregate_schedule_rows(office, nc, ymd, "INFO-200", [])
+                        _upsert_schedule_agg(conn, agg)
+                        sched_rows_written += 1
+                        info200_expanded += 1
+                elif sc_code == "INFO-000":
+                    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+                    for r in sc_rows:
+                        ymd = str(r.get("AA_YMD", "")).strip()
+                        if ymd:
+                            grouped[ymd].append(r)
+                    for ymd, grp_rows in sorted(grouped.items()):
+                        agg = aggregate_schedule_rows(office, nc, ymd, "INFO-000", grp_rows)
+                        _upsert_schedule_agg(conn, agg)
+                        sched_rows_written += 1
+
+                ml_rows = item["meal_rows"]
+                meal_rows_read += len(ml_rows)
+                if ml_code == "INFO-000" and ml_rows:
+                    meal_rows_written += upsert_meal_rows(conn, ml_rows)
+
+                if schools_attempted % 100 == 0 or schools_attempted == len(target_codes):
+                    print(
+                        f"[progress] {office} {schools_attempted}/{len(target_codes)} "
+                        f"(ok={schools_succeeded}, fail={schools_failed}, "
+                        f"meals={meal_rows_written}, sched={sched_rows_written})",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+
+        details = {
+            "mode": "office_per_school",
+            "office": office,
+            "date_range": {"from": from_ymd, "to": to_ymd},
+            "workers": max_workers,
+            "matched_target_schools": len(target_codes),
+            "unmatched_in_bridge": unmatched_cnt,
+            "code25_or_non_target_in_bridge": code25_cnt,
+            "schools_attempted": schools_attempted,
+            "schools_succeeded": schools_succeeded,
+            "schools_failed": schools_failed,
+            "first_schedule_error": first_sched_error,
+            "first_meal_error": first_meal_error,
+            "schedule_rows_read": sched_rows_read,
+            "schedule_rows_written": sched_rows_written,
+            "info200_dates_expanded": info200_expanded,
+            "meal_rows_read": meal_rows_read,
+            "meal_rows_written": meal_rows_written,
+        }
+
+        if rate_limited:
+            conn.execute(
+                """
+                INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
+                VALUES ('fetch_neis_bulk', 'RATE_LIMITED', ?, ?, 1, ?)
+                """,
+                (sched_rows_read + meal_rows_read, sched_rows_written + meal_rows_written, json.dumps(details, ensure_ascii=False)),
+            )
+            conn.commit()
+            return {"status": "RATE_LIMITED", **details}
+
+        if schools_succeeded == 0 and schools_failed > 0:
             conn.rollback()
             return {"status": "ERROR", **details}
-        if sched_written == 0 and meal_written == 0:
+
+        if sched_rows_written == 0 and meal_rows_written == 0:
             conn.rollback()
             return {"status": "NO_DATA", **details}
 
         conn.execute(
             """
             INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
-            VALUES ('fetch_neis_bulk', 'SUCCESS', ?, ?, 0, ?)
+            VALUES ('fetch_neis_bulk', 'SUCCESS', ?, ?, ?, ?)
             """,
-            (len(sched_rows) + len(meal_rows), sched_written + meal_written, json.dumps(details, ensure_ascii=False)),
+            (
+                sched_rows_read + meal_rows_read,
+                sched_rows_written + meal_rows_written,
+                schools_failed,
+                json.dumps(details, ensure_ascii=False),
+            ),
         )
         conn.commit()
         return {"status": "SUCCESS", **details}
-    except NeisRateLimitError as exc:
-        conn.execute(
-            """
-            INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
-            VALUES ('fetch_neis_bulk', 'RATE_LIMITED', 0, 0, 1, ?)
-            """,
-            (json.dumps({"error": str(exc), "office": office}, ensure_ascii=False),),
-        )
-        conn.commit()
-        return {"status": "RATE_LIMITED", "office": office, "error": str(exc)}
     finally:
         conn.close()
 
@@ -795,6 +905,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--preset", choices=["verified6"], help="Run empirically verified 6-school preset.")
     parser.add_argument("--office", help="Bulk-collect entire education office by ATPT_OFCDC_SC_CODE (e.g., B10 for Seoul).")
+    parser.add_argument("--workers", type=int, default=8, help="Concurrent HTTP workers for --office mode (default: 8).")
+    parser.add_argument("--limit", type=int, default=0, help="Optional cap on number of schools for smoke testing (0 = all).")
     parser.add_argument("--atpt", help="Single school ATPT_OFCDC_SC_CODE (e.g., J10).")
     parser.add_argument("--code", help="Single school SD_SCHUL_CODE (e.g., 7530112).")
     parser.add_argument("--name", help="Optional display name for single-school mode.")
@@ -817,6 +929,8 @@ def main(argv: list[str] | None = None) -> int:
             db_path=db_path,
             pause_sec=args.pause,
             dry_run=args.dry_run,
+            workers=args.workers,
+            limit=args.limit,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         if summary.get("status") not in ("SUCCESS", "DRY_RUN"):

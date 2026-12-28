@@ -34,6 +34,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,9 +58,9 @@ jobs:
           NEIS_SCHOOL_INFO_KEY: ${{ secrets.NEIS_SCHOOL_INFO_KEY }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE" --dry-run
+            python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE" --workers 8 --pause 0.05 --dry-run
           else
-            python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE"
+            python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE" --workers 8 --pause 0.05
           fi
 
       - name: Commit updated SQLite DB (non-dry-run only)
