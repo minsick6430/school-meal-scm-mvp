@@ -2075,4 +2075,21 @@ def test_v262_t3_snapshot_perf(tmp_path: Path) -> None:
     comps_txt = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
     assert "_render_tab3_interactive" in app_txt
     assert "fragment" in app_txt
-    assert "<strong>v2.6.2</strong>" in comps_txt
+    assert ("<strong>v2.6.2</strong>" in comps_txt or "<strong>v2.6.3</strong>" in comps_txt)
+
+
+def test_v263_tab4_polish() -> None:
+    """Verify v2.6.3 Tab 4 visual polish: 26px inline-label bar, solid pills, 1-line ellipsis, horizontal borders."""
+    styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
+    assert "height: 26px;" in styles
+    assert "t4m-solid-green" in styles and "#2C6E49" in styles
+    assert "t4m-solid-amber" in styles and "#C7933E" in styles
+    assert "t4m-solid-terracotta" in styles and "#C2594B" in styles
+    assert "t4m-solid-gray" in styles and "#8C857B" in styles
+    assert "text-overflow: ellipsis;" in styles
+    assert "border-left: none;" in styles and "border-right: none;" in styles
+    assert "dom_p >= 6.0" in comps
+    assert 'title="{menu_full}"' in comps
+    assert 'title="{orplc_full}"' in comps
+    assert "<strong>v2.6.3</strong>" in comps

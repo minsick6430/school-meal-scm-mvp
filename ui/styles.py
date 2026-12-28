@@ -3903,7 +3903,27 @@ GLOBAL_CSS = f"""
     margin-top: 3px;
   }}
 
-  /* Origin audit table */
+  /* v2.6.3 Thick stacked summary bar with inline labels */
+  .t4m-stack-bar.lg {{
+    height: 26px;
+    border-radius: 10px;
+    background: #EEEAE2;
+    margin-bottom: 8px;
+  }}
+  .t4m-seg.lg {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px !important;
+    font-weight: 700;
+    color: #FFFFFF;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+    letter-spacing: -0.01em;
+  }}
+
+  /* Origin audit table (v2.6.3 horizontal-only borders + 1-line ellipsis) */
   .t4m-audit-wrap {{
     overflow-x: auto;
     border: 1px solid #EAE4D8;
@@ -3913,13 +3933,17 @@ GLOBAL_CSS = f"""
   .t4m-audit-tbl {{
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
     font-size: 13px !important;
   }}
   .t4m-audit-tbl th {{
     text-align: left;
     padding: 9px 10px;
-    background: #FAF7F2;
-    border-bottom: 1px solid #E6E0D4;
+    background: #F4EFE6;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid #E2DBD0;
     font-weight: 600;
     color: #5C564C;
     white-space: nowrap;
@@ -3928,26 +3952,39 @@ GLOBAL_CSS = f"""
   .t4m-audit-tbl th.r, .t4m-audit-tbl td.r {{ text-align: right; }}
   .t4m-audit-tbl th.c, .t4m-audit-tbl td.c {{ text-align: center; }}
   .t4m-audit-tbl td {{
-    padding: 8px 10px;
-    border-bottom: 1px solid #F3EFE8;
+    padding: 7px 10px;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid #EFEAE0;
     color: {SLATE_TEXT};
-    vertical-align: top;
-    line-height: 1.38;
+    vertical-align: middle;
+    line-height: 1.32;
     font-size: 13px !important;
   }}
   .t4m-audit-tbl tr:last-child td {{ border-bottom: none; }}
-  .t4m-audit-school {{ font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; }}
-  .t4m-audit-date {{ font-size: 13px !important; color: #777268; white-space: nowrap; font-variant-numeric: tabular-nums; }}
-  .t4m-audit-menu {{
-    max-width: 300px;
+  .t4m-audit-school {{
+    font-weight: 600;
     color: {SLATE_TEXT};
-    word-break: keep-all;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .t4m-audit-date {{ font-size: 12.5px !important; color: #777268; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+  .t4m-audit-ellipsis {{
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: {SLATE_TEXT};
   }}
   .t4m-audit-orplc {{
-    max-width: 320px;
     color: #524D45;
-    word-break: break-word;
   }}
+  /* v2.6.3 Solid 검증 결과 pills with white text */
+  .t4m-solid-green {{ background: #2C6E49; color: #FFFFFF; border-color: #2C6E49; }}
+  .t4m-solid-amber {{ background: #C7933E; color: #FFFFFF; border-color: #C7933E; }}
+  .t4m-solid-terracotta {{ background: #C2594B; color: #FFFFFF; border-color: #C2594B; }}
+  .t4m-solid-gray {{ background: #8C857B; color: #FFFFFF; border-color: #8C857B; }}
   .t4m-pill {{
     display: inline-flex;
     align-items: center;

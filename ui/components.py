@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.2</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.3</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4009,17 +4009,17 @@ def render_t4_origin_kpis_and_bar(summary: dict[str, Any]) -> None:
             <div class="t4m-kpi-box-sub">전체 대비 {mis_p:.1f}%</div>
           </div>
         </div>
-        <div class="t4m-stack-bar" style="margin-bottom:6px;">
-          <span class="t4m-seg" style="width:{dom_p:.2f}%;background:{FOREST_GREEN};"></span>
-          <span class="t4m-seg" style="width:{mix_p:.2f}%;background:#C7923E;"></span>
-          <span class="t4m-seg" style="width:{imp_p:.2f}%;background:#B85A3F;"></span>
-          <span class="t4m-seg" style="width:{mis_p:.2f}%;background:#C8C2B6;"></span>
+        <div class="t4m-stack-bar lg">
+          <span class="t4m-seg lg" style="width:{dom_p:.2f}%;background:#2C6E49;">{f"국내산 {dom_p:.1f}%" if dom_p >= 6.0 else ""}</span>
+          <span class="t4m-seg lg" style="width:{mix_p:.2f}%;background:#C7933E;">{f"혼합 {mix_p:.1f}%" if mix_p >= 6.0 else ""}</span>
+          <span class="t4m-seg lg" style="width:{imp_p:.2f}%;background:#C2594B;">{f"수입산 {imp_p:.1f}%" if imp_p >= 6.0 else ""}</span>
+          <span class="t4m-seg lg" style="width:{mis_p:.2f}%;background:#8C857B;">{f"미표기 {mis_p:.1f}%" if mis_p >= 6.0 else ""}</span>
         </div>
         <div class="t4m-legend-row" style="margin-bottom:10px;">
-          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:{FOREST_GREEN};"></i>국내산 {dom_p:.1f}%</span>
-          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C7923E;"></i>혼합 {mix_p:.1f}%</span>
-          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#B85A3F;"></i>수입산 {imp_p:.1f}%</span>
-          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C8C2B6;"></i>미표기 {mis_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#2C6E49;"></i>국내산 {dom_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C7933E;"></i>혼합 {mix_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#C2594B;"></i>수입산 {imp_p:.1f}%</span>
+          <span class="t4m-leg-item"><i class="t4m-leg-dot" style="background:#8C857B;"></i>미표기 {mis_p:.1f}%</span>
         </div>
         """
     )
@@ -4034,10 +4034,10 @@ def render_t4_origin_table(page_data: dict[str, Any]) -> None:
 
     meal_code_label = {"1": "조식", "2": "중식", "3": "석식"}
     comp_cls = {
-        "국내산": "t4m-pill-green",
-        "혼합": "t4m-pill-amber",
-        "수입산": "t4m-pill-terracotta",
-        "미표기": "t4m-pill-gray",
+        "국내산": "t4m-solid-green",
+        "혼합": "t4m-solid-amber",
+        "수입산": "t4m-solid-terracotta",
+        "미표기": "t4m-solid-gray",
     }
 
     trs: list[str] = []
@@ -4047,8 +4047,10 @@ def render_t4_origin_table(page_data: dict[str, Any]) -> None:
         if len(m_date) == 8 and m_date.isdigit():
             m_date = f"{m_date[:4]}.{m_date[4:6]}.{m_date[6:8]}"
         m_label = meal_code_label.get(str(r.get("meal_code") or ""), "-")
-        menu_txt = html.escape(str(r.get("menu_clean") or "-")[:90])
-        orplc_txt = html.escape(str(r.get("orplc_text") or "-")[:110])
+        menu_full = html.escape(str(r.get("menu_clean") or "-"))
+        orplc_full = html.escape(str(r.get("orplc_text") or "-"))
+        menu_txt = menu_full
+        orplc_txt = orplc_full
         comp = str(r.get("origin_composition") or "미표기")
         pill_html = f'<span class="t4m-pill {comp_cls.get(comp, "t4m-pill-gray")}">{html.escape(comp)}</span>'
 
@@ -4073,8 +4075,8 @@ def render_t4_origin_table(page_data: dict[str, Any]) -> None:
                 <div class="t4m-audit-school">{s_name}</div>
                 <div class="t4m-audit-date">{html.escape(m_date)} · {m_label}</div>
               </td>
-              <td class="t4m-audit-menu">{menu_txt}</td>
-              <td class="t4m-audit-orplc">{orplc_txt}</td>
+              <td class="t4m-audit-ellipsis" title="{menu_full}">{menu_txt}</td>
+              <td class="t4m-audit-ellipsis t4m-audit-orplc" title="{orplc_full}">{orplc_txt}</td>
               <td class="c">{pill_html}</td>
               <td class="r" style="white-space:nowrap;">
                 <div><strong>{kcal_txt}</strong></div>
@@ -4090,6 +4092,15 @@ def render_t4_origin_table(page_data: dict[str, Any]) -> None:
         f"""
         <div class="t4m-audit-wrap">
           <table class="t4m-audit-tbl">
+            <colgroup>
+              <col style="width:15%;">
+              <col style="width:24%;">
+              <col style="width:27%;">
+              <col style="width:8%;">
+              <col style="width:11%;">
+              <col style="width:6%;">
+              <col style="width:9%;">
+            </colgroup>
             <thead>
               <tr>
                 <th>학교 / 일자</th>
