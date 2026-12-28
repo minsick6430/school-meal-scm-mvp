@@ -2654,3 +2654,286 @@ def query_t4_meal_origin_page(
         "total_pages": total_pages,
         "rows": page_rows,
     }
+
+
+# ---------------------------------------------------------------------------
+# v2.7.0 Tab 5 (데이터 품질 점검) — 5.webp Real-DB Snapshot & Drilldown
+# ---------------------------------------------------------------------------
+
+def _summarize_audit_details(details_json: str | None) -> str:
+    """Extract a concise real-data summary string from etl_audit_log.details_json."""
+    if not details_json:
+        return "-"
+    try:
+        d = json.loads(details_json)
+    except Exception:
+        return str(details_json)[:60]
+    if not isinstance(d, dict):
+        return str(details_json)[:60]
+    parts: list[str] = []
+    if d.get("office"):
+        parts.append(f"교육청 {d['office']}")
+    dr = d.get("date_range")
+    if isinstance(dr, dict) and dr.get("from") and dr.get("to"):
+        parts.append(f"{dr['from']}..{dr['to']}")
+    elif d.get("from_date") and d.get("to_date"):
+        parts.append(f"{d['from_date']}..{d['to_date']}")
+    if d.get("mode"):
+        parts.append(str(d["mode"]))
+    if d.get("schools_attempted") is not None:
+        ok = d.get("schools_succeeded", 0)
+        fail = d.get("schools_failed", 0)
+        parts.append(f"{ok}/{d['schools_attempted']}교 (실패 {fail})")
+    elif d.get("matched_target_schools") is not None:
+        parts.append(f"대상 {d['matched_target_schools']}교")
+    if d.get("sd_schul_code"):
+        parts.append(f"코드 {d['sd_schul_code']}")
+    return " · ".join(parts) if parts else str(details_json)[:60]
+
+
+@_cache_by_db_mtime(ttl=300)
+def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
+    """Cached v2.7.0 Tab 5 snapshot: 4 KPIs, 6 guardrails, audit log (12), vendor norm."""
+    g_counts = get_guardrail_counts(db_path)
+    g1_sum = get_g1_excess_summary(db_path)
+    origin_sum = get_t4_origin_summary(db_path)
+
+    conn = _open_readonly(db_path)
+    try:
+        bridge_cols = _get_table_columns(conn, "dim_school_bridge")
+        status_expr = _effective_match_expr(bridge_cols, "d")
+
+        # 1. Total & matched schools (NEIS 정확 매칭률)
+        row_sc = conn.execute(
+            f"""
+            SELECT
+                COUNT(*) AS total_schools,
+                SUM(CASE WHEN {status_expr} = 'MATCHED' THEN 1 ELSE 0 END) AS matched_schools,
+                SUM(CASE WHEN d.is_meal_target = 1 THEN 1 ELSE 0 END) AS meal_target_schools
+            FROM dim_school_bridge d
+            """
+        ).fetchone()
+        total_schools = int(row_sc["total_schools"] or 0)
+        matched_schools = int(row_sc["matched_schools"] or 0)
+        neis_match_pct = round(matched_schools * 100.0 / total_schools, 2) if total_schools > 0 else 0.0
+
+        # 2. Refined settlement completion (결산 정제 완료율)
+        row_set = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_annual_rows,
+                SUM(CASE WHEN a.excluded_flag = 0 AND a.total_amt_clean IS NOT NULL AND a.total_amt_clean <= ? THEN 1 ELSE 0 END) AS clean_rows,
+                SUM(CASE WHEN a.excluded_flag = 0 AND a.total_amt_clean IS NOT NULL AND a.total_amt_clean <= ? THEN a.total_amt_clean ELSE 0 END) AS clean_sum_th,
+                SUM(CASE WHEN a.excluded_flag = 1 THEN 1 ELSE 0 END) AS g5_cnt
+            FROM fact_school_annual a
+            JOIN dim_school_bridge d ON d.schoolinfo_code = a.schoolinfo_code
+            WHERE d.is_meal_target = 1
+            """,
+            (G1_HARD_LIMIT_THOUSAND_KRW, G1_HARD_LIMIT_THOUSAND_KRW),
+        ).fetchone()
+        annual_total = int(row_set["total_annual_rows"] or 0)
+        clean_rows = int(row_set["clean_rows"] or 0)
+        clean_sum_th = int(row_set["clean_sum_th"] or 0)
+        g5_cnt = int(row_set["g5_cnt"] or 0)
+        settlement_pct = round(clean_rows * 100.0 / annual_total, 2) if annual_total > 0 else 0.0
+
+        # 3. Live ORPLC_INFO detailed rate (원산지 상세 표기율)
+        meal_total = int(origin_sum.get("total_count") or 0)
+        meal_missing = int(origin_sum.get("missing_count") or 0)
+        meal_with_orplc = max(0, meal_total - meal_missing)
+        orplc_pct = round(meal_with_orplc * 100.0 / meal_total, 2) if meal_total > 0 else 0.0
+
+        # 4. Live NEIS collected coverage (NEIS 실수집 커버리지)
+        row_cov = conn.execute(
+            """
+            SELECT COUNT(DISTINCT d.sd_schul_code) AS collected
+            FROM dim_school_bridge d
+            WHERE d.sd_schul_code IS NOT NULL AND TRIM(d.sd_schul_code) != ''
+              AND (
+                d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_meal_daily)
+                OR d.sd_schul_code IN (SELECT DISTINCT neis_code FROM fact_schedule_daily)
+              )
+            """
+        ).fetchone()
+        collected_schools = int(row_cov["collected"] or 0)
+        coverage_pct = round(collected_schools * 100.0 / total_schools, 2) if total_schools > 0 else 0.0
+        pending_schools = max(0, total_schools - collected_schools)
+
+        # 5. Real etl_audit_log (latest 12 rows — NO fabricated duration column)
+        audit_rows_raw = conn.execute(
+            """
+            SELECT audit_id, run_at, pipeline_name, status, records_read, records_written, warnings_count, details_json
+            FROM etl_audit_log
+            ORDER BY audit_id DESC
+            LIMIT 12
+            """
+        ).fetchall()
+        audit_logs = [
+            {
+                "audit_id": int(r["audit_id"] or 0),
+                "run_at": str(r["run_at"] or "")[:16],
+                "pipeline_name": str(r["pipeline_name"] or "-"),
+                "status": str(r["status"] or "UNKNOWN"),
+                "records_read": int(r["records_read"] or 0),
+                "records_written": int(r["records_written"] or 0),
+                "warnings_count": int(r["warnings_count"] or 0),
+                "summary": _summarize_audit_details(r["details_json"]),
+            }
+            for r in audit_rows_raw
+        ]
+
+        # 6. Real ref_vendor_norm (NO fabricated match % column)
+        vendor_rows_raw = conn.execute(
+            """
+            SELECT vendor_norm_id, raw_name, canonical_name, business_group, notes
+            FROM ref_vendor_norm
+            ORDER BY business_group ASC, canonical_name ASC, raw_name ASC
+            """
+        ).fetchall()
+        vendors = [dict(r) for r in vendor_rows_raw]
+
+        return {
+            "kpis": {
+                "total_schools": total_schools,
+                "matched_schools": matched_schools,
+                "unmatched_schools": max(0, total_schools - matched_schools),
+                "neis_match_pct": neis_match_pct,
+                "annual_total": annual_total,
+                "clean_rows": clean_rows,
+                "clean_sum_th": clean_sum_th,
+                "settlement_pct": settlement_pct,
+                "g1_count": int(g_counts.get("g1_unit_error_count") or 0),
+                "g5_count": g5_cnt or int(g_counts.get("g5_excluded_count") or 0),
+                "meal_total": meal_total,
+                "meal_with_orplc": meal_with_orplc,
+                "meal_missing": meal_missing,
+                "all_domestic_template_count": int(origin_sum.get("all_domestic_template_count") or 0),
+                "orplc_pct": orplc_pct,
+                "collected_schools": collected_schools,
+                "pending_schools": pending_schools,
+                "coverage_pct": coverage_pct,
+            },
+            "guardrails": {
+                "g1_count": int(g_counts.get("g1_unit_error_count") or 0),
+                "g1_excess_eok": int(g1_sum.get("g1_excess_eok_krw") or 0),
+                "g1_distortion_pct": float(g1_sum.get("distortion_pct") or 0.0),
+                "g2_count": int(g_counts.get("g2_non_meal_code25_count") or 0),
+                "g3_count": int(g_counts.get("g3_high_meal_ratio_count") or 0),
+                "g4_count": int(g_counts.get("g4_zero_staff_direct_count") or 0),
+                "region_patched_count": int(g_counts.get("region_patched_count") or 0),
+                "unmatched_count": int(g_counts.get("unmatched_count") or 0),
+                "g5_count": g5_cnt or int(g_counts.get("g5_excluded_count") or 0),
+                "cost_outlier_review_count": int(g_counts.get("cost_outlier_review_count") or 0),
+            },
+            "audit_logs": audit_logs,
+            "vendors": vendors,
+            "vendor_count": len(vendors),
+        }
+    finally:
+        conn.close()
+
+
+@_cache_by_db_mtime(ttl=300)
+def query_t5_drilldown_page(
+    guardrail_key: str,
+    page: int = 1,
+    page_size: int = 15,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Paginated live DB drilldown for any of the 6 Tab 5 guardrail cards."""
+    key = str(guardrail_key or "G1").upper()
+    p_size = max(1, min(50, int(page_size or 15)))
+    conn = _open_readonly(db_path)
+    try:
+        cols = _get_table_columns(conn, "dim_school_bridge")
+        status_expr = _effective_match_expr(cols, "d")
+        has_region_patch_flag = "region_patched_flag" in cols
+        has_src_note = "source_note" in cols
+        has_unit_reason = "unit_error_reason" in _get_table_columns(conn, "fact_school_annual")
+
+        if has_region_patch_flag:
+            rp_where = "COALESCE(d.region_patched_flag, 0) = 1"
+        elif has_src_note:
+            rp_where = "(d.source_note LIKE '%보정%' OR d.source_note LIKE '%patch%' OR d.source_note LIKE '%결측%')"
+        else:
+            rp_where = "0 = 1"
+
+        where_map = {
+            "G1": "d.unit_error_flag = 1",
+            "G2": "(d.school_level_code = '25' OR d.is_meal_target = 0)",
+            "G3": "d.high_meal_ratio_flag = 1",
+            "G4": "d.has_zero_staff_direct_flag = 1",
+            "REGION_PATCHED": rp_where,
+            "UNMATCHED": f"{status_expr} != 'MATCHED'",
+        }
+        where_sql = where_map.get(key, "1 = 0")
+
+        total_rows = int(
+            conn.execute(
+                f"SELECT COUNT(*) FROM dim_school_bridge d WHERE {where_sql}"
+            ).fetchone()[0]
+            or 0
+        )
+        total_pages = max(1, (total_rows + p_size - 1) // p_size)
+        cur_page = min(max(1, int(page or 1)), total_pages)
+        offset = (cur_page - 1) * p_size
+
+        reason_col = "a.unit_error_reason" if has_unit_reason else "NULL AS unit_error_reason"
+        note_col = "d.source_note" if has_src_note else "NULL AS source_note"
+
+        sql = f"""
+            SELECT
+                d.schoolinfo_code,
+                d.school_name,
+                d.atpt_code,
+                d.ju_org_nm,
+                d.region_patched,
+                d.school_level_code,
+                d.meal_mode,
+                d.student_count,
+                d.staff_count,
+                d.meal_ratio_pct,
+                a.total_amt,
+                {reason_col},
+                {note_col},
+                {status_expr} AS match_status
+            FROM dim_school_bridge d
+            LEFT JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
+            WHERE {where_sql}
+            ORDER BY COALESCE(a.total_amt, 0) DESC, d.school_name ASC
+            LIMIT ? OFFSET ?
+        """
+        raw_rows = conn.execute(sql, (p_size, offset)).fetchall()
+        out_rows = []
+        for r in raw_rows:
+            off_c = resolve_office_code(r["atpt_code"], r["ju_org_nm"], r["region_patched"])
+            _, off_short = EDU_OFFICE_NAMES.get(off_c, (off_c, off_c or "-"))
+            sg = extract_sigungu_label(r["region_patched"])
+            lc = str(r["school_level_code"] or "")
+            lv_label = LEVEL_LABELS.get(lc, f"코드 {lc}" if lc else "-")
+            out_rows.append(
+                {
+                    "schoolinfo_code": str(r["schoolinfo_code"] or ""),
+                    "school_name": str(r["school_name"] or "-"),
+                    "region_label": f"{off_short} · {sg}" if sg and sg != "-" else off_short,
+                    "level_label": lv_label,
+                    "meal_mode": str(r["meal_mode"] or "-"),
+                    "student_count": r["student_count"],
+                    "staff_count": r["staff_count"],
+                    "meal_ratio_pct": r["meal_ratio_pct"],
+                    "total_amt": r["total_amt"],
+                    "unit_error_reason": str(r["unit_error_reason"] or ""),
+                    "source_note": str(r["source_note"] or ""),
+                    "match_status": str(r["match_status"] or ""),
+                }
+            )
+        return {
+            "guardrail_key": key,
+            "total_rows": total_rows,
+            "page": cur_page,
+            "page_size": p_size,
+            "total_pages": total_pages,
+            "rows": out_rows,
+        }
+    finally:
+        conn.close()

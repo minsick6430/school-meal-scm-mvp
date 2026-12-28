@@ -4213,5 +4213,295 @@ GLOBAL_CSS = f"""
     margin-bottom: 0;
   }}
 
+
+  /* =========================================================================
+     v2.7.0 Tab 5 (데이터 품질 점검) Mockup 5.webp 1:1 Layout (20/15/14/13px)
+     ========================================================================= */
+  .t5m-kpi-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+  }}
+  @media (max-width: 1024px) {{
+    .t5m-kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+  }}
+  @media (max-width: 640px) {{
+    .t5m-kpi-grid {{ grid-template-columns: 1fr; }}
+  }}
+  .t5m-kpi-card {{
+    background: #FFFFFF;
+    border: 1px solid #E5DFD3;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }}
+  .t5m-kpi-top {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }}
+  .t5m-kpi-title {{
+    font-size: 14px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    margin-bottom: 4px;
+  }}
+  .t5m-kpi-val {{
+    font-size: 20px !important;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t5m-kpi-sub {{
+    font-size: 13px !important;
+    color: #4E4A42;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t5m-donut {{
+    width: 58px;
+    height: 58px;
+    flex: 0 0 58px;
+  }}
+  .t5m-bar-track {{
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: #EDE8DF;
+    overflow: hidden;
+  }}
+  .t5m-bar-fill {{
+    height: 100%;
+    border-radius: 999px;
+    display: block;
+  }}
+  .t5m-kpi-foot {{
+    font-size: 13px !important;
+    color: #6B655B;
+    line-height: 1.3;
+  }}
+
+  /* Section header bar */
+  .t5m-sec-bar {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 10px 0;
+  }}
+  .t5m-sec-title {{
+    font-size: 15px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }}
+  .t5m-sec-accent {{
+    width: 4px;
+    height: 15px;
+    border-radius: 2px;
+    background: #2C6E49;
+    display: inline-block;
+  }}
+  .t5m-sec-hint {{
+    font-size: 13px !important;
+    color: #6B655B;
+  }}
+
+  /* Interactive 3x2 Guardrail Cards (styled buttons container) */
+  .t5m-guard-card {{
+    background: #FFFFFF;
+    border: 1px solid #E5DFD3;
+    border-radius: 12px;
+    padding: 13px 15px 11px 15px;
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04);
+    margin-bottom: 6px;
+  }}
+  .t5m-guard-card.active {{
+    background: #F9F7F3;
+    border-color: #2C6E49;
+    box-shadow: 0 0 0 1px #2C6E49 inset;
+  }}
+  .t5m-guard-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }}
+  .t5m-guard-label {{
+    font-size: 14px !important;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }}
+  .t5m-guard-dot {{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex: 0 0 8px;
+  }}
+  .t5m-guard-cnt {{
+    font-size: 15px !important;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+  .t5m-guard-impact {{
+    font-size: 13px !important;
+    font-weight: 600;
+    color: {SLATE_TEXT};
+    margin-bottom: 2px;
+  }}
+  .t5m-guard-desc {{
+    font-size: 13px !important;
+    color: #6B655B;
+    line-height: 1.3;
+  }}
+  .t5m-guard-foot {{
+    font-size: 13px !important;
+    color: #6B655B;
+    margin: 4px 0 14px 2px;
+  }}
+
+  /* Drilldown card */
+  .t5m-drill-card {{
+    background: #FFFFFF;
+    border: 1px solid #DFD8CA;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 8px 0 14px 0;
+  }}
+  .t5m-drill-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }}
+  .t5m-drill-title {{
+    font-size: 15px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+  }}
+  .t5m-drill-badge {{
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #F4EFE6;
+    border: 1px solid #E2DBD0;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #4E4A42;
+    white-space: nowrap;
+  }}
+
+  /* Bottom row — single native CSS Grid (pixel-equal card heights) */
+  .t5m-bottom-grid {{
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+    margin-top: 4px;
+    margin-bottom: 12px;
+  }}
+  @media (max-width: 1024px) {{
+    .t5m-bottom-grid {{ grid-template-columns: 1fr; }}
+  }}
+  .t5m-panel {{
+    background: #FFFFFF;
+    border: 1px solid #E5DFD3;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+  }}
+  .t5m-panel-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+  }}
+  .t5m-panel-title {{
+    font-size: 15px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+  }}
+  .t5m-panel-meta {{
+    font-size: 13px !important;
+    color: #6B655B;
+    white-space: nowrap;
+  }}
+  .t5m-tbl-wrap {{
+    overflow-x: auto;
+    border: 1px solid #EAE4D8;
+    border-radius: 10px;
+    background: #FFFFFF;
+    flex: 1 1 auto;
+  }}
+  .t5m-tbl {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px !important;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t5m-tbl th {{
+    text-align: left;
+    padding: 8px 9px;
+    background: #F4EFE6;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid #E2DBD0;
+    font-weight: 600;
+    color: #5C564C;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }}
+  .t5m-tbl th.r, .t5m-tbl td.r {{ text-align: right; }}
+  .t5m-tbl th.c, .t5m-tbl td.c {{ text-align: center; }}
+  .t5m-tbl td {{
+    padding: 7px 9px;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid #EFEAE0;
+    color: {SLATE_TEXT};
+    vertical-align: middle;
+    font-size: 13px !important;
+  }}
+  .t5m-tbl tr:last-child td {{ border-bottom: none; }}
+  .t5m-ellipsis {{
+    max-width: 240px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .t5m-pill {{
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12.5px !important;
+    font-weight: 700;
+    white-space: nowrap;
+  }}
+  .t5m-pill-ok {{ background: #2C6E49; color: #FFFFFF; }}
+  .t5m-pill-warn {{ background: #C7933E; color: #FFFFFF; }}
+  .t5m-pill-err {{ background: #C2594B; color: #FFFFFF; }}
+  .t5m-pill-grp {{ background: #F4EFE6; color: #4E4A42; border: 1px solid #E2DBD0; font-weight: 600; }}
+
 </style>
 """

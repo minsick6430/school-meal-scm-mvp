@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.7</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.0</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4218,3 +4218,317 @@ def render_t4_origin_table(page_data: dict[str, Any]) -> None:
         </div>
         """
     )
+
+
+# ---------------------------------------------------------------------------
+# v2.7.0 Tab 5 (데이터 품질 점검) — Mockup 5.webp Components (100% Real DB)
+# ---------------------------------------------------------------------------
+
+def _svg_donut_ring(pct: float, color: str) -> str:
+    """Crisp circular SVG donut ring (58x58) displaying exact percentage."""
+    clamped = min(max(float(pct or 0.0), 0.0), 100.0)
+    r = 23
+    circ = 2.0 * 3.141592653589793 * r
+    dash = circ * (clamped / 100.0)
+    return (
+        f'<svg class="t5m-donut" viewBox="0 0 58 58" aria-label="{clamped:.2f}%">'
+        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="#EAE4D8" stroke-width="5.5"/>'
+        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="5.5" '
+        f'stroke-linecap="round" stroke-dasharray="{dash:.2f} {circ:.2f}" '
+        f'transform="rotate(-90 29 29)"/>'
+        f'<text x="29" y="33" text-anchor="middle" font-size="11.5" font-weight="700" '
+        f'fill="#2D2A26">{clamped:.1f}%</text>'
+        f'</svg>'
+    )
+
+
+def render_t5_kpi_row(bundle: dict[str, Any]) -> None:
+    """Tab 5 Top Row: 4 equal KPI cards (native CSS Grid)."""
+    k = bundle.get("kpis") or {}
+    tot_sc = int(k.get("total_schools") or 0)
+    matched = int(k.get("matched_schools") or 0)
+    unmatched = int(k.get("unmatched_schools") or 0)
+    match_pct = float(k.get("neis_match_pct") or 0.0)
+
+    clean_rows = int(k.get("clean_rows") or 0)
+    clean_th = int(k.get("clean_sum_th") or 0)
+    set_pct = float(k.get("settlement_pct") or 0.0)
+    g1_c = int(k.get("g1_count") or 0)
+    g5_c = int(k.get("g5_count") or 0)
+
+    meal_tot = int(k.get("meal_total") or 0)
+    meal_orplc = int(k.get("meal_with_orplc") or 0)
+    orplc_pct = float(k.get("orplc_pct") or 0.0)
+    tpl_c = int(k.get("all_domestic_template_count") or 0)
+
+    cov_sc = int(k.get("collected_schools") or 0)
+    cov_pend = int(k.get("pending_schools") or 0)
+    cov_pct = float(k.get("coverage_pct") or 0.0)
+
+    cards = [
+        (
+            "NEIS 정확 매칭률",
+            f"{match_pct:.2f}%",
+            match_pct,
+            "#2C6E49",
+            f"{matched:,} / {tot_sc:,}교 완료",
+            f"매핑 예외 {unmatched:,}교 (폐교·구교명 등) 분리",
+        ),
+        (
+            "결산 정제 완료율",
+            f"{set_pct:.2f}%",
+            set_pct,
+            "#2C6E49",
+            f"{_fmt_krw_amount_compact(clean_th)} 정제 ({clean_rows:,}건)",
+            f"G1 단위 오류 {g1_c:,}교 · G5 제외 {g5_c:,}교 투명 반영",
+        ),
+        (
+            "원산지 상세 표기율",
+            f"{orplc_pct:.2f}%",
+            orplc_pct,
+            "#86A789",
+            f"{meal_orplc:,} / {meal_tot:,}건 표기",
+            f"일괄 국내산 템플릿 {tpl_c:,}건 포함 (실측)",
+        ),
+        (
+            "NEIS 실수집 커버리지",
+            f"{cov_pct:.2f}%",
+            cov_pct,
+            "#A67C52",
+            f"{cov_sc:,} / {tot_sc:,}교 수집",
+            f"미수집/대기 {cov_pend:,}교 모니터링",
+        ),
+    ]
+
+    html_cards = []
+    for title, val_str, pct, col, sub, foot in cards:
+        html_cards.append(
+            f"""
+            <div class="t5m-kpi-card">
+              <div class="t5m-kpi-top">
+                <div style="min-width:0;">
+                  <div class="t5m-kpi-title">{html.escape(title)}</div>
+                  <div class="t5m-kpi-val" style="color:{col};">{html.escape(val_str)}</div>
+                  <div class="t5m-kpi-sub">{html.escape(sub)}</div>
+                </div>
+                {_svg_donut_ring(pct, col)}
+              </div>
+              <div class="t5m-bar-track"><span class="t5m-bar-fill" style="width:{min(max(pct, 0.0), 100.0):.2f}%;background:{col};"></span></div>
+              <div class="t5m-kpi-foot">{html.escape(foot)}</div>
+            </div>
+            """
+        )
+
+    render_html(f'<div class="t5m-kpi-grid">{"".join(html_cards)}</div>')
+
+
+def render_t5_guardrail_card_preview(item: dict[str, Any], is_active: bool = False) -> None:
+    """Single Tab 5 guardrail card HTML (paired with clickable Streamlit drilldown button)."""
+    col = str(item.get("color") or "#2C6E49")
+    act_cls = " active" if is_active else ""
+    render_html(
+        f"""
+        <div class="t5m-guard-card{act_cls}">
+          <div class="t5m-guard-head">
+            <span class="t5m-guard-label" style="color:{col};">
+              <i class="t5m-guard-dot" style="background:{col};"></i>
+              {html.escape(str(item.get("title") or ""))}
+            </span>
+            <span class="t5m-guard-cnt" style="color:{col};">{int(item.get("count") or 0):,}교</span>
+          </div>
+          <div class="t5m-guard-impact">{html.escape(str(item.get("impact") or ""))}</div>
+          <div class="t5m-guard-desc">{html.escape(str(item.get("desc") or ""))}</div>
+        </div>
+        """
+    )
+
+
+def render_t5_drilldown_table(page_data: dict[str, Any], title_label: str) -> None:
+    """Inline drilldown table below the 6 guardrail cards (real DB rows, paginated)."""
+    rows = page_data.get("rows") or []
+    total = int(page_data.get("total_rows") or 0)
+    key = str(page_data.get("guardrail_key") or "")
+
+    header_html = (
+        f'<div class="t5m-drill-head">'
+        f'<div class="t5m-drill-title">{html.escape(title_label)} 상세 목록</div>'
+        f'<span class="t5m-drill-badge">총 {total:,}교</span>'
+        f'</div>'
+    )
+    if not rows:
+        render_html(f'<div class="t5m-drill-card">{header_html}<div class="t3m-empty">해당 조건의 학교가 없습니다.</div></div>')
+        return
+
+    trs = []
+    for r in rows:
+        s_name = html.escape(str(r.get("school_name") or "-"))
+        reg = html.escape(str(r.get("region_label") or "-"))
+        lv = html.escape(str(r.get("level_label") or "-"))
+        mm = html.escape(str(r.get("meal_mode") or "-"))
+        if key == "G1":
+            amt = r.get("total_amt")
+            metric = f"{int(amt):,}천원" if amt not in (None, "") else "-"
+            note = html.escape(str(r.get("unit_error_reason") or "100억 원 초과"))
+        elif key == "G3":
+            mr = r.get("meal_ratio_pct")
+            metric = f"{float(mr):.1f}%" if mr not in (None, "") else "-"
+            note = f"학생 {r.get('student_count') or 0:,}명"
+        elif key == "G4":
+            stf = r.get("staff_count")
+            metric = f"인력 {int(stf or 0)}명"
+            note = f"학생 {r.get('student_count') or 0:,}명 · {mm}"
+        elif key == "UNMATCHED":
+            metric = html.escape(str(r.get("match_status") or "UNMATCHED"))
+            note = html.escape(str(r.get("source_note") or "폐교·구교명 확인"))
+        elif key == "REGION_PATCHED":
+            metric = "지역 보정"
+            note = html.escape(str(r.get("source_note") or "시도/도로명 교차 보정"))
+        else:
+            metric = mm
+            note = html.escape(str(r.get("source_note") or "비급식 대상 분리"))
+
+        trs.append(
+            f"""
+            <tr>
+              <td><strong>{s_name}</strong></td>
+              <td>{reg}</td>
+              <td class="c">{lv}</td>
+              <td class="r">{metric}</td>
+              <td class="t5m-ellipsis" title="{note}">{note}</td>
+            </tr>
+            """
+        )
+
+    render_html(
+        f"""
+        <div class="t5m-drill-card">
+          {header_html}
+          <div class="t5m-tbl-wrap">
+            <table class="t5m-tbl">
+              <thead>
+                <tr>
+                  <th>학교명</th>
+                  <th>시도 · 시·군·구</th>
+                  <th class="c">학교급</th>
+                  <th class="r">점검 지표</th>
+                  <th>사유 / 비고</th>
+                </tr>
+              </thead>
+              <tbody>
+                {"".join(trs)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        """
+    )
+
+
+def render_t5_bottom_grid(bundle: dict[str, Any]) -> None:
+    """Tab 5 Bottom Row: single native CSS Grid for pixel-equal bottom edges (real DB columns only)."""
+    audits = bundle.get("audit_logs") or []
+    vendors = bundle.get("vendors") or []
+    last_run = str(audits[0]["run_at"]) if audits else "-"
+    ok_cnt = sum(1 for a in audits if str(a.get("status") or "").upper() == "SUCCESS")
+
+    audit_trs = []
+    for a in audits:
+        st_raw = str(a.get("status") or "UNKNOWN").upper()
+        if st_raw == "SUCCESS":
+            pill = '<span class="t5m-pill t5m-pill-ok">정상</span>'
+        elif st_raw in {"WARNING", "RATE_LIMITED", "NO_TARGETS"}:
+            pill = f'<span class="t5m-pill t5m-pill-warn">{html.escape(st_raw)}</span>'
+        else:
+            pill = f'<span class="t5m-pill t5m-pill-err">{html.escape(st_raw)}</span>'
+        sum_txt = html.escape(str(a.get("summary") or "-"))
+        audit_trs.append(
+            f"""
+            <tr>
+              <td style="white-space:nowrap;">{html.escape(str(a.get("run_at") or "-"))}</td>
+              <td style="white-space:nowrap;"><strong>{html.escape(str(a.get("pipeline_name") or "-"))}</strong></td>
+              <td class="t5m-ellipsis" title="{sum_txt}">{sum_txt}</td>
+              <td class="r" style="white-space:nowrap;">{int(a.get("records_read") or 0):,} / {int(a.get("records_written") or 0):,}</td>
+              <td class="r">{int(a.get("warnings_count") or 0):,}</td>
+              <td class="c">{pill}</td>
+            </tr>
+            """
+        )
+
+    audit_body = (
+        "".join(audit_trs)
+        if audit_trs
+        else '<tr><td colspan="6" style="text-align:center;color:#6B655B;padding:18px 0;">적재된 감사 로그가 없습니다.</td></tr>'
+    )
+
+    vendor_trs = []
+    for v in vendors[:12]:
+        raw_nm = html.escape(str(v.get("raw_name") or "-"))
+        can_nm = html.escape(str(v.get("canonical_name") or "-"))
+        grp = html.escape(str(v.get("business_group") or "-"))
+        note = html.escape(str(v.get("notes") or "-"))
+        vendor_trs.append(
+            f"""
+            <tr>
+              <td class="t5m-ellipsis" title="{raw_nm}">{raw_nm}</td>
+              <td>→ <strong>{can_nm}</strong></td>
+              <td class="c"><span class="t5m-pill t5m-pill-grp">{grp}</span></td>
+              <td class="t5m-ellipsis" title="{note}">{note}</td>
+            </tr>
+            """
+        )
+
+    vendor_body = (
+        "".join(vendor_trs)
+        if vendor_trs
+        else '<tr><td colspan="4" style="text-align:center;color:#6B655B;padding:18px 0;">등록된 위탁업체 정규화 항목이 없습니다.</td></tr>'
+    )
+    v_total = int(bundle.get("vendor_count") or len(vendors))
+    v_meta = f"총 {v_total:,}건 (상위 {min(len(vendors), 12)}건 표시)" if v_total > 12 else f"총 {v_total:,}건"
+
+    left_html = f"""
+      <div class="t5m-panel">
+        <div class="t5m-panel-head">
+          <div class="t5m-panel-title">ETL 감사 로그 (etl_audit_log · 최근 12건)</div>
+          <div class="t5m-panel-meta">최종 실행: {html.escape(last_run)} · 정상 {ok_cnt}/{len(audits)}건</div>
+        </div>
+        <div class="t5m-tbl-wrap">
+          <table class="t5m-tbl">
+            <thead>
+              <tr>
+                <th>실행시각</th>
+                <th>파이프라인</th>
+                <th>대상 / 요약</th>
+                <th class="r">읽기 / 적재</th>
+                <th class="r">경고</th>
+                <th class="c">상태</th>
+              </tr>
+            </thead>
+            <tbody>{audit_body}</tbody>
+          </table>
+        </div>
+      </div>
+    """
+
+    right_html = f"""
+      <div class="t5m-panel">
+        <div class="t5m-panel-head">
+          <div class="t5m-panel-title">위탁업체 정규화 사전</div>
+          <div class="t5m-panel-meta">{html.escape(v_meta)}</div>
+        </div>
+        <div class="t5m-tbl-wrap">
+          <table class="t5m-tbl">
+            <thead>
+              <tr>
+                <th>원본명</th>
+                <th>정규화 표준명</th>
+                <th class="c">그룹</th>
+                <th>비고</th>
+              </tr>
+            </thead>
+            <tbody>{vendor_body}</tbody>
+          </table>
+        </div>
+      </div>
+    """
+
+    render_html(f'<div class="t5m-bottom-grid">{left_html}{right_html}</div>')

@@ -48,6 +48,8 @@ from data_access.queries import (
     get_settlement_by_level,
     get_t4_origin_summary,
     get_t4_settlement_bundle,
+    get_t5_quality_bundle,
+    query_t5_drilldown_page,
     query_t4_meal_origin_page,
     get_vendor_norm_rows,
     get_db_mtime,
@@ -84,6 +86,10 @@ from ui.components import (
     render_t4_regional_budget_chart,
     render_t4_settlement_card,
     render_t4_top_row_grid,
+    render_t5_bottom_grid,
+    render_t5_drilldown_table,
+    render_t5_guardrail_card_preview,
+    render_t5_kpi_row,
     render_top_bar,
     status_pill,
 )
@@ -1023,156 +1029,139 @@ with tab4:
 
 
 # ---------------------------------------------------------------------------
-# Tab 5: 데이터 품질 점검 ("So What" operational impact + collapsed Audit Log)
+# Tab 5: 데이터 품질 점검 (v2.7.0 Mockup 5.webp 1:1 Layout — 100% Real DB)
 # ---------------------------------------------------------------------------
 with tab5:
-    g1_eok = g1_summary["g1_excess_eok_krw"]
-    g1_pct = g1_summary["distortion_pct"]
-    g1_impact_text = (
-        f"+{g1_eok:,}억 원(+{g1_pct:.1f}%) 총액 왜곡 차단 — 천원 단위 원/식 오기재 학교 격리"
-        if g1_eok > 0
-        else "100억 원 초과 단위 오기재 학교 없음 (총액 정상)"
-    )
+    _st_frag_t5 = getattr(st, "fragment", None) or getattr(st, "experimental_fragment", None)
 
-    render_impact_cards(
-        [
+    def _render_tab5_interactive() -> None:
+        t5_bundle = get_t5_quality_bundle(DB_PATH)
+        render_t5_kpi_row(t5_bundle)
+
+        gr = t5_bundle.get("guardrails") or {}
+        g1_eok = int(gr.get("g1_excess_eok") or 0)
+        g1_pct = float(gr.get("g1_distortion_pct") or 0.0)
+        g1_impact = (
+            f"+{g1_eok:,}억 원(+{g1_pct:.1f}%) 왜곡 차단"
+            if g1_eok > 0
+            else "100억 원 초과 단위 오기재 없음"
+        )
+
+        guard_items = [
             {
-                "title": f"G1 · 단위 오기재 격리 ({guardrails['g1_unit_error_count']:,}교)",
-                "badge": "재정 왜곡 차단",
-                "tone": "coral",
-                "impact": g1_impact_text,
+                "key": "G1",
+                "title": "G1 단위 오기재",
+                "color": "#C2594B",
+                "count": int(gr.get("g1_count") or 0),
+                "impact": g1_impact,
+                "desc": "단위 오류(100억 초과) 자동 격리 및 정제",
             },
             {
-                "title": f"G2 · 비급식 코드 25 ({guardrails['g2_non_meal_code25_count']:,}교)",
-                "badge": "분모 정확도",
-                "tone": "gray",
-                "impact": "방송통신중 제외로 학교당 평균·예산 분모 정확도 확보 (삭제 없이 보존)",
+                "key": "G2",
+                "title": "G2 비급식 코드25",
+                "color": "#C7933E",
+                "count": int(gr.get("g2_count") or 0),
+                "impact": "평균 예산 분모 보호",
+                "desc": "방송통신고·방송통신중 등 비급식 대상 분리",
             },
             {
-                "title": f"G3 · 급식비율 > 100% ({guardrails['g3_high_meal_ratio_count']:,}교)",
-                "badge": "실수요 보존",
-                "tone": "amber",
-                "impact": "교직원·다식 포함 학교 보존으로 실제 식수 누락 방지 (100% 절삭 금지)",
+                "key": "G3",
+                "title": "G3 급식비율 >100%",
+                "color": "#2C6E49",
+                "count": int(gr.get("g3_count") or 0),
+                "impact": "교직원·다식 식수 보존",
+                "desc": "재학생 초과 식수 및 복수 배식 보존(절삭 금지)",
             },
             {
-                "title": f"G4 · 직영 인력 0명 ({guardrails['g4_zero_staff_direct_count']:,}교)",
-                "badge": "영업·물류 타깃",
-                "tone": "amber",
-                "impact": "공동조리·운반급식 추정 거점 식별 (공급·물류 영업 타깃 발굴)",
+                "key": "G4",
+                "title": "G4 직영 인력 0명",
+                "color": "#A67C52",
+                "count": int(gr.get("g4_count") or 0),
+                "impact": "공동조리·운반 거점 식별",
+                "desc": "조리인력 미배치 직영 학교 연계 분석",
             },
             {
-                "title": f"지역 결측 자동 보정 ({guardrails['region_patched_count']:,}교)",
-                "badge": "지리 정합성",
-                "tone": "green",
-                "impact": "시도교육청·타 시트 교차 보정으로 17개 시도 통계 누락 방지",
+                "key": "REGION_PATCHED",
+                "title": "지역명 결측 보정",
+                "color": "#86A789",
+                "count": int(gr.get("region_patched_count") or 0),
+                "impact": "행정구역 정합성 보완",
+                "desc": "도로명/지번 누락 지역 시도교육청 교차 보정",
             },
             {
-                "title": f"NEIS 미매칭 검토 ({guardrails['unmatched_count']:,}교)",
-                "badge": "폐교·구교명",
-                "tone": "coral" if guardrails["unmatched_count"] > 0 else "green",
-                "impact": "폐교·통합·구교명 잔존 학교를 분리 표기해 실시간 API 오류 방지",
+                "key": "UNMATCHED",
+                "title": "NEIS 미매칭",
+                "color": "#C2594B",
+                "count": int(gr.get("unmatched_count") or 0),
+                "impact": "폐교·구교명 이력 추적",
+                "desc": "미매칭 코드 이력 관리 및 API 오류 차단",
             },
         ]
-    )
+        title_map = {it["key"]: it["title"] for it in guard_items}
 
-    q_filter = st.selectbox(
-        "점검 유형 필터",
-        options=["ALL", "G1", "G2", "G3", "G4", "UNMATCHED"],
-        format_func=lambda k: {
-            "ALL": "전체 (상위 100건)",
-            "G1": "G1 단위 오기재 (100억 원 초과)",
-            "G2": "G2 비급식 (학교급코드 25)",
-            "G3": "G3 급식비율 > 100%",
-            "G4": "G4 인력 0명 직영 (공동조리 추정)",
-            "UNMATCHED": "UNMATCHED 미매칭 (폐교·구교명)",
-        }.get(k, k),
-        key="quality_filter_pick",
-    )
-
-    q_rows = get_quality_rows(q_filter, limit=100, db_path=DB_PATH)
-    q_table = []
-    for r in q_rows:
-        flags = []
-        if int(r.get("unit_error_flag") or 0) == 1:
-            flags.append(status_pill("G1", "coral"))
-        if str(r.get("school_level_code") or "") == "25" or int(r.get("is_meal_target") or 0) == 0:
-            flags.append(status_pill("G2", "gray"))
-        if int(r.get("high_meal_ratio_flag") or 0) == 1:
-            flags.append(status_pill("G3", "amber"))
-        if int(r.get("has_zero_staff_direct_flag") or 0) == 1:
-            flags.append(status_pill("G4", "amber"))
-        if str(r.get("match_status") or "UNMATCHED") != "MATCHED":
-            flags.append(status_pill("UNMATCHED", "coral"))
-        q_table.append(
-            {
-                "schoolinfo_code": r["schoolinfo_code"],
-                "school_name": r["school_name"],
-                "region": r.get("region_patched") or "-",
-                "meal_mode": r.get("meal_mode") or "-",
-                "meal_ratio_pct": r.get("meal_ratio_pct"),
-                "total_amt": r.get("total_amt"),
-                "flag_html": flags[0] if flags else status_pill("OK", "green"),
-            }
+        render_html(
+            '<div class="t5m-sec-bar">'
+            '<div class="t5m-sec-title"><i class="t5m-sec-accent"></i>데이터 품질·실무 임팩트 가드레일 (실시간 모니터링 6 항목)</div>'
+            '<div class="t5m-sec-hint">카드를 클릭하면 해당 학교 상세 목록을 펼쳐서 확인합니다.</div>'
+            '</div>'
         )
 
-    render_table_card(
-        title="품질 가드레일 · 미매칭 상세 목록",
-        subtitle=f"필터: {q_filter} · UNMATCHED {guardrails['unmatched_count']:,}교 · 비용 검토대상(소프트) {guardrails['cost_outlier_review_count']:,}교",
-        columns=[
-            ("schoolinfo_code", "정보공시 코드", False),
-            ("school_name", "학교명", False),
-            ("region", "지역", False),
-            ("meal_mode", "급식방식", False),
-            ("meal_ratio_pct", "급식비율(%)", True),
-            ("total_amt", "원본 결산(천원)", True),
-            ("flag_html", "대표 플래그", False),
-        ],
-        rows=q_table,
-        right_badge=f"표시 {len(q_table):,}건",
-        empty_text="해당 필터에 해당하는 학교가 없습니다.",
-    )
+        active_key = st.session_state.get("t5_active_guardrail")
+        for row_start in (0, 3):
+            cols = st.columns(3, gap="small")
+            for idx, it in enumerate(guard_items[row_start : row_start + 3]):
+                k = it["key"]
+                is_act = (active_key == k)
+                with cols[idx]:
+                    render_t5_guardrail_card_preview(it, is_active=is_act)
+                    if st.button(
+                        "닫기 ▲" if is_act else f"상세 보기 ({it['count']:,}교)",
+                        key=f"t5_gr_btn_{k}",
+                        use_container_width=True,
+                        type="primary" if is_act else "secondary",
+                    ):
+                        if is_act:
+                            st.session_state["t5_active_guardrail"] = None
+                        else:
+                            st.session_state["t5_active_guardrail"] = k
+                            st.session_state["t5_drill_page"] = 1
+                        st.rerun()
 
-    vendors = get_vendor_norm_rows(limit=100, db_path=DB_PATH)
-    render_table_card(
-        title="위탁업체 정규화 사전 (ref_vendor_norm)",
-        subtitle="중복 표기 통합 매핑 현황",
-        columns=[
-            ("raw_name", "원본명", False),
-            ("canonical_name", "정규화명", False),
-            ("business_group", "그룹", False),
-        ],
-        rows=vendors,
-        right_badge=f"{len(vendors):,}건",
-    )
-
-    # Collapsed by default (per v2.1.0 spec)
-    with st.expander("ETL 감사 로그 보기 (etl_audit_log)", expanded=False):
-        audits = get_audit_log_rows(limit=30, db_path=DB_PATH)
-        audit_table = []
-        for a in audits:
-            st_txt = str(a.get("status") or "SUCCESS")
-            tone = "green" if st_txt == "SUCCESS" else ("amber" if st_txt in {"WARNING", "RATE_LIMITED"} else "coral")
-            audit_table.append(
-                {
-                    "run_at": str(a.get("run_at") or "")[:16],
-                    "pipeline_name": a.get("pipeline_name"),
-                    "status_pill": status_pill(st_txt, tone),
-                    "records_read": a.get("records_read"),
-                    "records_written": a.get("records_written"),
-                    "warnings_count": a.get("warnings_count"),
-                }
-            )
-        render_table_card(
-            title="ETL 감사 로그 (etl_audit_log)",
-            subtitle="실행 이력 · 적재 건수 · 경고 수",
-            columns=[
-                ("run_at", "실행시각", False),
-                ("pipeline_name", "파이프라인", False),
-                ("status_pill", "상태", False),
-                ("records_read", "읽기", True),
-                ("records_written", "적재", True),
-                ("warnings_count", "경고", True),
-            ],
-            rows=audit_table,
-            right_badge=f"최근 {len(audit_table):,}건",
+        render_html(
+            f'<div class="t5m-guard-foot">'
+            f'참고 · G5 제외여부=Y <strong>{int(gr.get("g5_count") or 0):,}교</strong> · '
+            f'비용 검토대상(소프트) <strong>{int(gr.get("cost_outlier_review_count") or 0):,}교</strong> (실시간 DB 집계)'
+            f'</div>'
         )
+
+        active_key = st.session_state.get("t5_active_guardrail")
+        if active_key:
+            cur_pg = int(st.session_state.get("t5_drill_page") or 1)
+            page_data = query_t5_drilldown_page(active_key, page=cur_pg, page_size=15, db_path=DB_PATH)
+            cur_pg = int(page_data["page"])
+            tot_pg = int(page_data["total_pages"])
+            st.session_state["t5_drill_page"] = cur_pg
+            render_t5_drilldown_table(page_data, title_map.get(active_key, active_key))
+            if tot_pg > 1:
+                pl, pm, pr = st.columns([1, 2, 1], gap="small")
+                with pl:
+                    if st.button("← 이전", key="t5_pg_prev", disabled=(cur_pg <= 1), use_container_width=True):
+                        st.session_state["t5_drill_page"] = max(1, cur_pg - 1)
+                        st.rerun()
+                with pm:
+                    render_html(
+                        f'<div style="text-align:center;font-size:13px;color:#5C564C;padding-top:6px;">'
+                        f'<strong>{cur_pg:,}</strong> / {tot_pg:,} 페이지 (총 {page_data["total_rows"]:,}교)'
+                        f'</div>'
+                    )
+                with pr:
+                    if st.button("다음 →", key="t5_pg_next", disabled=(cur_pg >= tot_pg), use_container_width=True):
+                        st.session_state["t5_drill_page"] = min(tot_pg, cur_pg + 1)
+                        st.rerun()
+
+        render_t5_bottom_grid(t5_bundle)
+
+    if _st_frag_t5 is not None:
+        _st_frag_t5(_render_tab5_interactive)()
+    else:
+        _render_tab5_interactive()
