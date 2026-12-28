@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "months": [
+    "2025-12",
+    "2026-11"
+  ],
+  "partitions": {
+    "2025-12": {
+      "meal_rows": 100691,
+      "meal_schools": 10227,
+      "sched_rows": 42019,
+      "sched_schools": 11984,
+      "offices": {
+        "B10": {
+          "meal_rows": 11098,
+          "meal_schools": 1294,
+          "sched_rows": 5327,
+          "sched_schools": 1313
+        },
+        "C10": {
+          "meal_rows": 5795,
+          "meal_schools": 583,
+          "sched_rows": 2127,
+          "sched_schools": 613
+        },
+        "D10": {
+          "meal_rows": 3835,
+          "meal_schools": 427,
+          "sched_rows": 1618,
+          "sched_schools": 455
+        },
+        "E10": {
+          "meal_rows": 4903,
+          "meal_schools": 530,
+          "sched_rows": 1716,
+          "sched_schools": 550
+        },
+        "F10": {
+          "meal_rows": 33,
+          "meal_schools": 3,
+          "sched_rows": 1188,
+          "sched_schools": 315
+        },
+        "G10": {
+          "meal_rows": 2775,
+          "meal_schools": 284,
+          "sched_rows": 1191,
+          "sched_schools": 307
+        },
+        "H10": {
+          "meal_rows": 2152,
+          "meal_schools": 236,
+          "sched_rows": 945,
+          "sched_schools": 245
+        },
+        "I10": {
+          "meal_rows": 1119,
+          "meal_schools": 105,
+          "sched_rows": 306,
+          "sched_schools": 105
+        },
+        "J10": {
+          "meal_rows": 21198,
+          "meal_schools": 2405,
+          "sched_rows": 8852,
+          "sched_schools": 2573
+        },
+        "K10": {
+          "meal_rows": 5699,
+          "meal_schools": 547,
+          "sched_rows": 1946,
+          "sched_schools": 631
+        },
+        "M10": {
+          "meal_rows": 4406,
+          "meal_schools": 440,
+          "sched_rows": 1632,
+          "sched_schools": 480
+        },
+        "N10": {
+          "meal_rows": 7925,
+          "meal_schools": 699,
+          "sched_rows": 2191,
+          "sched_schools": 722
+        },
+        "P10": {
+          "meal_rows": 7820,
+          "meal_schools": 704,
+          "sched_rows": 2488,
+          "sched_schools": 741
+        },
+        "Q10": {
+          "meal_rows": 9,
+          "meal_schools": 1,
+          "sched_rows": 2707,
+          "sched_schools": 841
+        },
+        "R10": {
+          "meal_rows": 9811,
+          "meal_schools": 812,
+          "sched_rows": 3544,
+          "sched_schools": 915
+        },
+        "S10": {
+          "meal_rows": 10340,
+          "meal_schools": 967,
+          "sched_rows": 3551,
+          "sched_schools": 985
+        },
+        "T10": {
+          "meal_rows": 1773,
+          "meal_schools": 190,
+          "sched_rows": 690,
+          "sched_schools": 193
+        }
+      },
+      "updated_at": "2026-12-28T11:01:56Z"
+    },
+    "2026-11": {
+      "meal_rows": 47,
+      "meal_schools": 6,
+      "sched_rows": 16,
+      "sched_schools": 6,
+      "offices": {
+        "B10": {
+          "meal_rows": 5,
+          "meal_schools": 1,
+          "sched_rows": 2,
+          "sched_schools": 1
+        },
+        "J10": {
+          "meal_rows": 21,
+          "meal_schools": 4,
+          "sched_rows": 11,
+          "sched_schools": 4
+        },
+        "P10": {
+          "meal_rows": 21,
+          "meal_schools": 1,
+          "sched_rows": 3,
+          "sched_schools": 1
+        }
+      },
+      "updated_at": "2026-12-28T11:01:56Z"
+    }
+  },
+  "updated_at": "2026-12-28T11:01:56Z"
+}
