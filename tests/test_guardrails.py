@@ -838,7 +838,7 @@ def test_v231_perf_caching_and_write_only_excel(tmp_path) -> None:
     assert rows[1][3] == "전남 (신안군)"
 
     comp_src = (Path(__file__).resolve().parent.parent / "ui" / "components.py").read_text(encoding="utf-8")
-    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src or "<strong>v2.5." in comp_src)
+    assert ("<strong>v2.3." in comp_src or "<strong>v2.4." in comp_src or "<strong>v2.5." in comp_src or "<strong>v2.6." in comp_src)
 
 
 def test_v232_tab2_micro_details() -> None:
@@ -862,7 +862,7 @@ def test_v232_tab2_micro_details() -> None:
 
     # 4. Calmer typography & v2.3.2 footer
     assert "scm-t2-school-name" in comps and "scm-t2-budget-amt" in comps
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v233_tab2_fixes() -> None:
@@ -881,7 +881,7 @@ def test_v233_tab2_fixes() -> None:
     assert "scm-t2-bar-cell" in comps
     assert "align-items: center !important;" in styles
     assert "height: 1.95rem !important;" in styles
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v234_topbar_and_row_click() -> None:
@@ -926,7 +926,7 @@ def test_v234_topbar_and_row_click() -> None:
     assert "scm-t2-bar-cell" in row_html
     assert ("width:184px;" in row_html or "width:186px;" in row_html)
     assert "가거도초등학교" in row_html
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v235_tab2_detail_and_zero_gap() -> None:
@@ -953,7 +953,7 @@ def test_v235_tab2_detail_and_zero_gap() -> None:
         assert fake not in comps
 
     # 4. Footer v2.3.5
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v236_tab2_detail_polish() -> None:
@@ -984,7 +984,7 @@ def test_v236_tab2_detail_polish() -> None:
     assert _humanize_match_method(None) == ("-", "")
 
     # 5. Footer v2.3.6
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v237_tab2_unified_and_chips() -> None:
@@ -1013,7 +1013,7 @@ def test_v237_tab2_unified_and_chips() -> None:
     assert _short_level_label({"school_level_code": "25"}) == "방송통신중"
 
     # 3. Footer v2.3.7
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v238_tab2_opt_and_overflow() -> None:
@@ -1038,7 +1038,7 @@ def test_v238_tab2_opt_and_overflow() -> None:
     assert ("@_st_fragment" in app or "st_components.html(" in app)
 
     # 4. Footer v2.3.8
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v239_tab2_layout_recovery() -> None:
@@ -1060,7 +1060,7 @@ def test_v239_tab2_layout_recovery() -> None:
     assert ("t2_pg_section" in app or "spa-pg-bar" in comps) and "padding-top: 12px !important;" in styles
 
     # 4. Footer v2.3.9
-    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3." in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v2310_tab2_instant_iframe() -> None:
@@ -1145,7 +1145,7 @@ def test_v2310_tab2_instant_iframe() -> None:
             assert "unsafe_allow_html=True" not in txt
 
     # 4. Footer v2.3.10
-    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.3.10</strong>" in comps or "<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v240_tab2_full_spa(tmp_path) -> None:
@@ -1217,7 +1217,7 @@ def test_v240_tab2_full_spa(tmp_path) -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v241_safe_native_tab2_and_reset_callback() -> None:
@@ -1260,7 +1260,7 @@ def test_v241_safe_native_tab2_and_reset_callback() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v242_table_single_border() -> None:
@@ -1275,7 +1275,7 @@ def test_v242_table_single_border() -> None:
     assert "border-bottom-left-radius: 9px !important;" in styles
     assert "border-bottom-right-radius: 9px !important;" in styles
     assert "border-collapse: collapse !important;" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v243_fast10_lightweight_iframe() -> None:
@@ -1351,7 +1351,7 @@ def test_v243_fast10_lightweight_iframe() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v244_pagination_visibility_unclipped() -> None:
@@ -1369,7 +1369,7 @@ def test_v244_pagination_visibility_unclipped() -> None:
     assert "z-index: 2 !important;" in styles
     assert "t2_pg_section" in app and "t2_pg_prev" in app and "t2_pg_next" in app
     assert "(10개씩)" in app
-    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4." in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v245_split_broadcast_channel_final() -> None:
@@ -1443,7 +1443,7 @@ def test_v245_split_broadcast_channel_final() -> None:
     assert "unsafe_allow_html=True" not in app
     assert "unsafe_allow_html=True" not in comps
     assert "unsafe_allow_html=True" in styles
-    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v245_choseong_and_page_jump() -> None:
@@ -1478,7 +1478,7 @@ def test_v245_choseong_and_page_jump() -> None:
     assert 'st.session_state["exp_choseong"] = "ALL"' in app
     assert "max(1, min(total_pages, int(_jump_val)))" in app
     assert "#F6F2EB" in styles and "#2C6E49" in styles
-    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps)
+    assert ("<strong>v2.4.5</strong>" in comps or "<strong>v2.5." in comps or "<strong>v2.6." in comps)
 
 
 def test_v250_tab3_demand_calendar(tmp_path: Path) -> None:
@@ -1581,7 +1581,7 @@ def test_v250_tab3_demand_calendar(tmp_path: Path) -> None:
     assert "unsafe_allow_html=True" not in app_src
     assert "unsafe_allow_html=True" not in comps_src
     assert "unsafe_allow_html=True" in styles_src
-    assert ("<strong>v2.5.0</strong>" in comps_src or "<strong>v2.5.1</strong>" in comps_src)
+    assert ("<strong>v2.5.0</strong>" in comps_src or "<strong>v2.5.1</strong>" in comps_src or "<strong>v2.6." in comps_src)
 
 
 def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
@@ -1691,7 +1691,7 @@ def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
     assert "unsafe_allow_html=True" not in app_src
     assert "unsafe_allow_html=True" not in comps_src
     assert "unsafe_allow_html=True" in styles_src
-    assert "<strong>v2.5.1</strong>" in comps_src
+    assert ("<strong>v2.5.1</strong>" in comps_src or "<strong>v2.6." in comps_src)
 
 
 def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
@@ -1869,3 +1869,175 @@ def test_v254_neis_bulk_diag_and_exit_code(tmp_path: Path) -> None:
         assert conn.execute("SELECT COUNT(*) FROM etl_audit_log WHERE pipeline_name='fetch_neis_bulk'").fetchone()[0] == 0
     finally:
         conn.close()
+
+
+def test_v260_tab4_mockup_layout(tmp_path: Path) -> None:
+    """Verify v2.6.0 Tab 4 4.webp queries, G1/G5 exclusion, fast origin pagination, and UI markers."""
+    import sqlite3
+    import time
+    from data_access.queries import (
+        get_regional_per_student_budget,
+        get_t4_origin_summary,
+        get_t4_settlement_bundle,
+        query_t4_meal_origin_page,
+    )
+
+    seed_db = PROJECT_ROOT / "data" / "scm_mvp.db"
+    test_db = tmp_path / "t4_test.db"
+    src = sqlite3.connect(seed_db)
+    dst = sqlite3.connect(test_db)
+    src.backup(dst)
+    src.close()
+
+    # Check settlement bundle on seed DB
+    bundle = get_t4_settlement_bundle(str(test_db))
+    assert bundle["total_schools"] > 0
+    assert len(bundle["levels"]) == 3
+    assert [x["level_label"] for x in bundle["levels"]] == ["초등학교", "중학교", "고등학교"]
+    assert bundle["total_thousand"] <= 10_000_000 * bundle["total_schools"]
+
+    # Check backward-compatible other_per_student_krw
+    reg_rows = get_regional_per_student_budget(str(test_db))
+    assert reg_rows and "other_per_student_krw" in reg_rows[0]
+
+    # Stress test 22,000 rows in fact_meal_daily for fast ORPLC_INFO memoized parsing & pagination
+    bulk_rows = []
+    templates = [
+        ("쌀: 국내산 / 돼지고기: 국내산", "all_domestic_template"),
+        ("쌀: 국내산 / 닭고기: 브라질산", "detailed"),
+        ("오징어: 페루산 / 명태: 러시아산", "detailed"),
+        ("", "detailed"),
+    ]
+    for i in range(22000):
+        orplc, flag = templates[i % 4]
+        day = f"202512{(i // 1000) + 1:02d}"
+        bulk_rows.append(
+            (
+                f"753{i % 1000:04d}",
+                "B10",
+                day,
+                "2",
+                500 + (i % 400),
+                "현미밥, 된장국, 제육볶음, 배추김치",
+                "현미밥, 된장국, 제육볶음, 배추김치",
+                "none",
+                orplc,
+                orplc,
+                flag,
+                650.0 + (i % 150),
+                "2026-12-28 00:00:00",
+            )
+        )
+    dst.execute("DELETE FROM fact_meal_daily")
+    dst.executemany(
+        """
+        INSERT INTO fact_meal_daily (
+            neis_code, atpt_code, meal_date, meal_code, mlsv_fgr,
+            menu_raw, menu_clean, potato_signal, orplc_raw, orplc_clean,
+            orplc_quality_flag, cal_kcal, load_dtm
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        bulk_rows,
+    )
+    dst.commit()
+    dst.close()
+
+    t0 = time.perf_counter()
+    summary = get_t4_origin_summary(str(test_db))
+    elapsed = time.perf_counter() - t0
+    assert summary["total_count"] == 22000
+    assert summary["domestic_count"] == 5500
+    assert summary["mixed_count"] == 5500
+    assert summary["import_count"] == 5500
+    assert summary["missing_count"] == 5500
+    assert summary["all_domestic_template_count"] == 5500
+    assert elapsed < 3.0, f"Origin index too slow: {elapsed:.2f}s"
+
+    page1 = query_t4_meal_origin_page(origin_filter="혼합", page=1, page_size=15, db_path=str(test_db))
+    assert page1["total_filtered"] == 5500
+    assert len(page1["rows"]) == 15
+    assert all(r["origin_composition"] == "혼합" for r in page1["rows"])
+
+    # UI markers & single unsafe_allow_html gate check
+    comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
+    styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
+    app_txt = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
+    assert "<strong>v2.6.0</strong>" in comps
+    assert "Layer A · 학교급별 2025 정제 결산" in comps
+    assert "17개 시도별 학생 1인당 연간 급식 예산" in comps
+    assert "칼로리 / 급식인원" in comps
+    assert "목표 85% 초과" not in comps and "목표 85% 초과" not in app_txt
+    assert "+2.4%" not in comps and "+2.4%" not in app_txt
+    assert "unsafe_allow_html=True" not in comps
+    assert "unsafe_allow_html=True" not in app_txt
+    assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
+
+
+def test_v261_db_gzip_support(tmp_path: Path) -> None:
+    """Verify v2.6.1 seamless .db.gz decompression, marker caching, mtime invalidation, and workflow YAML."""
+    import gzip
+    import os
+    import sqlite3
+    import time
+    import yaml
+    from data_access.queries import get_db_mtime, resolve_db_path
+
+    raw_db = tmp_path / "scm_mvp.db"
+    gz_db = tmp_path / "scm_mvp.db.gz"
+
+    def _make_db(path: Path, val: int) -> None:
+        conn = sqlite3.connect(path)
+        conn.execute("CREATE TABLE IF NOT EXISTS t (v INTEGER)")
+        conn.execute("DELETE FROM t")
+        conn.execute("INSERT INTO t (v) VALUES (?)", (val,))
+        conn.commit()
+        conn.close()
+
+    # 1. Only .db.gz exists -> auto-decompress to tempdir
+    src1 = tmp_path / "src1.db"
+    _make_db(src1, 101)
+    with open(src1, "rb") as f_in, gzip.open(gz_db, "wb") as f_out:
+        f_out.write(f_in.read())
+
+    resolved1 = resolve_db_path(str(raw_db))
+    assert resolved1.exists() and resolved1 != raw_db
+    conn = sqlite3.connect(resolved1)
+    assert conn.execute("SELECT v FROM t").fetchone()[0] == 101
+    conn.close()
+    mtime_gz1 = get_db_mtime(str(raw_db))
+    assert abs(mtime_gz1 - os.path.getmtime(gz_db)) < 1e-3
+
+    # 2. Unchanged .gz -> marker skips re-extraction (runtime mtime_ns unchanged)
+    rt_mtime_before = resolved1.stat().st_mtime_ns
+    resolved1_again = resolve_db_path(str(raw_db))
+    assert resolved1_again == resolved1
+    assert resolved1_again.stat().st_mtime_ns == rt_mtime_before
+
+    # 3. Updated .gz -> auto re-extracts new data & updates get_db_mtime
+    time.sleep(0.05)
+    src2 = tmp_path / "src2.db"
+    _make_db(src2, 202)
+    with open(src2, "rb") as f_in, gzip.open(gz_db, "wb") as f_out:
+        f_out.write(f_in.read())
+    os.utime(gz_db, (time.time() + 2, time.time() + 2))
+
+    resolved2 = resolve_db_path(str(raw_db))
+    conn = sqlite3.connect(resolved2)
+    assert conn.execute("SELECT v FROM t").fetchone()[0] == 202
+    conn.close()
+    assert get_db_mtime(str(raw_db)) > mtime_gz1
+
+    # 4. Raw .db newer than .gz -> uses raw .db directly (local dev backward compat)
+    _make_db(raw_db, 303)
+    future = time.time() + 10
+    os.utime(raw_db, (future, future))
+    assert resolve_db_path(str(raw_db)) == raw_db
+    assert abs(get_db_mtime(str(raw_db)) - os.path.getmtime(raw_db)) < 1e-3
+
+    # 5. Validate GitHub Actions workflow YAML
+    wf_src = (PROJECT_ROOT / ".github" / "workflows" / "neis_bulk_collect.yml").read_text(encoding="utf-8")
+    parsed = yaml.safe_load(wf_src)
+    assert parsed["name"] == "NEIS Bulk Collect"
+    assert "VACUUM" in wf_src
+    assert "gzip -9" in wf_src
+    assert "git rm --cached --ignore-unmatch data/scm_mvp.db" in wf_src

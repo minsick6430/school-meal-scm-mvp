@@ -47,6 +47,15 @@ jobs:
       - name: Install minimal ETL dependencies
         run: pip install --no-cache-dir requests python-dotenv
 
+      - name: Decompress DB if gzipped
+        run: |
+          if [ -f data/scm_mvp.db.gz ] && [ ! -f data/scm_mvp.db ]; then
+            echo "Decompressing data/scm_mvp.db.gz -> data/scm_mvp.db"
+            gzip -dkc data/scm_mvp.db.gz > data/scm_mvp.db
+          else
+            echo "Using existing data/scm_mvp.db"
+          fi
+
       - name: Run NEIS bulk collector
         env:
           OFFICE: ${{ inputs.office }}
@@ -63,19 +72,28 @@ jobs:
             python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE" --workers 8 --pause 0.05
           fi
 
-      - name: Commit updated SQLite DB (non-dry-run only)
+      - name: VACUUM, gzip compress, and commit DB (non-dry-run only)
         if: ${{ inputs.dry_run == false }}
         env:
           OFFICE: ${{ inputs.office }}
           FROM_DATE: ${{ inputs.from_date }}
           TO_DATE: ${{ inputs.to_date }}
         run: |
-          if [ -n "$(git status --porcelain data/scm_mvp.db)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/scm_mvp.db
-            git commit -m "data(neis): bulk collect ${OFFICE} ${FROM_DATE}..${TO_DATE}"
+          python3 -c "import sqlite3; c=sqlite3.connect('data/scm_mvp.db'); c.execute('VACUUM'); c.close()"
+          gzip -9 -c data/scm_mvp.db > data/scm_mvp.db.gz
+          python3 - << 'PY'
+          import os
+          raw_mb = os.path.getsize("data/scm_mvp.db") / (1024 * 1024)
+          gz_mb = os.path.getsize("data/scm_mvp.db.gz") / (1024 * 1024)
+          print(f"DB size raw: {raw_mb:.2f} MB | gzipped: {gz_mb:.2f} MB")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm --cached --ignore-unmatch data/scm_mvp.db
+          git add data/scm_mvp.db.gz
+          if ! git diff --cached --quiet; then
+            git commit -m "data(neis): bulk collect ${OFFICE} ${FROM_DATE}..${TO_DATE} (gzipped)"
             git push
           else
-            echo "No changes to data/scm_mvp.db"
+            echo "No changes to data/scm_mvp.db.gz"
           fi

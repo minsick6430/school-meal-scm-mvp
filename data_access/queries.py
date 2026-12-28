@@ -18,12 +18,16 @@ Key v2.1.0 Fixes & Additions:
 from __future__ import annotations
 
 import functools
+import gzip
+import hashlib
 import inspect
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
+import tempfile
 from typing import Any, Callable, TypeVar
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -46,11 +50,73 @@ except Exception:
         return _decorator
 
 
-def get_db_mtime(db_path: Path | str | None = None) -> float:
-    """Return file mtime for cache invalidation (0.0 if missing)."""
+def _candidate_db_path(db_path: Path | str | None = None) -> Path:
+    if db_path is not None:
+        p = Path(db_path)
+        return p if p.is_absolute() else (PROJECT_ROOT / p)
+    env_path = os.getenv("SCM_DB_PATH", "").strip()
+    if env_path:
+        p = Path(env_path)
+        return p if p.is_absolute() else (PROJECT_ROOT / p)
+    return DEFAULT_DB_PATH
+
+
+def _gzip_pair(logical_path: Path) -> tuple[Path, Path]:
+    if logical_path.suffix == ".gz":
+        return logical_path.with_suffix(""), logical_path
+    return logical_path, Path(f"{logical_path}.gz")
+
+
+def _should_use_gzip(raw_path: Path, gz_path: Path) -> bool:
+    if not gz_path.exists():
+        return False
+    if not raw_path.exists():
+        return True
     try:
-        resolved = resolve_db_path(db_path)
-        return float(os.path.getmtime(resolved)) if resolved.exists() else 0.0
+        return gz_path.stat().st_mtime_ns > raw_path.stat().st_mtime_ns
+    except OSError:
+        return False
+
+
+def _extract_gzip_db_cached(gz_path: Path) -> Path:
+    """Decompress .db.gz atomically to a stable tempdir file keyed by (mtime_ns, size)."""
+    st = gz_path.stat()
+    sig = f"{st.st_mtime_ns}:{st.st_size}"
+    digest = hashlib.sha256(str(gz_path.resolve()).encode("utf-8")).hexdigest()[:12]
+    tmp_dir = Path(tempfile.gettempdir())
+    runtime_path = tmp_dir / f"school_meal_scm_mvp_runtime_{digest}.db"
+    marker_path = tmp_dir / f"school_meal_scm_mvp_runtime_{digest}.db.marker"
+
+    try:
+        if runtime_path.exists() and marker_path.exists():
+            if marker_path.read_text(encoding="utf-8").strip() == sig:
+                return runtime_path
+    except OSError:
+        pass
+
+    tmp_out = tmp_dir / f"school_meal_scm_mvp_runtime_{digest}.{os.getpid()}.tmp"
+    try:
+        with gzip.open(gz_path, "rb") as src, open(tmp_out, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        os.replace(tmp_out, runtime_path)
+        marker_tmp = tmp_dir / f"school_meal_scm_mvp_runtime_{digest}.{os.getpid()}.marker.tmp"
+        marker_tmp.write_text(sig, encoding="utf-8")
+        os.replace(marker_tmp, marker_path)
+    finally:
+        if tmp_out.exists():
+            try:
+                tmp_out.unlink()
+            except OSError:
+                pass
+    return runtime_path
+
+
+def get_db_mtime(db_path: Path | str | None = None) -> float:
+    """Return active source file mtime (scm_mvp.db.gz when active, else scm_mvp.db)."""
+    try:
+        raw_path, gz_path = _gzip_pair(_candidate_db_path(db_path))
+        source = gz_path if _should_use_gzip(raw_path, gz_path) else raw_path
+        return float(os.path.getmtime(source)) if source.exists() else 0.0
     except OSError:
         return 0.0
 
@@ -179,14 +245,10 @@ _IMPORT_ORIGIN_KEYWORDS = (
 
 
 def resolve_db_path(db_path: Path | str | None = None) -> Path:
-    if db_path is not None:
-        p = Path(db_path)
-        return p if p.is_absolute() else (PROJECT_ROOT / p)
-    env_path = os.getenv("SCM_DB_PATH", "").strip()
-    if env_path:
-        p = Path(env_path)
-        return p if p.is_absolute() else (PROJECT_ROOT / p)
-    return DEFAULT_DB_PATH
+    raw_path, gz_path = _gzip_pair(_candidate_db_path(db_path))
+    if _should_use_gzip(raw_path, gz_path):
+        return _extract_gzip_db_cached(gz_path)
+    return raw_path
 
 
 def _open_readonly(db_path: Path | str | None = None) -> sqlite3.Connection:
@@ -526,6 +588,7 @@ def get_regional_per_student_budget(db_path: str | None = None) -> list[dict[str
                     "edu_per_student_krw": round(b["edu_thousand"] * 1000.0 / st_cnt),
                     "local_per_student_krw": round(b["local_thousand"] * 1000.0 / st_cnt),
                     "parent_per_student_krw": round(b["parent_thousand"] * 1000.0 / st_cnt),
+                    "other_per_student_krw": round(b["other_thousand"] * 1000.0 / st_cnt),
                     "total_per_student_krw": round(b["total_thousand"] * 1000.0 / st_cnt),
                 }
             )
@@ -2122,3 +2185,365 @@ def get_t3_mockup_bundle(
         str(sort_by or "collect_rate"),
         db_path,
     )
+
+
+# ---------------------------------------------------------------------------
+# v2.6.0 Tab 4 (식단·원가 분석) — 4.webp Exact Real-DB Queries & Fast Origin Cache
+# ---------------------------------------------------------------------------
+
+def _pct_share(part: int | float, total: int | float) -> float:
+    if not total or total <= 0:
+        return 0.0
+    return round(float(part) * 100.0 / float(total), 1)
+
+
+@_cache_by_db_mtime(ttl=300)
+def get_t4_settlement_bundle(db_path: str | None = None) -> dict[str, Any]:
+    """Tab 4 Top-Left & National Avg: Layer A 2025 refined settlement by level (G1/G5 guarded)."""
+    conn = _open_readonly(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                d.school_level_code,
+                d.student_count,
+                a.edu_office_amt,
+                a.local_gov_amt,
+                a.parent_amt,
+                a.other_amt,
+                a.total_amt_clean
+            FROM dim_school_bridge d
+            JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
+            WHERE d.is_meal_target = 1
+              AND a.excluded_flag = 0
+              AND a.total_amt_clean IS NOT NULL
+              AND a.total_amt_clean <= ?
+            """,
+            (G1_HARD_LIMIT_THOUSAND_KRW,),
+        ).fetchall()
+
+        target_order = [("02", "초등학교"), ("03", "중학교"), ("04", "고등학교")]
+        buckets: dict[str, dict[str, Any]] = {
+            code: {
+                "level_code": code,
+                "level_label": label,
+                "school_count": 0,
+                "students": 0,
+                "students_with_amt_thousand": 0,
+                "edu_thousand": 0,
+                "local_thousand": 0,
+                "parent_thousand": 0,
+                "other_thousand": 0,
+                "total_thousand": 0,
+            }
+            for code, label in target_order
+        }
+        other_schools_bucket: dict[str, Any] = {
+            "level_code": "OTHER",
+            "level_label": "기타",
+            "school_count": 0,
+            "students": 0,
+            "students_with_amt_thousand": 0,
+            "edu_thousand": 0,
+            "local_thousand": 0,
+            "parent_thousand": 0,
+            "other_thousand": 0,
+            "total_thousand": 0,
+        }
+
+        tot_schools = 0
+        tot_students = 0
+        tot_students_amt_th = 0
+        tot_edu = 0
+        tot_local = 0
+        tot_parent = 0
+        tot_other = 0
+        tot_clean = 0
+
+        for r in rows:
+            lc = str(r["school_level_code"] or "").strip()
+            b = buckets.get(lc, other_schools_bucket)
+            st_cnt = int(r["student_count"] or 0)
+            edu = int(r["edu_office_amt"] or 0)
+            loc = int(r["local_gov_amt"] or 0)
+            par = int(r["parent_amt"] or 0)
+            oth = int(r["other_amt"] or 0)
+            tot = int(r["total_amt_clean"] or 0)
+
+            b["school_count"] += 1
+            b["edu_thousand"] += edu
+            b["local_thousand"] += loc
+            b["parent_thousand"] += par
+            b["other_thousand"] += oth
+            b["total_thousand"] += tot
+            if st_cnt > 0:
+                b["students"] += st_cnt
+                b["students_with_amt_thousand"] += tot
+
+            tot_schools += 1
+            tot_edu += edu
+            tot_local += loc
+            tot_parent += par
+            tot_other += oth
+            tot_clean += tot
+            if st_cnt > 0:
+                tot_students += st_cnt
+                tot_students_amt_th += tot
+
+        def _finalize(b: dict[str, Any]) -> dict[str, Any]:
+            t_amt = b["total_thousand"]
+            fund_sum = b["edu_thousand"] + b["local_thousand"] + b["parent_thousand"] + b["other_thousand"]
+            denom = fund_sum if fund_sum > 0 else t_amt
+            st_cnt = b["students"]
+            return {
+                "level_code": b["level_code"],
+                "level_label": b["level_label"],
+                "school_count": b["school_count"],
+                "students": st_cnt,
+                "edu_thousand": b["edu_thousand"],
+                "local_thousand": b["local_thousand"],
+                "parent_thousand": b["parent_thousand"],
+                "other_thousand": b["other_thousand"],
+                "total_thousand": t_amt,
+                "edu_pct": _pct_share(b["edu_thousand"], denom),
+                "local_pct": _pct_share(b["local_thousand"], denom),
+                "parent_pct": _pct_share(b["parent_thousand"], denom),
+                "other_pct": _pct_share(b["other_thousand"], denom),
+                "per_student_krw": round(b["students_with_amt_thousand"] * 1000.0 / st_cnt) if st_cnt > 0 else 0,
+            }
+
+        levels = [_finalize(buckets[code]) for code, _ in target_order]
+        # Only include OTHER bucket if there are genuinely other rows (keeps clean 4-row table when only 초/중/고)
+        if other_schools_bucket["school_count"] > 0:
+            levels.append(_finalize(other_schools_bucket))
+
+        fund_sum_all = tot_edu + tot_local + tot_parent + tot_other
+        denom_all = fund_sum_all if fund_sum_all > 0 else tot_clean
+        nat_avg_krw = round(tot_students_amt_th * 1000.0 / tot_students) if tot_students > 0 else 0
+
+        totals = {
+            "level_code": "ALL",
+            "level_label": "합계 / 평균",
+            "school_count": tot_schools,
+            "students": tot_students,
+            "edu_thousand": tot_edu,
+            "local_thousand": tot_local,
+            "parent_thousand": tot_parent,
+            "other_thousand": tot_other,
+            "total_thousand": tot_clean,
+            "edu_pct": _pct_share(tot_edu, denom_all),
+            "local_pct": _pct_share(tot_local, denom_all),
+            "parent_pct": _pct_share(tot_parent, denom_all),
+            "other_pct": _pct_share(tot_other, denom_all),
+            "per_student_krw": nat_avg_krw,
+        }
+
+        return {
+            "total_schools": tot_schools,
+            "total_students": tot_students,
+            "edu_thousand": tot_edu,
+            "local_thousand": tot_local,
+            "parent_thousand": tot_parent,
+            "other_thousand": tot_other,
+            "total_thousand": tot_clean,
+            "total_trillion": tot_clean / 1_000_000_000.0,
+            "edu_pct": totals["edu_pct"],
+            "local_pct": totals["local_pct"],
+            "parent_pct": totals["parent_pct"],
+            "other_pct": totals["other_pct"],
+            "levels": levels,
+            "totals": totals,
+            "national_avg_per_student_krw": nat_avg_krw,
+        }
+    finally:
+        conn.close()
+
+
+@_cache_data(ttl=300, max_entries=8)
+def _load_t4_meal_origin_index_cached(
+    db_mtime: float,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Fast single-pass cached index of fact_meal_daily for 20k-50k+ rows."""
+    _ = db_mtime
+    conn = _open_readonly(db_path)
+    try:
+        meal_cols = _get_table_columns(conn, "fact_meal_daily")
+        bridge_rows = conn.execute(
+            """
+            SELECT sd_schul_code, school_name, school_level_code, school_level_name
+            FROM dim_school_bridge
+            WHERE sd_schul_code IS NOT NULL AND TRIM(sd_schul_code) != ''
+            """
+        ).fetchall()
+        school_meta: dict[str, tuple[str, str, str]] = {}
+        for br in bridge_rows:
+            code = str(br[0]).strip()
+            nm = str(br[1] or code)
+            lc = str(br[2] or "").strip()
+            ln = LEVEL_LABELS.get(lc, str(br[3] or lc or "기타"))
+            school_meta[code] = (nm, lc, ln)
+
+        has_orplc_clean = "orplc_clean" in meal_cols
+        has_orplc_raw = "orplc_raw" in meal_cols
+        has_orplc_flag = "orplc_quality_flag" in meal_cols
+        has_kcal = "cal_kcal" in meal_cols
+        has_fgr = "mlsv_fgr" in meal_cols
+
+        sel_cols = [
+            "neis_code",
+            "meal_date",
+            "meal_code",
+            "menu_clean",
+            "orplc_clean" if has_orplc_clean else "'' AS orplc_clean",
+            "orplc_raw" if has_orplc_raw else "'' AS orplc_raw",
+            "orplc_quality_flag" if has_orplc_flag else "'' AS orplc_quality_flag",
+            "cal_kcal" if has_kcal else "NULL AS cal_kcal",
+            "mlsv_fgr" if has_fgr else "NULL AS mlsv_fgr",
+        ]
+        sql = f"""
+            SELECT {", ".join(sel_cols)}
+            FROM fact_meal_daily
+            ORDER BY meal_date DESC, neis_code ASC, meal_code ASC
+        """
+        cur = conn.execute(sql)
+
+        orplc_memo: dict[str, str] = {}
+        counts = {"국내산": 0, "혼합": 0, "수입산": 0, "미표기": 0}
+        template_count = 0
+        # Store compact tuples for minimal memory & fast filtering:
+        # (neis_code, school_name, level_code, level_label, meal_date, meal_code,
+        #  menu_clean, orplc_text, origin_comp, orplc_flag, cal_kcal, mlsv_fgr, search_blob)
+        items: list[tuple[Any, ...]] = []
+        classify = classify_origin_composition
+
+        for row in cur:
+            neis_code = str(row[0] or "").strip()
+            meal_date = str(row[1] or "").strip()
+            meal_code = str(row[2] or "").strip()
+            menu_clean = str(row[3] or "").strip()
+            orplc_clean = str(row[4] or "").strip()
+            orplc_raw = str(row[5] or "").strip()
+            orplc_text = orplc_clean or orplc_raw
+            orplc_flag = str(row[6] or "").strip()
+            cal_kcal = row[7]
+            mlsv_fgr = row[8]
+
+            comp = orplc_memo.get(orplc_text)
+            if comp is None:
+                comp = classify(orplc_text)
+                orplc_memo[orplc_text] = comp
+
+            counts[comp] = counts.get(comp, 0) + 1
+            if orplc_flag == "all_domestic_template":
+                template_count += 1
+
+            meta = school_meta.get(neis_code)
+            if meta is not None:
+                s_name, l_code, l_label = meta
+            else:
+                s_name = _resolve_neis_display_name(neis_code, {})
+                l_code, l_label = "", "기타"
+
+            search_blob = f"{s_name} {neis_code} {menu_clean} {orplc_text}".lower()
+            items.append(
+                (
+                    neis_code,
+                    s_name,
+                    l_code,
+                    l_label,
+                    meal_date,
+                    meal_code,
+                    menu_clean,
+                    orplc_text,
+                    comp,
+                    orplc_flag,
+                    cal_kcal,
+                    mlsv_fgr,
+                    search_blob,
+                )
+            )
+
+        total = len(items)
+        summary = {
+            "total_count": total,
+            "domestic_count": counts["국내산"],
+            "mixed_count": counts["혼합"],
+            "import_count": counts["수입산"],
+            "missing_count": counts["미표기"],
+            "domestic_pct": _pct_share(counts["국내산"], total),
+            "mixed_pct": _pct_share(counts["혼합"], total),
+            "import_pct": _pct_share(counts["수입산"], total),
+            "missing_pct": _pct_share(counts["미표기"], total),
+            "all_domestic_template_count": template_count,
+        }
+        return {"summary": summary, "items": items}
+    finally:
+        conn.close()
+
+
+def get_t4_origin_summary(db_path: str | None = None) -> dict[str, Any]:
+    """Tab 4 Bottom KPI summary: ORPLC_INFO origin composition counts & shares."""
+    idx = _load_t4_meal_origin_index_cached(get_db_mtime(db_path), db_path)
+    return dict(idx["summary"])
+
+
+def query_t4_meal_origin_page(
+    origin_filter: str = "ALL",
+    level_filter: str = "ALL",
+    keyword: str = "",
+    page: int = 1,
+    page_size: int = 15,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Fast filtered & paginated slice from cached fact_meal_daily origin index."""
+    idx = _load_t4_meal_origin_index_cached(get_db_mtime(db_path), db_path)
+    items: list[tuple[Any, ...]] = idx["items"]
+    o_flt = str(origin_filter or "ALL").strip()
+    l_flt = str(level_filter or "ALL").strip()
+    kw = str(keyword or "").strip().lower()
+
+    if o_flt == "ALL" and l_flt == "ALL" and not kw:
+        filtered = items
+    else:
+        filtered = [
+            it
+            for it in items
+            if (o_flt == "ALL" or it[8] == o_flt)
+            and (l_flt == "ALL" or it[2] == l_flt)
+            and (not kw or kw in it[12])
+        ]
+
+    total_filtered = len(filtered)
+    p_size = max(1, int(page_size or 15))
+    total_pages = max(1, (total_filtered + p_size - 1) // p_size)
+    cur_page = min(max(1, int(page or 1)), total_pages)
+    start = (cur_page - 1) * p_size
+    end = start + p_size
+
+    page_rows = [
+        {
+            "neis_code": it[0],
+            "school_name": it[1],
+            "level_code": it[2],
+            "level_label": it[3],
+            "meal_date": it[4],
+            "meal_code": it[5],
+            "menu_clean": it[6],
+            "orplc_text": it[7],
+            "origin_composition": it[8],
+            "orplc_quality_flag": it[9],
+            "cal_kcal": it[10],
+            "mlsv_fgr": it[11],
+        }
+        for it in filtered[start:end]
+    ]
+
+    return {
+        "summary": idx["summary"],
+        "total_filtered": total_filtered,
+        "page": cur_page,
+        "page_size": p_size,
+        "total_pages": total_pages,
+        "rows": page_rows,
+    }
