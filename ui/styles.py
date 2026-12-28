@@ -4065,9 +4065,13 @@ GLOBAL_CSS = f"""
   .st-key-t4m_top_row [data-testid="stColumn"] {{
     display: flex !important;
     flex-direction: column !important;
+    min-height: 0 !important;
   }}
   .st-key-t4m_top_row [data-testid="stColumn"] > div,
   .st-key-t4m_top_row [data-testid="stVerticalBlock"],
+  .st-key-t4m_top_row [data-testid="stVerticalBlockBorderWrapper"],
+  .st-key-t4m_top_row [data-testid="stVerticalBlockBorderWrapper"] > div,
+  .st-key-t4m_top_row [data-testid="stLayoutWrapper"],
   .st-key-t4m_top_row [data-testid="stElementContainer"],
   .st-key-t4m_top_row [data-testid="stMarkdown"],
   .st-key-t4m_top_row [data-testid="stMarkdownContainer"] {{
@@ -4075,6 +4079,7 @@ GLOBAL_CSS = f"""
     flex-direction: column !important;
     flex: 1 1 auto !important;
     height: 100% !important;
+    min-height: 0 !important;
   }}
   .st-key-t4m_top_row .t4m-card {{
     display: flex !important;
@@ -4082,6 +4087,23 @@ GLOBAL_CSS = f"""
     flex: 1 1 auto !important;
     height: 100% !important;
     box-sizing: border-box !important;
+    margin-bottom: 12px !important;
+  }}
+  .st-key-t4m_top_row .t4m-legend-row {{
+    gap: 5px 10px !important;
+    margin-bottom: 8px !important;
+  }}
+  .st-key-t4m_top_row .t4m-reg-chart {{
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding-top: 18px !important;
+    padding-bottom: 2px !important;
+    min-height: 0 !important;
+  }}
+  .st-key-t4m_top_row .t4m-reg-row {{
+    margin-bottom: 0 !important;
   }}
   .t4m-layera-mini-grid {{
     display: grid;

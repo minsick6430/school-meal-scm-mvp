@@ -2075,7 +2075,7 @@ def test_v262_t3_snapshot_perf(tmp_path: Path) -> None:
     comps_txt = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
     assert "_render_tab3_interactive" in app_txt
     assert "fragment" in app_txt
-    assert ("<strong>v2.6.2</strong>" in comps_txt or "<strong>v2.6.3</strong>" in comps_txt or "<strong>v2.6.4</strong>" in comps_txt or "<strong>v2.6.5</strong>" in comps_txt)
+    assert ("<strong>v2.6.2</strong>" in comps_txt or "<strong>v2.6.3</strong>" in comps_txt or "<strong>v2.6.4</strong>" in comps_txt or "<strong>v2.6.5</strong>" in comps_txt or "<strong>v2.6.6</strong>" in comps_txt)
 
 
 def test_v263_tab4_polish() -> None:
@@ -2092,7 +2092,7 @@ def test_v263_tab4_polish() -> None:
     assert "dom_p >= 6.0" in comps
     assert 'title="{menu_full}"' in comps
     assert 'title="{orplc_full}"' in comps
-    assert ("<strong>v2.6.3</strong>" in comps or "<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps)
+    assert ("<strong>v2.6.3</strong>" in comps or "<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps)
 
 
 def test_v264_tab4_white_card() -> None:
@@ -2106,7 +2106,7 @@ def test_v264_tab4_white_card() -> None:
     assert "#F9F7F3 !important;" in styles
     assert "#EDE8DF !important;" in styles
     assert "#E2DCD0 !important;" in styles
-    assert ("<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps)
+    assert ("<strong>v2.6.4</strong>" in comps or "<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps)
 
 
 def test_v265_tab4_layera_align() -> None:
@@ -2121,4 +2121,14 @@ def test_v265_tab4_layera_align() -> None:
     assert "학교급별 예산 비중" in comps
     assert "학교당 연평균 예산" in comps
     assert "_build_layera_mini_boxes_html" in comps
-    assert "<strong>v2.6.5</strong>" in comps
+    assert ("<strong>v2.6.5</strong>" in comps or "<strong>v2.6.6</strong>" in comps)
+
+
+def test_v266_tab4_equal_height() -> None:
+    """Verify v2.6.6 full flex chain & even 17-sido bar distribution in Tab 4 top row."""
+    styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
+    comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
+    assert "stVerticalBlockBorderWrapper" in styles
+    assert "stLayoutWrapper" in styles
+    assert "justify-content: space-between !important;" in styles
+    assert "<strong>v2.6.6</strong>" in comps
