@@ -2182,7 +2182,7 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert ("<strong>v2.7.0</strong>" in comps or "<strong>v2.7.1</strong>" in comps or "<strong>v2.7.2</strong>" in comps)
+    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>"))
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
 
 
@@ -2235,7 +2235,7 @@ def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
     assert "tint-amber" in styles and "#FBF6EE" in styles
     assert "tint-sage" in styles and "#F2F7F3" in styles
     assert "on_click=_t5_toggle_guardrail" in app_txt
-    assert ("<strong>v2.7.1</strong>" in comps or "<strong>v2.7.2</strong>" in comps)
+    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>"))
 
 
 def test_v272_tab5_fixes():
@@ -2277,4 +2277,42 @@ def test_v272_tab5_fixes():
 
     # 5. Footer version bumped to v2.7.2
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert "<strong>v2.7.2</strong>" in comps
+    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>"))
+
+
+def test_v273_tab5_drilldown_parity(tmp_path):
+    """Verify v2.7.3 single-source-of-truth parity across all 6 guardrail counts vs drilldown snapshot."""
+    import shutil
+    import sqlite3
+    from pathlib import Path
+    from data_access.queries import get_guardrail_counts, query_t5_drilldown_page, _load_t5_drilldown_snapshot_cached, _T5_MEM_CACHE
+
+    db = tmp_path / "parity.db"
+    shutil.copy2(Path("data/scm_mvp.db"), db)
+    conn = sqlite3.connect(db)
+    # Force one G1 via total_amt threshold and one G3 via meal_ratio_pct > 100
+    conn.execute("UPDATE dim_school_bridge SET region_patched = '' WHERE rowid = 1")
+    conn.execute("UPDATE dim_school_bridge SET meal_ratio_pct = 112.5, high_meal_ratio_flag = 0 WHERE rowid = 2")
+    conn.execute("UPDATE dim_school_bridge SET source_note = 'region_patched 자동 보정' WHERE rowid = 3")
+    conn.execute("UPDATE etl_audit_log SET details_json = '{}' WHERE pipeline_name LIKE '%schoolinfo%'")
+    conn.commit()
+    conn.close()
+
+    _T5_MEM_CACHE.clear()
+    counts = get_guardrail_counts(str(db))
+    key_map = {
+        "G1": "g1_unit_error_count",
+        "G2": "g2_non_meal_code25_count",
+        "G3": "g3_high_meal_ratio_count",
+        "G4": "g4_zero_staff_direct_count",
+        "REGION_PATCHED": "region_patched_count",
+        "UNMATCHED": "unmatched_count",
+    }
+    for k, ck in key_map.items():
+        pg = query_t5_drilldown_page(k, page=1, page_size=50, db_path=str(db))
+        assert pg["total_rows"] == counts[ck], f"Mismatch for {k}: drilldown={pg['total_rows']} vs count={counts[ck]}"
+    assert counts["region_patched_count"] >= 2
+
+    comps = Path("ui/components.py").read_text(encoding="utf-8")
+    assert "<strong>v2.7.3</strong>" in comps
+    assert "ETL 집계" in comps

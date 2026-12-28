@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.2</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.3</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4354,20 +4354,34 @@ def render_t5_guardrail_card_preview(item: dict[str, Any], is_active: bool = Fal
     )
 
 
-def render_t5_drilldown_table(page_data: dict[str, Any], title_label: str) -> None:
+def render_t5_drilldown_table(
+    page_data: dict[str, Any],
+    title_label: str,
+    audit_count: int | None = None,
+) -> None:
     """Inline drilldown table below the 6 guardrail cards (real DB rows, paginated)."""
     rows = page_data.get("rows") or []
     total = int(page_data.get("total_rows") or 0)
     key = str(page_data.get("guardrail_key") or "")
+    audit_n = int(audit_count or 0)
+    is_audit_only = (key == "REGION_PATCHED" and total == 0 and audit_n > 0)
 
+    badge_txt = f"ETL 집계 {audit_n:,}교" if is_audit_only else f"총 {total:,}교"
     header_html = (
         f'<div class="t5m-drill-head">'
         f'<div class="t5m-drill-title">{html.escape(title_label)} 상세 목록</div>'
-        f'<span class="t5m-drill-badge">총 {total:,}교</span>'
+        f'<span class="t5m-drill-badge">{badge_txt}</span>'
         f'</div>'
     )
     if not rows:
-        render_html(f'<div class="t5m-drill-card">{header_html}<div class="t3m-empty">해당 조건의 학교가 없습니다.</div></div>')
+        if is_audit_only:
+            msg = (
+                f"ETL 감사 로그 기준 총 <strong>{audit_n:,}교</strong>의 지역명 결측이 적재 시점에 자동 보정되었습니다. "
+                "현재 DB(dim_school_bridge)에는 개별 보정 플래그 컬럼이 없어 학교별 목록을 역추적할 수 없습니다."
+            )
+            render_html(f'<div class="t5m-drill-card">{header_html}<div class="t3m-empty">{msg}</div></div>')
+        else:
+            render_html(f'<div class="t5m-drill-card">{header_html}<div class="t3m-empty">해당 조건의 학교가 없습니다.</div></div>')
         return
 
     trs = []

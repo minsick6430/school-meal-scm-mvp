@@ -1154,7 +1154,11 @@ with tab5:
             cur_pg = int(page_data["page"])
             tot_pg = int(page_data["total_pages"])
             st.session_state["t5_drill_page"] = cur_pg
-            render_t5_drilldown_table(page_data, title_map.get(active_key, active_key))
+            render_t5_drilldown_table(
+                page_data,
+                title_map.get(active_key, active_key),
+                audit_count=int(gr.get("region_patched_count") or 0) if active_key == "REGION_PATCHED" else None,
+            )
             if tot_pg > 1:
                 pl, pm, pr = st.columns([1, 2, 1], gap="small")
                 with pl:

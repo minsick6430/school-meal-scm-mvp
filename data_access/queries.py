@@ -628,28 +628,53 @@ def get_g1_excess_summary(db_path: str | None = None) -> dict[str, Any]:
         conn.close()
 
 
+def _guardrail_sql_predicates(
+    bridge_cols: set[str],
+    status_expr: str,
+) -> dict[str, str]:
+    """Single source of truth SQL predicates shared by card counts and drilldown snapshot."""
+    has_region_patch_flag = "region_patched_flag" in bridge_cols
+    has_src_note = "source_note" in bridge_cols
+    rp_parts: list[str] = ["(d.region_patched IS NULL OR TRIM(d.region_patched) = '')"]
+    if has_region_patch_flag:
+        rp_parts.insert(0, "COALESCE(d.region_patched_flag, 0) = 1")
+    if has_src_note:
+        rp_parts.append(
+            "(d.source_note LIKE '%region_patched%' OR d.source_note LIKE '%보정%' "
+            "OR d.source_note LIKE '%patch%' OR d.source_note LIKE '%결측%')"
+        )
+    return {
+        "G1": f"(d.unit_error_flag = 1 OR (a.total_amt IS NOT NULL AND a.total_amt > {int(G1_HARD_LIMIT_THOUSAND_KRW)}))",
+        "G2": "(d.school_level_code = '25' OR d.is_meal_target = 0)",
+        "G3": "(d.high_meal_ratio_flag = 1 OR d.meal_ratio_pct > 100.0)",
+        "G4": "(d.has_zero_staff_direct_flag = 1)",
+        "REGION_PATCHED": "(" + " OR ".join(rp_parts) + ")",
+        "UNMATCHED": f"({status_expr} != 'MATCHED')",
+    }
+
+
 @_cache_by_db_mtime(ttl=300)
 def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
     conn = _open_readonly(db_path)
     try:
         cols = _get_table_columns(conn, "dim_school_bridge")
         status_expr = _effective_match_expr(cols, "d")
+        preds = _guardrail_sql_predicates(cols, status_expr)
 
         r = conn.execute(
             f"""
             SELECT
-                SUM(CASE WHEN d.unit_error_flag = 1 OR (a.total_amt IS NOT NULL AND a.total_amt > ?) THEN 1 ELSE 0 END) AS g1_unit_error,
-                SUM(CASE WHEN d.school_level_code = '25' OR d.is_meal_target = 0 THEN 1 ELSE 0 END) AS g2_non_meal_code25,
-                SUM(CASE WHEN d.high_meal_ratio_flag = 1 OR d.meal_ratio_pct > 100.0 THEN 1 ELSE 0 END) AS g3_high_meal_ratio,
-                SUM(CASE WHEN d.has_zero_staff_direct_flag = 1 THEN 1 ELSE 0 END) AS g4_zero_staff_direct,
+                SUM(CASE WHEN {preds['G1']} THEN 1 ELSE 0 END) AS g1_unit_error,
+                SUM(CASE WHEN {preds['G2']} THEN 1 ELSE 0 END) AS g2_non_meal_code25,
+                SUM(CASE WHEN {preds['G3']} THEN 1 ELSE 0 END) AS g3_high_meal_ratio,
+                SUM(CASE WHEN {preds['G4']} THEN 1 ELSE 0 END) AS g4_zero_staff_direct,
                 SUM(CASE WHEN a.excluded_flag = 1 THEN 1 ELSE 0 END) AS g5_excluded_null,
-                SUM(CASE WHEN d.source_note LIKE '%region_patched%' OR d.region_patched IS NULL OR TRIM(d.region_patched) = '' THEN 1 ELSE 0 END) AS region_missing_raw,
-                SUM(CASE WHEN {status_expr} != 'MATCHED' THEN 1 ELSE 0 END) AS unmatched_count,
+                SUM(CASE WHEN {preds['REGION_PATCHED']} THEN 1 ELSE 0 END) AS region_missing_raw,
+                SUM(CASE WHEN {preds['UNMATCHED']} THEN 1 ELSE 0 END) AS unmatched_count,
                 SUM(CASE WHEN a.per_student_krw IS NOT NULL AND (a.per_student_krw < 500000 OR a.per_student_krw > 3000000) THEN 1 ELSE 0 END) AS cost_outlier_review
             FROM dim_school_bridge d
             LEFT JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
-            """,
-            (G1_HARD_LIMIT_THOUSAND_KRW,),
+            """
         ).fetchone()
 
         region_patched = 0
@@ -671,6 +696,7 @@ def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
         if region_patched == 0:
             region_patched = int(r["region_missing_raw"] or 0)
 
+        region_row_count = int(r["region_missing_raw"] or 0)
         return {
             "g1_unit_error_count": int(r["g1_unit_error"] or 0),
             "g2_non_meal_code25_count": int(r["g2_non_meal_code25"] or 0),
@@ -678,6 +704,7 @@ def get_guardrail_counts(db_path: str | None = None) -> dict[str, int]:
             "g4_zero_staff_direct_count": int(r["g4_zero_staff_direct"] or 0),
             "g5_excluded_null_count": int(r["g5_excluded_null"] or 0),
             "region_patched_count": region_patched,
+            "region_patched_row_count": region_row_count,
             "unmatched_count": int(r["unmatched_count"] or 0),
             "cost_outlier_review_count": int(r["cost_outlier_review"] or 0),
         }
@@ -2912,16 +2939,9 @@ def _load_t5_drilldown_snapshot_cached(
     try:
         cols = _get_table_columns(conn, "dim_school_bridge")
         status_expr = _effective_match_expr(cols, "d")
-        has_region_patch_flag = "region_patched_flag" in cols
+        preds = _guardrail_sql_predicates(cols, status_expr)
         has_src_note = "source_note" in cols
         has_unit_reason = "unit_error_reason" in _get_table_columns(conn, "fact_school_annual")
-
-        if has_region_patch_flag:
-            rp_where = "COALESCE(d.region_patched_flag, 0) = 1"
-        elif has_src_note:
-            rp_where = "(d.source_note LIKE '%보정%' OR d.source_note LIKE '%patch%' OR d.source_note LIKE '%결측%')"
-        else:
-            rp_where = "0 = 1"
 
         reason_col = "a.unit_error_reason" if has_unit_reason else "NULL AS unit_error_reason"
         note_col = "d.source_note" if has_src_note else "NULL AS source_note"
@@ -2939,23 +2959,24 @@ def _load_t5_drilldown_snapshot_cached(
                 d.student_count,
                 d.staff_count,
                 d.meal_ratio_pct,
-                d.unit_error_flag,
-                d.high_meal_ratio_flag,
-                d.has_zero_staff_direct_flag,
-                CASE WHEN {rp_where} THEN 1 ELSE 0 END AS is_rp,
+                CASE WHEN {preds['G1']} THEN 1 ELSE 0 END AS is_g1,
+                CASE WHEN {preds['G2']} THEN 1 ELSE 0 END AS is_g2,
+                CASE WHEN {preds['G3']} THEN 1 ELSE 0 END AS is_g3,
+                CASE WHEN {preds['G4']} THEN 1 ELSE 0 END AS is_g4,
+                CASE WHEN {preds['REGION_PATCHED']} THEN 1 ELSE 0 END AS is_rp,
+                CASE WHEN {preds['UNMATCHED']} THEN 1 ELSE 0 END AS is_unmatched,
                 a.total_amt,
                 {reason_col},
                 {note_col},
                 {status_expr} AS match_status
             FROM dim_school_bridge d
             LEFT JOIN fact_school_annual a ON a.schoolinfo_code = d.schoolinfo_code
-            WHERE d.unit_error_flag = 1
-               OR d.school_level_code = '25'
-               OR d.is_meal_target = 0
-               OR d.high_meal_ratio_flag = 1
-               OR d.has_zero_staff_direct_flag = 1
-               OR {rp_where}
-               OR {status_expr} != 'MATCHED'
+            WHERE {preds['G1']}
+               OR {preds['G2']}
+               OR {preds['G3']}
+               OR {preds['G4']}
+               OR {preds['REGION_PATCHED']}
+               OR {preds['UNMATCHED']}
             ORDER BY COALESCE(a.total_amt, 0) DESC, d.school_name ASC
         """
         buckets: dict[str, list[dict[str, Any]]] = {
@@ -2986,17 +3007,17 @@ def _load_t5_drilldown_snapshot_cached(
                 "source_note": str(r["source_note"] or ""),
                 "match_status": str(r["match_status"] or ""),
             }
-            if int(r["unit_error_flag"] or 0) == 1:
+            if int(r["is_g1"] or 0) == 1:
                 buckets["G1"].append(item)
-            if lc == "25" or int(r["is_meal_target"] or 0) == 0:
+            if int(r["is_g2"] or 0) == 1:
                 buckets["G2"].append(item)
-            if int(r["high_meal_ratio_flag"] or 0) == 1:
+            if int(r["is_g3"] or 0) == 1:
                 buckets["G3"].append(item)
-            if int(r["has_zero_staff_direct_flag"] or 0) == 1:
+            if int(r["is_g4"] or 0) == 1:
                 buckets["G4"].append(item)
             if int(r["is_rp"] or 0) == 1:
                 buckets["REGION_PATCHED"].append(item)
-            if str(r["match_status"] or "") != "MATCHED":
+            if int(r["is_unmatched"] or 0) == 1:
                 buckets["UNMATCHED"].append(item)
 
         if len(_T5_MEM_CACHE) >= 2:
