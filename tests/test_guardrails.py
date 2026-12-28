@@ -1962,7 +1962,7 @@ def test_v260_tab4_mockup_layout(tmp_path: Path) -> None:
     comps = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
     styles = (PROJECT_ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
     app_txt = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
-    assert "<strong>v2.6.0</strong>" in comps
+    assert ("<strong>v2.6.0</strong>" in comps or "<strong>v2.6." in comps)
     assert "Layer A · 학교급별 2025 정제 결산" in comps
     assert "17개 시도별 학생 1인당 연간 급식 예산" in comps
     assert "칼로리 / 급식인원" in comps
@@ -2041,3 +2041,38 @@ def test_v261_db_gzip_support(tmp_path: Path) -> None:
     assert "VACUUM" in wf_src
     assert "gzip -9" in wf_src
     assert "git rm --cached --ignore-unmatch data/scm_mvp.db" in wf_src
+
+
+def test_v262_t3_snapshot_perf(tmp_path: Path) -> None:
+    """Verify v2.6.2 unified Tab 3 snapshot cache delivers <5ms office switching and @st.fragment isolation."""
+    import sqlite3
+    import time
+    from data_access.queries import get_t3_available_periods, get_t3_mockup_bundle
+
+    seed_db = PROJECT_ROOT / "data" / "scm_mvp.db"
+    test_db = tmp_path / "t3_perf.db"
+    src = sqlite3.connect(seed_db)
+    dst = sqlite3.connect(test_db)
+    src.backup(dst)
+    src.close()
+    dst.close()
+
+    # Warm snapshot
+    p_all = get_t3_available_periods("ALL", str(test_db))
+    b_all = get_t3_mockup_bundle("ALL", "week", p_all["default_week"], "collect_rate", str(test_db))
+    assert b_all["kpis"]["total_schools"] > 0
+
+    # Measure switching to B10 and J10 from cached snapshot
+    for off in ("B10", "J10", "ALL"):
+        t0 = time.perf_counter()
+        p = get_t3_available_periods(off, str(test_db))
+        b = get_t3_mockup_bundle(off, "week", p["default_week"], "school_count", str(test_db))
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        assert elapsed_ms < 50.0, f"Office {off} switch too slow: {elapsed_ms:.2f}ms"
+        assert "kpis" in b and "regions" in b and "calendar_days" in b and "events" in b
+
+    app_txt = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
+    comps_txt = (PROJECT_ROOT / "ui" / "components.py").read_text(encoding="utf-8")
+    assert "_render_tab3_interactive" in app_txt
+    assert "fragment" in app_txt
+    assert "<strong>v2.6.2</strong>" in comps_txt

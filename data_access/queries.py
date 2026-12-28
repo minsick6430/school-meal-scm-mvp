@@ -1772,102 +1772,34 @@ def _format_month_label(ym: str) -> str:
     return ym
 
 
-@_cache_data(ttl=600, max_entries=16)
-def _load_t3_available_periods_cached(
+_T3_MEM_CACHE: dict[tuple[str, float], dict[str, Any]] = {}
+
+
+def _get_t3_snapshot(db_path: str | None = None) -> dict[str, Any]:
+    mtime = get_db_mtime(db_path)
+    return _load_t3_snapshot_cached(mtime, db_path)
+
+
+@_cache_data(ttl=600, max_entries=4)
+def _load_t3_snapshot_cached(
     db_mtime: float,
-    office: str = "ALL",
     db_path: str | None = None,
 ) -> dict[str, Any]:
-    """Return real-data weeks & months ranked by NEIS richness (default = richest real week)."""
-    del db_mtime
-    conn = _open_readonly(db_path)
-    try:
-        off = str(office or "ALL").strip()
-        allowed_neis: set[str] | None = None
-        if off != "ALL":
-            allowed_neis = set()
-            for r in conn.execute(
-                "SELECT sd_schul_code, atpt_code, ju_org_nm, region_patched FROM dim_school_bridge WHERE sd_schul_code IS NOT NULL"
-            ).fetchall():
-                if resolve_office_code(r[1], r[2], r[3]) == off:
-                    allowed_neis.add(str(r[0]).strip())
+    """Single-pass cached snapshot of all Tab 3 data per db_mtime.
 
-        week_stats: dict[str, list[int]] = {}  # mon_ymd -> [meal_rows, sched_rows]
-        month_stats: dict[str, list[int]] = {}  # YYYY-MM -> [meal_rows, sched_rows]
-
-        for r in conn.execute("SELECT neis_code, meal_date FROM fact_meal_daily").fetchall():
-            nc, dt = str(r[0] or "").strip(), str(r[1] or "").strip()
-            if allowed_neis is not None and nc not in allowed_neis:
-                continue
-            if len(dt) == 8 and dt.isdigit():
-                wk = _iso_week_start(dt)
-                ym = f"{dt[:4]}-{dt[4:6]}"
-                week_stats.setdefault(wk, [0, 0])[0] += 1
-                month_stats.setdefault(ym, [0, 0])[0] += 1
-
-        for r in conn.execute("SELECT neis_code, aa_ymd FROM fact_schedule_daily").fetchall():
-            nc, dt = str(r[0] or "").strip(), str(r[1] or "").strip()
-            if allowed_neis is not None and nc not in allowed_neis:
-                continue
-            if len(dt) == 8 and dt.isdigit():
-                wk = _iso_week_start(dt)
-                ym = f"{dt[:4]}-{dt[4:6]}"
-                week_stats.setdefault(wk, [0, 0])[1] += 1
-                month_stats.setdefault(ym, [0, 0])[1] += 1
-
-        weeks_sorted = sorted(week_stats.keys())
-        months_sorted = sorted(month_stats.keys())
-
-        default_week = ""
-        if week_stats:
-            default_week = max(
-                week_stats.keys(),
-                key=lambda k: (week_stats[k][0], week_stats[k][1], k),
-            )
-        default_month = ""
-        if month_stats:
-            default_month = max(
-                month_stats.keys(),
-                key=lambda k: (month_stats[k][0], month_stats[k][1], k),
-            )
-
-        return {
-            "weeks": weeks_sorted,
-            "week_stats": week_stats,
-            "default_week": default_week,
-            "months": months_sorted,
-            "month_stats": month_stats,
-            "default_month": default_month,
-        }
-    finally:
-        conn.close()
-
-
-def get_t3_available_periods(office: str = "ALL", db_path: str | None = None) -> dict[str, Any]:
-    return _load_t3_available_periods_cached(get_db_mtime(db_path), str(office or "ALL"), db_path)
-
-
-@_cache_data(ttl=600, max_entries=48)
-def _load_t3_mockup_bundle_cached(
-    db_mtime: float,
-    office: str = "ALL",
-    period_mode: str = "week",
-    anchor_date: str | None = None,
-    sort_by: str = "collect_rate",
-    db_path: str | None = None,
-) -> dict[str, Any]:
-    """v2.5.1 Tab 3 full real-DB bundle matching mockup 3.webp."""
-    del db_mtime
-    import calendar
+    Switching any of the 18 office chips, weeks/months, or sort options reads
+    directly from this in-memory snapshot with ZERO SQL queries.
+    """
     import json as _json
-    from datetime import date, timedelta
 
-    off = str(office or "ALL").strip()
-    pmode = "month" if str(period_mode or "week") == "month" else "week"
+    cache_key = (str(db_path or ""), float(db_mtime))
+    cached_mem = _T3_MEM_CACHE.get(cache_key)
+    if cached_mem is not None:
+        return cached_mem
 
     conn = _open_readonly(db_path)
     try:
-        # 1. Load dim_school_bridge scoped to office
+        # 1. Load dim_school_bridge ONCE
         school_rows = conn.execute(
             """
             SELECT schoolinfo_code, atpt_code, ju_org_nm, region_patched, sd_schul_code,
@@ -1876,298 +1808,473 @@ def _load_t3_mockup_bundle_cached(
             """
         ).fetchall()
 
-        neis_to_school: dict[str, dict[str, Any]] = {}
-        scoped_schools: list[dict[str, Any]] = []
+        neis_to_school: dict[str, tuple[str, str, str, str]] = {}  # nc -> (off_c, off_short, school_name, level)
+        # Per-office school stats accumulator (including "ALL")
+        off_stats: dict[str, dict[str, Any]] = {}
+        reg_stats: dict[str, dict[tuple[str, str], dict[str, Any]]] = {}
+        neis_to_sigungu: dict[str, tuple[str, str]] = {}  # nc -> (off_c, sigungu)
+
+        def _ensure_off(code: str) -> dict[str, Any]:
+            st = off_stats.get(code)
+            if st is None:
+                st = {
+                    "total_schools": 0,
+                    "elem_count": 0,
+                    "mid_count": 0,
+                    "high_count": 0,
+                    "direct_count": 0,
+                    "consign_count": 0,
+                    "neis_schools": 0,
+                    "normal_days": 0,
+                    "off_days": 0,
+                    "meal_rows_total": 0,
+                }
+                off_stats[code] = st
+                reg_stats[code] = {}
+            return st
+
+        _ensure_off("ALL")
+        seen_neis_per_office: dict[str, set[str]] = {"ALL": set()}
+
         for r in school_rows:
             off_c = resolve_office_code(r[1], r[2], r[3])
-            if off != "ALL" and off_c != off:
-                continue
             nc = str(r[4] or "").strip()
             sg = extract_sigungu_label(r[3])
             _, off_short = EDU_OFFICE_NAMES.get(off_c, (off_c, off_c or "-"))
-            info = {
-                "schoolinfo_code": str(r[0] or ""),
-                "atpt_code": off_c,
-                "office_short": off_short,
-                "sigungu": sg,
-                "neis_code": nc,
-                "school_name": str(r[5] or ""),
-                "level": str(r[6] or ""),
-                "meal_mode": str(r[7] or ""),
-                "is_meal_target": int(r[8] or 0) == 1,
-            }
-            scoped_schools.append(info)
+            s_name = str(r[5] or "")
+            lv = str(r[6] or "")
+            mm = str(r[7] or "")
+            is_target = int(r[8] or 0) == 1
+            is_direct = is_target and ("직영" in mm)
+            is_consign = is_target and ("위탁" in mm)
+
+            for bucket_key in ("ALL", off_c):
+                st = _ensure_off(bucket_key)
+                st["total_schools"] += 1
+                if lv == "02":
+                    st["elem_count"] += 1
+                elif lv == "03":
+                    st["mid_count"] += 1
+                elif lv == "04":
+                    st["high_count"] += 1
+                if is_direct:
+                    st["direct_count"] += 1
+                elif is_consign:
+                    st["consign_count"] += 1
+
+                rm = reg_stats[bucket_key]
+                rk = (off_c, sg)
+                rb = rm.get(rk)
+                if rb is None:
+                    rb = {
+                        "atpt_code": off_c,
+                        "office_short": off_short,
+                        "sigungu": sg,
+                        "total": 0,
+                        "direct": 0,
+                        "consign": 0,
+                        "neis_synced": 0,
+                        "normal_days": 0,
+                        "off_days": 0,
+                    }
+                    rm[rk] = rb
+                rb["total"] += 1
+                if is_direct:
+                    rb["direct"] += 1
+                elif is_consign:
+                    rb["consign"] += 1
+
             if nc:
-                neis_to_school[nc] = info
+                neis_to_school[nc] = (off_c, off_short, s_name, lv)
+                neis_to_sigungu[nc] = (off_c, sg)
+                seen_neis_per_office.setdefault(off_c, set())
 
-        scoped_neis = set(neis_to_school.keys())
+        # 2. Single-pass scan of fact_meal_daily
+        week_memo: dict[str, str] = {}
+        week_stats_by_off: dict[str, dict[str, list[int]]] = {"ALL": {}}
+        month_stats_by_off: dict[str, dict[str, list[int]]] = {"ALL": {}}
+        meal_count_by_neis: dict[str, int] = {}
+        # Temporary school sets for calendar cell distinct counts
+        cal_meal_sets: dict[str, dict[tuple[str, str], list[Any]]] = {"ALL": {}}
 
-        # 2. All-time NEIS sync per school (for KPI 2 & region synced count)
-        meal_dates_all: dict[str, int] = {}
-        sched_summary_by_neis: dict[str, list[int]] = {}  # nc -> [normal_days, off_days]
-        if scoped_neis:
-            for r in conn.execute("SELECT neis_code, COUNT(*) FROM fact_meal_daily GROUP BY neis_code").fetchall():
-                nc = str(r[0] or "").strip()
-                if nc in scoped_neis:
-                    meal_dates_all[nc] = int(r[1] or 0)
-            for r in conn.execute(
-                "SELECT neis_code, is_normal_school_day FROM fact_schedule_daily"
-            ).fetchall():
-                nc = str(r[0] or "").strip()
-                if nc not in scoped_neis:
-                    continue
-                bucket = sched_summary_by_neis.setdefault(nc, [0, 0])
-                if int(r[1] or 0) == 1:
-                    bucket[0] += 1
-                else:
-                    bucket[1] += 1
+        for r in conn.execute("SELECT neis_code, meal_date, meal_code FROM fact_meal_daily"):
+            nc = str(r[0] or "").strip()
+            dt = str(r[1] or "").strip()
+            mc = str(r[2] or "").strip()
+            meal_count_by_neis[nc] = meal_count_by_neis.get(nc, 0) + 1
 
-        synced_neis = set(meal_dates_all.keys()) | set(sched_summary_by_neis.keys())
+            sc_meta = neis_to_school.get(nc)
+            off_c = sc_meta[0] if sc_meta else ""
+            lv = sc_meta[3] if sc_meta else ""
 
-        # 3. KPI 1, 2, 3 aggregates + regional 시·군·구 breakdown
-        total_schools = len(scoped_schools)
-        elem_cnt = sum(1 for s in scoped_schools if s["level"] == "02")
-        mid_cnt = sum(1 for s in scoped_schools if s["level"] == "03")
-        high_cnt = sum(1 for s in scoped_schools if s["level"] == "04")
-        direct_cnt = sum(1 for s in scoped_schools if s["is_meal_target"] and "직영" in s["meal_mode"])
-        consign_cnt = sum(1 for s in scoped_schools if s["is_meal_target"] and "위탁" in s["meal_mode"])
-        other_cnt = max(0, total_schools - direct_cnt - consign_cnt)
-        neis_cnt = sum(1 for s in scoped_schools if s["neis_code"] and s["neis_code"] in synced_neis)
-        pending_cnt = max(0, total_schools - neis_cnt)
-        direct_pct = round(direct_cnt * 100.0 / total_schools, 1) if total_schools > 0 else 0.0
-        consign_pct = round(consign_cnt * 100.0 / total_schools, 1) if total_schools > 0 else 0.0
-        neis_pct = round(neis_cnt * 100.0 / total_schools, 2) if total_schools > 0 else 0.0
+            valid_dt = (len(dt) == 8 and dt.isdigit())
+            wk = ""
+            ym = ""
+            if valid_dt:
+                wk = week_memo.get(dt)
+                if wk is None:
+                    wk = _iso_week_start(dt)
+                    week_memo[dt] = wk
+                ym = f"{dt[:4]}-{dt[4:6]}"
 
-        reg_map: dict[tuple[str, str], dict[str, Any]] = {}
-        for s in scoped_schools:
-            key = (s["atpt_code"], s["sigungu"])
-            b = reg_map.get(key)
-            if b is None:
-                b = {
-                    "atpt_code": s["atpt_code"],
-                    "office_short": s["office_short"],
-                    "sigungu": s["sigungu"],
-                    "total": 0,
-                    "direct": 0,
-                    "consign": 0,
-                    "neis_synced": 0,
-                    "normal_days": 0,
-                    "off_days": 0,
-                }
-                reg_map[key] = b
-            b["total"] += 1
-            if s["is_meal_target"] and "직영" in s["meal_mode"]:
-                b["direct"] += 1
-            elif s["is_meal_target"] and "위탁" in s["meal_mode"]:
-                b["consign"] += 1
-            if s["neis_code"] and s["neis_code"] in synced_neis:
-                b["neis_synced"] += 1
-                nd, od = sched_summary_by_neis.get(s["neis_code"], [0, 0])
-                b["normal_days"] += nd
-                b["off_days"] += od
+            for bk in ("ALL", off_c) if off_c else ("ALL",):
+                if valid_dt:
+                    ws = week_stats_by_off.setdefault(bk, {})
+                    wb = ws.get(wk)
+                    if wb is None:
+                        ws[wk] = [1, 0]
+                    else:
+                        wb[0] += 1
+                    ms = month_stats_by_off.setdefault(bk, {})
+                    mb = ms.get(ym)
+                    if mb is None:
+                        ms[ym] = [1, 0]
+                    else:
+                        mb[0] += 1
+                if sc_meta and valid_dt:
+                    cm = cal_meal_sets.setdefault(bk, {})
+                    targets = (lv, "ALL") if lv in ("02", "03", "04") else ("ALL",)
+                    for tlv in targets:
+                        ck = (dt, tlv)
+                        cell = cm.get(ck)
+                        if cell is None:
+                            cell = [set(), False, False, False]
+                            cm[ck] = cell
+                        cell[0].add(nc)
+                        if mc == "1":
+                            cell[1] = True
+                        elif mc == "2":
+                            cell[2] = True
+                        elif mc == "3":
+                            cell[3] = True
 
-        regions = []
-        for b in reg_map.values():
-            t = max(1, b["total"])
-            b["direct_pct"] = round(b["direct"] * 100.0 / t, 1)
-            b["consign_pct"] = round(b["consign"] * 100.0 / t, 1)
-            b["collect_rate"] = round(b["neis_synced"] * 100.0 / t, 2)
-            regions.append(b)
+        # 3. Single-pass scan of fact_schedule_daily
+        sched_by_neis: dict[str, list[int]] = {}
+        cal_sched_by_off: dict[str, dict[tuple[str, str], list[int]]] = {"ALL": {}}
+        events_seen_by_off: dict[str, set[tuple[str, str, str]]] = {"ALL": set()}
+        events_by_off_ymd: dict[str, dict[str, list[dict[str, Any]]]] = {"ALL": {}}
 
-        if sort_by == "school_count":
-            regions.sort(key=lambda x: (-x["total"], -x["neis_synced"], x["sigungu"]))
-        elif sort_by == "direct_pct":
-            regions.sort(key=lambda x: (-x["direct_pct"], -x["total"], x["sigungu"]))
-        else:
-            regions.sort(key=lambda x: (-x["collect_rate"], -x["neis_synced"], -x["total"], x["sigungu"]))
+        for r in conn.execute(
+            "SELECT neis_code, aa_ymd, is_normal_school_day, event_names_json FROM fact_schedule_daily"
+        ):
+            nc = str(r[0] or "").strip()
+            dt = str(r[1] or "").strip()
+            is_n = int(r[2]) if r[2] is not None else 1
+            ev_raw = r[3]
 
-        total_normal_days = sum(v[0] for v in sched_summary_by_neis.values())
-        total_off_days = sum(v[1] for v in sched_summary_by_neis.values())
-        total_meal_rows = sum(meal_dates_all.values())
-
-        # 4. Determine active calendar date window
-        anc = str(anchor_date or "").strip()
-        if pmode == "month":
-            if len(anc) == 7 and anc[4] == "-":
-                yr, mo = int(anc[:4]), int(anc[5:7])
-            elif len(anc) == 8 and anc.isdigit():
-                yr, mo = int(anc[:4]), int(anc[4:6])
+            sb = sched_by_neis.get(nc)
+            if sb is None:
+                sb = [0, 0]
+                sched_by_neis[nc] = sb
+            if is_n == 1:
+                sb[0] += 1
             else:
-                today = date.today()
-                yr, mo = today.year, today.month
-            last_day = calendar.monthrange(yr, mo)[1]
-            start_d = date(yr, mo, 1)
-            end_d = date(yr, mo, last_day)
-            period_key = f"{yr:04d}-{mo:02d}"
-            period_label = _format_month_label(period_key)
-        else:
-            if len(anc) == 8 and anc.isdigit():
-                d0 = date(int(anc[:4]), int(anc[4:6]), int(anc[6:8]))
-            else:
-                d0 = date.today()
-            start_d = d0 - timedelta(days=d0.weekday())
-            end_d = start_d + timedelta(days=6)
-            period_key = start_d.strftime("%Y%m%d")
-            period_label = _format_week_label(period_key)
+                sb[1] += 1
 
-        date_list = [
-            (start_d + timedelta(days=i)).strftime("%Y%m%d")
-            for i in range((end_d - start_d).days + 1)
-        ]
-        s_ymd, e_ymd = date_list[0], date_list[-1]
+            sc_meta = neis_to_school.get(nc)
+            off_c = sc_meta[0] if sc_meta else ""
+            off_short = sc_meta[1] if sc_meta else ""
+            s_name = sc_meta[2] if sc_meta else ""
+            lv = sc_meta[3] if sc_meta else ""
 
-        # 5. Fetch real meal & schedule rows strictly inside [s_ymd, e_ymd]
-        cal_meals: dict[tuple[str, str], dict[str, Any]] = {}  # (ymd, level) -> {schools:set, b, l, d}
-        cal_sched: dict[tuple[str, str], dict[str, Any]] = {}  # (ymd, level) -> {normal:int, off:int}
-        events_seen: set[tuple[str, str, str]] = set()
-        events_list: list[dict[str, Any]] = []
+            valid_dt = (len(dt) == 8 and dt.isdigit())
+            wk = ""
+            ym = ""
+            if valid_dt:
+                wk = week_memo.get(dt)
+                if wk is None:
+                    wk = _iso_week_start(dt)
+                    week_memo[dt] = wk
+                ym = f"{dt[:4]}-{dt[4:6]}"
 
-        if scoped_neis:
-            for r in conn.execute(
-                """
-                SELECT neis_code, meal_date, meal_code
-                FROM fact_meal_daily
-                WHERE meal_date >= ? AND meal_date <= ?
-                """,
-                (s_ymd, e_ymd),
-            ).fetchall():
-                nc, dt, mc = str(r[0] or "").strip(), str(r[1] or "").strip(), str(r[2] or "").strip()
-                sc_info = neis_to_school.get(nc)
-                if not sc_info:
-                    continue
-                lv = sc_info["level"]
-                if lv not in ("02", "03", "04"):
-                    continue
-                cell = cal_meals.setdefault((dt, lv), {"schools": set(), "b": 0, "l": 0, "d": 0})
-                cell["schools"].add(nc)
-                if mc == "1":
-                    cell["b"] += 1
-                elif mc == "2":
-                    cell["l"] += 1
-                elif mc == "3":
-                    cell["d"] += 1
-                # Also aggregate into "ALL" level for monthly grid
-                acell = cal_meals.setdefault((dt, "ALL"), {"schools": set(), "b": 0, "l": 0, "d": 0})
-                acell["schools"].add(nc)
-                if mc == "1":
-                    acell["b"] += 1
-                elif mc == "2":
-                    acell["l"] += 1
-                elif mc == "3":
-                    acell["d"] += 1
-
-            for r in conn.execute(
-                """
-                SELECT neis_code, aa_ymd, is_normal_school_day, event_names_json
-                FROM fact_schedule_daily
-                WHERE aa_ymd >= ? AND aa_ymd <= ?
-                ORDER BY aa_ymd ASC, neis_code ASC
-                """,
-                (s_ymd, e_ymd),
-            ).fetchall():
-                nc, dt = str(r[0] or "").strip(), str(r[1] or "").strip()
-                sc_info = neis_to_school.get(nc)
-                if not sc_info:
-                    continue
-                is_n = int(r[2]) if r[2] is not None else 1
-                lv = sc_info["level"]
-                if lv in ("02", "03", "04"):
-                    sc_b = cal_sched.setdefault((dt, lv), {"normal": 0, "off": 0})
-                    sc_b["normal" if is_n == 1 else "off"] += 1
-                asc_b = cal_sched.setdefault((dt, "ALL"), {"normal": 0, "off": 0})
-                asc_b["normal" if is_n == 1 else "off"] += 1
-
+            evs_parsed: list[str] = []
+            if ev_raw and ev_raw != "[]":
                 try:
-                    evs = _json.loads(r[3] or "[]")
-                    for ev in evs:
+                    raw_list = _json.loads(ev_raw)
+                    for ev in raw_list:
                         ev_s = str(ev).strip()
-                        if not ev_s:
-                            continue
-                        sig = (dt, sc_info["school_name"], ev_s)
-                        if sig not in events_seen:
-                            events_seen.add(sig)
-                            events_list.append(
-                                {
-                                    "date": dt,
-                                    "school_name": sc_info["school_name"],
-                                    "office_short": sc_info["office_short"],
-                                    "event_name": ev_s,
-                                    "is_normal": is_n,
-                                }
-                            )
+                        if ev_s:
+                            evs_parsed.append(ev_s)
                 except Exception:
                     pass
 
-        # Build structured matrix cells
-        def _cell_info(dt: str, lv: str, is_weekend: bool) -> dict[str, Any]:
-            m = cal_meals.get((dt, lv))
-            sc = cal_sched.get((dt, lv))
-            if m and m["schools"]:
-                return {
-                    "status": "normal",
-                    "school_cnt": len(m["schools"]),
-                    "b": m["b"] > 0,
-                    "l": m["l"] > 0,
-                    "d": m["d"] > 0,
-                }
-            if sc and sc["off"] > 0 and sc["normal"] == 0:
-                return {"status": "off", "school_cnt": sc["off"], "b": False, "l": False, "d": False}
-            if is_weekend:
-                return {"status": "weekend", "school_cnt": 0, "b": False, "l": False, "d": False}
-            if sc and sc["normal"] > 0:
-                return {"status": "normal_no_meal", "school_cnt": sc["normal"], "b": False, "l": False, "d": False}
-            return {"status": "missing", "school_cnt": 0, "b": False, "l": False, "d": False}
+            for bk in ("ALL", off_c) if off_c else ("ALL",):
+                if valid_dt:
+                    ws = week_stats_by_off.setdefault(bk, {})
+                    wb = ws.get(wk)
+                    if wb is None:
+                        ws[wk] = [0, 1]
+                    else:
+                        wb[1] += 1
+                    ms = month_stats_by_off.setdefault(bk, {})
+                    mb = ms.get(ym)
+                    if mb is None:
+                        ms[ym] = [0, 1]
+                    else:
+                        mb[1] += 1
+                if sc_meta and valid_dt:
+                    cs = cal_sched_by_off.setdefault(bk, {})
+                    targets = (lv, "ALL") if lv in ("02", "03", "04") else ("ALL",)
+                    for tlv in targets:
+                        ck = (dt, tlv)
+                        cb = cs.get(ck)
+                        if cb is None:
+                            cb = [0, 0]
+                            cs[ck] = cb
+                        if is_n == 1:
+                            cb[0] += 1
+                        else:
+                            cb[1] += 1
+                    if evs_parsed:
+                        eseen = events_seen_by_off.setdefault(bk, set())
+                        ebym = events_by_off_ymd.setdefault(bk, {})
+                        for ev_s in evs_parsed:
+                            sig = (dt, s_name, ev_s)
+                            if sig not in eseen:
+                                eseen.add(sig)
+                                ebym.setdefault(dt, []).append(
+                                    {
+                                        "date": dt,
+                                        "school_name": s_name,
+                                        "office_short": off_short,
+                                        "event_name": ev_s,
+                                        "is_normal": is_n,
+                                    }
+                                )
 
-        calendar_days: list[dict[str, Any]] = []
-        for dt in date_list:
-            d_obj = date(int(dt[:4]), int(dt[4:6]), int(dt[6:8]))
-            is_wk = d_obj.weekday() >= 5
-            calendar_days.append(
-                {
-                    "date": dt,
-                    "month": d_obj.month,
-                    "day": d_obj.day,
-                    "weekday": d_obj.weekday(),
-                    "is_weekend": is_wk,
-                    "levels": {
-                        "02": _cell_info(dt, "02", is_wk),
-                        "03": _cell_info(dt, "03", is_wk),
-                        "04": _cell_info(dt, "04", is_wk),
-                        "ALL": _cell_info(dt, "ALL", is_wk),
-                    },
-                }
+        # 4. Roll up synced NEIS school counts & schedule totals into KPI/region dicts
+        synced_neis = set(meal_count_by_neis.keys()) | set(sched_by_neis.keys())
+        for nc in synced_neis:
+            ns_pair = neis_to_sigungu.get(nc)
+            if ns_pair is None:
+                continue
+            off_c, sg = ns_pair
+            nd, od = sched_by_neis.get(nc, (0, 0))
+            m_cnt = meal_count_by_neis.get(nc, 0)
+            for bk in ("ALL", off_c):
+                st = off_stats[bk]
+                st["neis_schools"] += 1
+                st["normal_days"] += nd
+                st["off_days"] += od
+                st["meal_rows_total"] += m_cnt
+                rb = reg_stats[bk].get((off_c, sg))
+                if rb is not None:
+                    rb["neis_synced"] += 1
+                    rb["normal_days"] += nd
+                    rb["off_days"] += od
+
+        # Finalize KPIs & region base lists per office
+        kpis_by_off: dict[str, dict[str, Any]] = {}
+        regions_by_off: dict[str, list[dict[str, Any]]] = {}
+        for bk, st in off_stats.items():
+            ts = st["total_schools"]
+            dc = st["direct_count"]
+            cc = st["consign_count"]
+            ns = st["neis_schools"]
+            kpis_by_off[bk] = {
+                "total_schools": ts,
+                "elem_count": st["elem_count"],
+                "mid_count": st["mid_count"],
+                "high_count": st["high_count"],
+                "direct_count": dc,
+                "consign_count": cc,
+                "other_count": max(0, ts - dc - cc),
+                "direct_pct": round(dc * 100.0 / ts, 1) if ts > 0 else 0.0,
+                "consign_pct": round(cc * 100.0 / ts, 1) if ts > 0 else 0.0,
+                "neis_schools": ns,
+                "pending_schools": max(0, ts - ns),
+                "neis_pct": round(ns * 100.0 / ts, 2) if ts > 0 else 0.0,
+                "normal_days": st["normal_days"],
+                "off_days": st["off_days"],
+                "meal_rows_total": st["meal_rows_total"],
+            }
+            rlist = []
+            for rb in reg_stats[bk].values():
+                t = max(1, rb["total"])
+                rb["direct_pct"] = round(rb["direct"] * 100.0 / t, 1)
+                rb["consign_pct"] = round(rb["consign"] * 100.0 / t, 1)
+                rb["collect_rate"] = round(rb["neis_synced"] * 100.0 / t, 2)
+                rlist.append(rb)
+            regions_by_off[bk] = rlist
+
+        # Finalize compact calendar meal tuples (discard sets to free RAM)
+        cal_meals_compact: dict[str, dict[tuple[str, str], tuple[int, bool, bool, bool]]] = {}
+        for bk, cm in cal_meal_sets.items():
+            cal_meals_compact[bk] = {
+                ck: (len(cell[0]), cell[1], cell[2], cell[3])
+                for ck, cell in cm.items()
+            }
+
+        # Finalize periods per office
+        periods_by_off: dict[str, dict[str, Any]] = {}
+        for bk in off_stats.keys():
+            ws = week_stats_by_off.get(bk, {})
+            ms = month_stats_by_off.get(bk, {})
+            default_week = (
+                max(ws.keys(), key=lambda k: (ws[k][0], ws[k][1], k)) if ws else ""
             )
+            default_month = (
+                max(ms.keys(), key=lambda k: (ms[k][0], ms[k][1], k)) if ms else ""
+            )
+            periods_by_off[bk] = {
+                "weeks": sorted(ws.keys()),
+                "week_stats": ws,
+                "default_week": default_week,
+                "months": sorted(ms.keys()),
+                "month_stats": ms,
+                "default_month": default_month,
+            }
 
-        return {
-            "office": off,
-            "period_mode": pmode,
-            "period_key": period_key,
-            "period_label": period_label,
-            "start_date": s_ymd,
-            "end_date": e_ymd,
-            "kpis": {
-                "total_schools": total_schools,
-                "elem_count": elem_cnt,
-                "mid_count": mid_cnt,
-                "high_count": high_cnt,
-                "direct_count": direct_cnt,
-                "consign_count": consign_cnt,
-                "other_count": other_cnt,
-                "direct_pct": direct_pct,
-                "consign_pct": consign_pct,
-                "neis_schools": neis_cnt,
-                "pending_schools": pending_cnt,
-                "neis_pct": neis_pct,
-                "normal_days": total_normal_days,
-                "off_days": total_off_days,
-                "meal_rows_total": total_meal_rows,
-            },
-            "regions": regions,
-            "calendar_days": calendar_days,
-            "events": events_list,
+        snapshot = {
+            "kpis_by_off": kpis_by_off,
+            "regions_by_off": regions_by_off,
+            "periods_by_off": periods_by_off,
+            "cal_meals": cal_meals_compact,
+            "cal_sched": cal_sched_by_off,
+            "events_by_off_ymd": events_by_off_ymd,
         }
+        # Keep at most 2 snapshots in fallback memory cache
+        if len(_T3_MEM_CACHE) >= 2:
+            _T3_MEM_CACHE.clear()
+        _T3_MEM_CACHE[cache_key] = snapshot
+        return snapshot
     finally:
         conn.close()
+
+
+def get_t3_available_periods(office: str = "ALL", db_path: str | None = None) -> dict[str, Any]:
+    snap = _get_t3_snapshot(db_path)
+    off = str(office or "ALL").strip()
+    p = snap["periods_by_off"].get(off)
+    if p is None:
+        return {
+            "weeks": [],
+            "week_stats": {},
+            "default_week": "",
+            "months": [],
+            "month_stats": {},
+            "default_month": "",
+        }
+    return p
+
+
+def _build_t3_bundle_from_snapshot(
+    snap: dict[str, Any],
+    office: str = "ALL",
+    period_mode: str = "week",
+    anchor_date: str | None = None,
+    sort_by: str = "collect_rate",
+) -> dict[str, Any]:
+    import calendar
+    from datetime import date, timedelta
+
+    off = str(office or "ALL").strip()
+    pmode = "month" if str(period_mode or "week") == "month" else "week"
+
+    kpis = snap["kpis_by_off"].get(off) or {
+        "total_schools": 0,
+        "elem_count": 0,
+        "mid_count": 0,
+        "high_count": 0,
+        "direct_count": 0,
+        "consign_count": 0,
+        "other_count": 0,
+        "direct_pct": 0.0,
+        "consign_pct": 0.0,
+        "neis_schools": 0,
+        "pending_schools": 0,
+        "neis_pct": 0.0,
+        "normal_days": 0,
+        "off_days": 0,
+        "meal_rows_total": 0,
+    }
+    regions = list(snap["regions_by_off"].get(off) or [])
+    if sort_by == "school_count":
+        regions.sort(key=lambda x: (-x["total"], -x["neis_synced"], x["sigungu"]))
+    elif sort_by == "direct_pct":
+        regions.sort(key=lambda x: (-x["direct_pct"], -x["total"], x["sigungu"]))
+    else:
+        regions.sort(key=lambda x: (-x["collect_rate"], -x["neis_synced"], -x["total"], x["sigungu"]))
+
+    anc = str(anchor_date or "").strip()
+    if pmode == "month":
+        if len(anc) == 7 and anc[4] == "-":
+            yr, mo = int(anc[:4]), int(anc[5:7])
+        elif len(anc) == 8 and anc.isdigit():
+            yr, mo = int(anc[:4]), int(anc[4:6])
+        else:
+            today = date.today()
+            yr, mo = today.year, today.month
+        last_day = calendar.monthrange(yr, mo)[1]
+        start_d = date(yr, mo, 1)
+        end_d = date(yr, mo, last_day)
+        period_key = f"{yr:04d}-{mo:02d}"
+        period_label = _format_month_label(period_key)
+    else:
+        if len(anc) == 8 and anc.isdigit():
+            d0 = date(int(anc[:4]), int(anc[4:6]), int(anc[6:8]))
+        else:
+            d0 = date.today()
+        start_d = d0 - timedelta(days=d0.weekday())
+        end_d = start_d + timedelta(days=6)
+        period_key = start_d.strftime("%Y%m%d")
+        period_label = _format_week_label(period_key)
+
+    cm = snap["cal_meals"].get(off) or {}
+    cs = snap["cal_sched"].get(off) or {}
+    ev_map = snap["events_by_off_ymd"].get(off) or {}
+
+    def _cell_info(dt: str, lv: str, is_weekend: bool) -> dict[str, Any]:
+        m = cm.get((dt, lv))
+        sc = cs.get((dt, lv))
+        if m and m[0] > 0:
+            return {"status": "normal", "school_cnt": m[0], "b": m[1], "l": m[2], "d": m[3]}
+        if sc and sc[1] > 0 and sc[0] == 0:
+            return {"status": "off", "school_cnt": sc[1], "b": False, "l": False, "d": False}
+        if is_weekend:
+            return {"status": "weekend", "school_cnt": 0, "b": False, "l": False, "d": False}
+        if sc and sc[0] > 0:
+            return {"status": "normal_no_meal", "school_cnt": sc[0], "b": False, "l": False, "d": False}
+        return {"status": "missing", "school_cnt": 0, "b": False, "l": False, "d": False}
+
+    n_days = (end_d - start_d).days + 1
+    calendar_days: list[dict[str, Any]] = []
+    events_list: list[dict[str, Any]] = []
+    for i in range(n_days):
+        d_obj = start_d + timedelta(days=i)
+        dt = d_obj.strftime("%Y%m%d")
+        is_wk = d_obj.weekday() >= 5
+        calendar_days.append(
+            {
+                "date": dt,
+                "month": d_obj.month,
+                "day": d_obj.day,
+                "weekday": d_obj.weekday(),
+                "is_weekend": is_wk,
+                "levels": {
+                    "02": _cell_info(dt, "02", is_wk),
+                    "03": _cell_info(dt, "03", is_wk),
+                    "04": _cell_info(dt, "04", is_wk),
+                    "ALL": _cell_info(dt, "ALL", is_wk),
+                },
+            }
+        )
+        day_evs = ev_map.get(dt)
+        if day_evs:
+            events_list.extend(day_evs)
+
+    return {
+        "office": off,
+        "period_mode": pmode,
+        "period_key": period_key,
+        "period_label": period_label,
+        "start_date": start_d.strftime("%Y%m%d"),
+        "end_date": end_d.strftime("%Y%m%d"),
+        "kpis": dict(kpis),
+        "regions": regions,
+        "calendar_days": calendar_days,
+        "events": events_list,
+    }
 
 
 def get_t3_mockup_bundle(
@@ -2177,13 +2284,13 @@ def get_t3_mockup_bundle(
     sort_by: str = "collect_rate",
     db_path: str | None = None,
 ) -> dict[str, Any]:
-    return _load_t3_mockup_bundle_cached(
-        get_db_mtime(db_path),
-        str(office or "ALL"),
-        str(period_mode or "week"),
-        anchor_date,
-        str(sort_by or "collect_rate"),
-        db_path,
+    snap = _get_t3_snapshot(db_path)
+    return _build_t3_bundle_from_snapshot(
+        snap,
+        office=str(office or "ALL"),
+        period_mode=str(period_mode or "week"),
+        anchor_date=anchor_date,
+        sort_by=str(sort_by or "collect_rate"),
     )
 
 
