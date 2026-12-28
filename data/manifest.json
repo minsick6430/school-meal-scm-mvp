@@ -2,7 +2,8 @@
   "schema_version": 1,
   "months": [
     "2025-12",
-    "2026-11"
+    "2026-11",
+    "2026-12"
   ],
   "partitions": {
     "2025-12": {
@@ -142,7 +143,22 @@
         }
       },
       "updated_at": "2026-12-28T11:01:56Z"
+    },
+    "2026-12": {
+      "meal_rows": 7616,
+      "meal_schools": 311,
+      "sched_rows": 9765,
+      "sched_schools": 315,
+      "offices": {
+        "F10": {
+          "meal_rows": 7616,
+          "meal_schools": 311,
+          "sched_rows": 9765,
+          "sched_schools": 315
+        }
+      },
+      "updated_at": "2026-12-28T11:13:41Z"
     }
   },
-  "updated_at": "2026-12-28T11:01:56Z"
+  "updated_at": "2026-12-28T11:13:41Z"
 }
