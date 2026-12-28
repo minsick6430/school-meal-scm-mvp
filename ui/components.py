@@ -7,6 +7,11 @@ from __future__ import annotations
 import html
 from typing import Any, Sequence
 
+try:
+    import streamlit as st
+except ModuleNotFoundError:  # pragma: no cover - allows headless unit tests
+    st = None  # type: ignore[assignment]
+
 from ui.icons_b64 import icon_img
 from ui.styles import (
     BRONZE,

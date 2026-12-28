@@ -429,3 +429,29 @@ def test_sqlite_fallback_when_parquet_missing_or_corrupt(tmp_path: Path) -> None
     (corrupt_dir / "meals" / "2025-12.parquet").write_bytes(b"NOT_A_VALID_PARQUET_FILE")
     t4_s = get_t4_origin_summary(db_path=str(db_path), selected_ym="2025-12", data_dir=corrupt_dir)
     assert t4_s["source"] == "sqlite"
+
+
+def test_render_period_selector_bar_smoke() -> None:
+    """v2.9.1: render_period_selector_bar executes cleanly without NameError (st imported)."""
+    from contextlib import nullcontext
+    from unittest.mock import MagicMock, patch
+    import ui.components as comp
+
+    fake_st = MagicMock()
+    fake_st.session_state = {"selected_ym": "2025-12"}
+    fake_st.container.return_value = nullcontext()
+    fake_st.columns.side_effect = lambda weights, **kw: [nullcontext() for _ in weights]
+
+    meta = {
+        "years": ["2025", "2026"],
+        "months": ["2025-12", "2026-12"],
+        "months_by_year": {"2025": ["2025-12"], "2026": ["2026-12"]},
+        "default_ym": "2025-12",
+        "partitions": {
+            "2025-12": {"offices_count": 17, "meal_rows": 100691, "is_complete": True},
+            "2026-12": {"offices_count": 2, "meal_rows": 1234, "is_complete": False},
+        },
+    }
+    with patch.object(comp, "st", fake_st), patch.object(comp, "render_html"):
+        picked = comp.render_period_selector_bar(meta, key_prefix="t3")
+    assert picked == "2025-12"
