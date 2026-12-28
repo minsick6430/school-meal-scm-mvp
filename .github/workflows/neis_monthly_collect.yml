@@ -2,8 +2,8 @@ name: NEIS Monthly Collect (Parquet v3.0.0)
 
 on:
   schedule:
-    # Single daily off-peak trigger: 02:30 KST (17:30 UTC previous day)
-    - cron: "30 17 * * *"
+    # Single daily off-peak trigger: 02:17 KST (17:17 UTC previous day)
+    - cron: "17 17 * * *"
   workflow_dispatch:
     inputs:
       ym:
