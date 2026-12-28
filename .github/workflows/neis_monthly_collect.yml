@@ -1,0 +1,77 @@
+name: NEIS Monthly Collect (Parquet)
+
+on:
+  workflow_dispatch:
+    inputs:
+      year_month:
+        description: "Target month (YYYY-MM, e.g. 2026-12)"
+        required: true
+        type: string
+      office_code:
+        description: "Office code (e.g. B10, F10, J10)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run (do not call NEIS API or commit)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  collect_monthly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal ETL & Parquet dependencies
+        run: |
+          pip install --no-cache-dir requests python-dotenv pandas pyarrow
+
+      - name: Decompress DB read-only for bridge lookup
+        run: |
+          if [ -f data/scm_mvp.db.gz ]; then
+            gzip -dc data/scm_mvp.db.gz > /tmp/scm_bridge_ro.db
+            echo "BRIDGE_DB=/tmp/scm_bridge_ro.db" >> "$GITHUB_ENV"
+          elif [ -f data/scm_mvp.db ]; then
+            echo "BRIDGE_DB=data/scm_mvp.db" >> "$GITHUB_ENV"
+          else
+            echo "::error::Neither data/scm_mvp.db.gz nor data/scm_mvp.db found."
+            exit 1
+          fi
+
+      - name: Run NEIS monthly Parquet collector
+        env:
+          NEIS_SCHEDULE_KEY: ${{ secrets.NEIS_SCHEDULE_KEY }}
+          NEIS_MEAL_KEY: ${{ secrets.NEIS_MEAL_KEY }}
+        run: |
+          ARGS="--year-month ${{ inputs.year_month }} --office ${{ inputs.office_code }} --db ${{ env.BRIDGE_DB }} --data-dir data"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python etl/fetch_neis_monthly.py $ARGS
+
+      - name: Commit and push Parquet partitions only
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/manifest.json 2>/dev/null || true
+          git add -f data/meals/*.parquet 2>/dev/null || true
+          git add -f data/schedules/*.parquet 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No Parquet changes to commit."
+            exit 0
+          fi
+          git commit -m "data(parquet): collect ${{ inputs.year_month }} ${{ inputs.office_code }}"
+          git push

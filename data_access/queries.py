@@ -3055,3 +3055,30 @@ def query_t5_drilldown_page(
         "total_pages": total_pages,
         "rows": items[start : start + p_size],
     }
+
+def list_available_months(
+    db_path: str | None = None,
+    data_dir: str | Path | None = None,
+) -> list[str]:
+    """Return sorted YYYY-MM months from data/manifest.json if present, else SQLite fallback."""
+    from data_access.parquet_store import DEFAULT_DATA_DIR, load_manifest
+
+    manifest = load_manifest(data_dir or DEFAULT_DATA_DIR)
+    m_list = [str(m) for m in (manifest.get("months") or []) if m]
+    if m_list:
+        return sorted(set(m_list))
+
+    conn = _open_readonly(db_path)
+    try:
+        months: set[str] = set()
+        for sql in (
+            "SELECT DISTINCT SUBSTR(meal_date, 1, 4) || '-' || SUBSTR(meal_date, 5, 2) FROM fact_meal_daily WHERE LENGTH(meal_date) >= 6",
+            "SELECT DISTINCT SUBSTR(aa_ymd, 1, 4) || '-' || SUBSTR(aa_ymd, 5, 2) FROM fact_schedule_daily WHERE LENGTH(aa_ymd) >= 6",
+        ):
+            for (ym,) in conn.execute(sql).fetchall():
+                if ym and len(str(ym)) == 7:
+                    months.add(str(ym))
+        return sorted(months)
+    finally:
+        conn.close()
+
