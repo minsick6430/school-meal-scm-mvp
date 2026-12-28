@@ -4055,5 +4055,101 @@ GLOBAL_CSS = f"""
     background: #FFFFFF !important;
   }}
 
+
+  /* =========================================================================
+     v2.6.5 Tab 4 Top Row Equal-Height Flush Align + Layer A 2-Col Mini Boxes
+     ========================================================================= */
+  .st-key-t4m_top_row [data-testid="stHorizontalBlock"] {{
+    align-items: stretch !important;
+  }}
+  .st-key-t4m_top_row [data-testid="stColumn"] {{
+    display: flex !important;
+    flex-direction: column !important;
+  }}
+  .st-key-t4m_top_row [data-testid="stColumn"] > div,
+  .st-key-t4m_top_row [data-testid="stVerticalBlock"],
+  .st-key-t4m_top_row [data-testid="stElementContainer"],
+  .st-key-t4m_top_row [data-testid="stMarkdown"],
+  .st-key-t4m_top_row [data-testid="stMarkdownContainer"] {{
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    height: 100% !important;
+  }}
+  .st-key-t4m_top_row .t4m-card {{
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    box-sizing: border-box !important;
+  }}
+  .t4m-layera-mini-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 12px;
+  }}
+  .t4m-layera-mini {{
+    background: #F9F7F3;
+    border: 1px solid #EDE8DF;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }}
+  .t4m-layera-mini-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 8px;
+  }}
+  .t4m-layera-mini-title {{
+    font-size: 13px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+  }}
+  .t4m-layera-mini-note {{
+    font-size: 12px !important;
+    color: #6B655B;
+    white-space: nowrap;
+  }}
+  .t4m-mini-row {{
+    margin-bottom: 7px;
+  }}
+  .t4m-mini-row:last-child {{
+    margin-bottom: 0;
+  }}
+  .t4m-mini-row-top {{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12.5px !important;
+    color: {SLATE_TEXT};
+    margin-bottom: 3px;
+    font-variant-numeric: tabular-nums;
+  }}
+  .t4m-mini-row-lbl {{
+    font-weight: 600;
+    color: #4E4A42;
+  }}
+  .t4m-mini-row-val {{
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    white-space: nowrap;
+  }}
+  .t4m-mini-track {{
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #EAE4D8;
+    overflow: hidden;
+  }}
+  .t4m-mini-fill {{
+    height: 100%;
+    border-radius: 999px;
+    display: block;
+  }}
+
 </style>
 """

@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.4</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.5</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -3772,6 +3772,87 @@ def _fmt_krw_per_student(krw: int) -> str:
     return f"{v:,}원" if v > 0 else "-"
 
 
+def _build_layera_mini_boxes_html(bundle: dict[str, Any]) -> str:
+    """v2.6.5 Layer A bottom 2-col mini boxes (100% live DB, zero hardcoded values)."""
+    tot_th = int(bundle.get("total_thousand") or 0)
+    tot_schools = int(bundle.get("total_schools") or 0)
+    short_map = {"02": "초등", "03": "중등", "04": "고등"}
+    color_map = {"02": "#2C6E49", "03": "#86A789", "04": "#A67C52"}
+
+    lv_list = [
+        lv for lv in (bundle.get("levels") or [])
+        if str(lv.get("level_code") or "") in short_map
+    ]
+    if not lv_list:
+        return ""
+
+    # Left mini box: 학교급별 예산 비중
+    share_rows: list[str] = []
+    for lv in lv_list:
+        lc = str(lv.get("level_code") or "")
+        lbl = short_map[lc]
+        col = color_map[lc]
+        lv_th = int(lv.get("total_thousand") or 0)
+        pct = (lv_th * 100.0 / tot_th) if tot_th > 0 else 0.0
+        share_rows.append(
+            f"""
+            <div class="t4m-mini-row">
+              <div class="t4m-mini-row-top">
+                <span class="t4m-mini-row-lbl">{lbl}</span>
+                <span class="t4m-mini-row-val">{pct:.1f}% · {_fmt_krw_amount_compact(lv_th)}</span>
+              </div>
+              <div class="t4m-mini-track"><span class="t4m-mini-fill" style="width:{min(max(pct, 0.0), 100.0):.1f}%;background:{col};"></span></div>
+            </div>
+            """
+        )
+
+    # Right mini box: 학교당 연평균 예산 (total_krw / school_count)
+    avg_vals = []
+    for lv in lv_list:
+        sc = int(lv.get("school_count") or 0)
+        lv_th = int(lv.get("total_thousand") or 0)
+        eok = (lv_th / sc / 100_000.0) if sc > 0 else 0.0
+        avg_vals.append(eok)
+    max_eok = max(avg_vals + [0.001])
+    overall_avg_eok = (tot_th / tot_schools / 100_000.0) if tot_schools > 0 else 0.0
+
+    per_school_rows: list[str] = []
+    for lv, eok in zip(lv_list, avg_vals):
+        lc = str(lv.get("level_code") or "")
+        lbl = short_map[lc]
+        col = color_map[lc]
+        w_pct = (eok * 100.0 / max_eok) if max_eok > 0 else 0.0
+        per_school_rows.append(
+            f"""
+            <div class="t4m-mini-row">
+              <div class="t4m-mini-row-top">
+                <span class="t4m-mini-row-lbl">{lbl}</span>
+                <span class="t4m-mini-row-val">{eok:,.2f}억 원</span>
+              </div>
+              <div class="t4m-mini-track"><span class="t4m-mini-fill" style="width:{min(max(w_pct, 0.0), 100.0):.1f}%;background:{col};"></span></div>
+            </div>
+            """
+        )
+
+    return f"""
+          <div class="t4m-layera-mini-grid">
+            <div class="t4m-layera-mini">
+              <div class="t4m-layera-mini-head">
+                <span class="t4m-layera-mini-title">학교급별 예산 비중</span>
+                <span class="t4m-layera-mini-note">결산 합계 기준</span>
+              </div>
+              {"".join(share_rows)}
+            </div>
+            <div class="t4m-layera-mini">
+              <div class="t4m-layera-mini-head">
+                <span class="t4m-layera-mini-title">학교당 연평균 예산</span>
+                <span class="t4m-layera-mini-note">전체 평균 {overall_avg_eok:,.2f}억 원</span>
+              </div>
+              {"".join(per_school_rows)}
+            </div>
+          </div>"""
+
+
 def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
     """Tab 4 Top-Left card: Layer A · 학교급별 2025 정제 결산."""
     tot_schools = int(bundle.get("total_schools") or 0)
@@ -3861,6 +3942,7 @@ def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
               {"".join(rows_html_parts)}
             </tbody>
           </table>
+          {_build_layera_mini_boxes_html(bundle)}
         </div>
         """
     )

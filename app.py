@@ -937,15 +937,16 @@ with tab4:
     t4_settlement = get_t4_settlement_bundle(DB_PATH)
     reg_budget_rows = get_regional_per_student_budget(DB_PATH)
 
-    # Top Row — 2-Column Grid (1 : 1)
-    col_t4_l, col_t4_r = st.columns([1, 1], gap="medium")
-    with col_t4_l:
-        render_t4_settlement_card(t4_settlement)
-    with col_t4_r:
-        render_t4_regional_budget_chart(
-            reg_budget_rows,
-            int(t4_settlement.get("national_avg_per_student_krw") or 0),
-        )
+    # Top Row — 2-Column Grid (1 : 1) with equal-height flush alignment
+    with st.container(key="t4m_top_row"):
+        col_t4_l, col_t4_r = st.columns([1, 1], gap="medium")
+        with col_t4_l:
+            render_t4_settlement_card(t4_settlement)
+        with col_t4_r:
+            render_t4_regional_budget_chart(
+                reg_budget_rows,
+                int(t4_settlement.get("national_avg_per_student_krw") or 0),
+            )
 
     # Bottom Row — Full-Width Single White Card (ORPLC_INFO audit & pagination)
     with st.container(border=True, key="t4m_origin_card"):
