@@ -4675,7 +4675,7 @@ GLOBAL_CSS = f"""
   }}
 
   /* ======================================================================
-   * v2.9.3 Global Year × Month Period Selector (기준 기간) — Exact Midline
+   * v2.9.4 Global Year × Month Period Selector (기준 기간) — Exact Midline (+Scale)
    * ====================================================================== */
   .st-key-t3_ym_bar,
   .st-key-t4_ym_bar,
@@ -4683,7 +4683,7 @@ GLOBAL_CSS = f"""
     background: #FFFFFF !important;
     border: 1px solid #E6DFD3 !important;
     border-radius: 12px !important;
-    padding: 8px 16px !important;
+    padding: 7px 16px !important;
     box-shadow: 0 1px 4px rgba(42, 38, 32, 0.04) !important;
     margin: 0 0 10px 0 !important;
     display: flex !important;
@@ -4695,8 +4695,8 @@ GLOBAL_CSS = f"""
     display: flex !important;
     align-items: center !important;
     gap: 6px !important;
-    min-height: 36px !important;
-    height: 36px !important;
+    min-height: 39px !important;
+    height: 39px !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
@@ -4711,8 +4711,8 @@ GLOBAL_CSS = f"""
     flex-direction: column !important;
     justify-content: center !important;
     align-self: center !important;
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 39px !important;
+    min-height: 39px !important;
     padding: 0 !important;
     margin: 0 !important;
   }}
@@ -4731,7 +4731,7 @@ GLOBAL_CSS = f"""
     margin: 0 !important;
     padding: 0 !important;
     min-height: 0 !important;
-    height: 36px !important;
+    height: 39px !important;
     gap: 0 !important;
     display: flex !important;
     align-items: center !important;
@@ -4757,18 +4757,18 @@ GLOBAL_CSS = f"""
   .st-key-t5_ym_bar [data-testid="stSelectbox"] {{
     margin: 0 !important;
     padding: 0 !important;
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 39px !important;
+    min-height: 39px !important;
     display: flex !important;
     align-items: center !important;
     width: 100% !important;
   }}
   .ym-bar-lbl {{
-    font-size: 13px !important;
+    font-size: 14.5px !important;
     font-weight: 600 !important;
     color: #6D665B !important;
     white-space: nowrap !important;
-    height: 36px !important;
+    height: 39px !important;
     line-height: 1 !important;
     display: flex !important;
     align-items: center !important;
@@ -4780,15 +4780,15 @@ GLOBAL_CSS = f"""
   .st-key-t3_ym_bar [data-testid="stButton"] button,
   .st-key-t4_ym_bar [data-testid="stButton"] button,
   .st-key-t5_ym_bar [data-testid="stButton"] button {{
-    height: 34px !important;
-    min-height: 34px !important;
+    height: 37px !important;
+    min-height: 37px !important;
     margin: 0 !important;
-    padding: 0 14px !important;
+    padding: 0 16px !important;
     border-radius: 999px !important;
     border: 1px solid #E3DDD2 !important;
     background: #F4F0E8 !important;
     color: #5C564C !important;
-    font-size: 13px !important;
+    font-size: 14.5px !important;
     font-weight: 600 !important;
     line-height: 1 !important;
     white-space: nowrap !important;
@@ -4821,13 +4821,13 @@ GLOBAL_CSS = f"""
   .st-key-t3_ym_bar [data-testid="stSelectbox"] > div > div,
   .st-key-t4_ym_bar [data-testid="stSelectbox"] > div > div,
   .st-key-t5_ym_bar [data-testid="stSelectbox"] > div > div {{
-    min-height: 34px !important;
-    height: 34px !important;
+    min-height: 37px !important;
+    height: 37px !important;
     margin: 0 !important;
     border-radius: 8px !important;
     border: 1px solid #E3DDD2 !important;
     background: #FAF8F4 !important;
-    font-size: 13px !important;
+    font-size: 14.5px !important;
     color: #2D2A26 !important;
     display: flex !important;
     align-items: center !important;
@@ -4836,8 +4836,8 @@ GLOBAL_CSS = f"""
     display: flex !important;
     justify-content: flex-end !important;
     align-items: center !important;
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 39px !important;
+    min-height: 39px !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
@@ -4847,12 +4847,12 @@ GLOBAL_CSS = f"""
     align-items: center !important;
     justify-content: center !important;
     gap: 6px !important;
-    height: 30px !important;
+    height: 33px !important;
     line-height: 1 !important;
     margin: 0 !important;
-    padding: 0 12px !important;
+    padding: 0 14px !important;
     border-radius: 999px !important;
-    font-size: 12.5px !important;
+    font-size: 14px !important;
     font-weight: 600 !important;
     white-space: nowrap !important;
     font-variant-numeric: tabular-nums !important;
@@ -4871,8 +4871,8 @@ GLOBAL_CSS = f"""
     border: 1px solid #EAD6B0 !important;
   }}
   .ym-status-dot {{
-    width: 7px !important;
-    height: 7px !important;
+    width: 8px !important;
+    height: 8px !important;
     border-radius: 50% !important;
     display: block !important;
     flex-shrink: 0 !important;
