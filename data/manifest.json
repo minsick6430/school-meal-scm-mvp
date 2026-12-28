@@ -145,11 +145,21 @@
       "updated_at": "2026-12-28T11:01:56Z"
     },
     "2026-12": {
-      "meal_rows": 30637,
-      "meal_schools": 1111,
-      "sched_rows": 35836,
-      "sched_schools": 1156,
+      "meal_rows": 57513,
+      "meal_schools": 2405,
+      "sched_rows": 76539,
+      "sched_schools": 2469,
       "offices": {
+        "B10": {
+          "meal_rows": 26876,
+          "meal_schools": 1294,
+          "sched_rows": 40703,
+          "sched_schools": 1313,
+          "status": "complete",
+          "last_attempt_at": "2026-12-28T22:56:29Z",
+          "calls_used": 2626,
+          "rows_added": 67579
+        },
         "F10": {
           "meal_rows": 7616,
           "meal_schools": 311,
@@ -163,8 +173,8 @@
           "sched_schools": 841
         }
       },
-      "updated_at": "2026-12-28T11:26:00Z"
+      "updated_at": "2026-12-28T22:56:29Z"
     }
   },
-  "updated_at": "2026-12-28T11:26:00Z"
+  "updated_at": "2026-12-28T22:56:29Z"
 }
