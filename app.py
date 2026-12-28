@@ -773,7 +773,7 @@ with tab3:
                 # 2 compact rows: label + 9 chips / 9 chips
                 row1_chips = t3m_office_opts[:9]
                 row2_chips = t3m_office_opts[9:]
-                c_r1 = st.columns([1.2] + [1.0] * len(row1_chips), gap="small")
+                c_r1 = st.columns([1.15] + [1.22 if c[0] == "ALL" else 1.0 for c in row1_chips], gap="small")
                 with c_r1[0]:
                     render_html('<div class="t3m-filter-lbl">시도교육청</div>')
                 for i, (code, label) in enumerate(row1_chips):
@@ -788,7 +788,7 @@ with tab3:
                             args=(code,),
                         )
                 if row2_chips:
-                    c_r2 = st.columns([1.2] + [1.0] * len(row2_chips), gap="small")
+                    c_r2 = st.columns([1.15] + [1.0] * len(row2_chips), gap="small")
                     for i, (code, label) in enumerate(row2_chips):
                         active = (code == t3m_cur_off)
                         with c_r2[i + 1]:
@@ -803,7 +803,7 @@ with tab3:
 
             with fc_right:
                 rc_prev, rc_lbl, rc_next, rc_wk, rc_mo, rc_xl = st.columns(
-                    [0.45, 2.35, 0.45, 0.72, 0.72, 1.25], gap="small"
+                    [0.42, 2.15, 0.42, 0.72, 0.72, 1.38], gap="small"
                 )
                 with rc_prev:
                     st.button(
@@ -862,7 +862,7 @@ with tab3:
                             use_container_width=True,
                         )
                     else:
-                        if st.button("엑셀 다운로드", key="t3_xl_prepare", use_container_width=True):
+                        if st.button("엑셀 저장", key="t3_xl_prepare", use_container_width=True):
                             st.session_state["t3_xl_ready_sig"] = _t3_xl_sig
                             st.rerun()
 

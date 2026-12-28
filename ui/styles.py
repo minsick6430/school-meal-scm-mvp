@@ -3553,7 +3553,9 @@ GLOBAL_CSS = f"""
     border-right: 1px solid #EFECE5;
     vertical-align: middle;
     text-align: center;
-    padding: 10px 4px;
+    padding: 8px 3px;
+    min-width: 0;
+    overflow: hidden;
   }}
   table.t3m-cal-table tbody td:last-child {{ border-right: none; }}
   table.t3m-cal-table tbody tr:last-child td {{ border-bottom: none; }}
@@ -3565,7 +3567,26 @@ GLOBAL_CSS = f"""
   .t3m-c-noml {{ background: #F6F4EF; }}
   .t3m-c-wk {{ background: #F7F5F1; }}
   .t3m-c-miss {{ background: #FAFAFA; }}
-  .t3m-c-txt {{ font-size: 12.5px !important; font-weight: 600; color: {SLATE_TEXT}; white-space: nowrap; }}
+  .t3m-c-txt {{
+    font-size: 12.5px !important;
+    font-weight: 700;
+    color: {SLATE_TEXT};
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }}
+  .t3m-c-sub {{
+    font-size: 11px !important;
+    font-weight: 500;
+    color: #5E6A60;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.1;
+    margin-top: 1px;
+  }}
   .t3m-c-muted {{ color: #908B82; font-weight: 500; }}
   .t3m-mdots {{
     display: inline-flex;
@@ -3614,8 +3635,10 @@ GLOBAL_CSS = f"""
     background: #EFECE5;
   }}
   .t3m-m-cell {{
+    min-width: 0;
+    overflow: hidden;
     min-height: 60px;
-    padding: 5px 4px;
+    padding: 5px 3px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3624,7 +3647,12 @@ GLOBAL_CSS = f"""
   }}
   .t3m-m-pad {{ background: #FAF9F6; }}
   .t3m-m-day {{ font-size: 12.5px !important; font-weight: 700; color: {SLATE_TEXT}; }}
-  .t3m-m-badge {{ font-size: 11px !important; font-weight: 600; color: #5E5A52; white-space: nowrap; }}
+  .t3m-m-badge {{
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums; font-size: 11px !important; font-weight: 600; color: #5E5A52; white-space: nowrap; }}
   .t3m-m-badge.norm {{ color: {FOREST_GREEN}; }}
   .t3m-m-badge.off {{ color: #8A5B0A; }}
   .t3m-m-badge.wk, .t3m-m-badge.miss {{ color: #9A958C; font-weight: 500; }}

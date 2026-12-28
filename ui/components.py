@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.5</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.6</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -3639,8 +3639,9 @@ def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "we
                 cnt = int(cell.get("school_cnt") or 0)
                 if st == "normal":
                     tds.append(
-                        f'<td class="t3m-cal-cell t3m-c-norm">'
-                        f'<div class="t3m-c-txt">{cnt}교 정상</div>'
+                        f'<td class="t3m-cal-cell t3m-c-norm" title="{cnt:,}교 정상">'
+                        f'<div class="t3m-c-txt">{cnt:,}교</div>'
+                        f'<div class="t3m-c-sub">정상</div>'
                         f'{_t3m_dots_html(bool(cell.get("b")), bool(cell.get("l")), bool(cell.get("d")))}'
                         f'</td>'
                     )
@@ -3653,8 +3654,9 @@ def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "we
                     )
                 elif st == "normal_no_meal":
                     tds.append(
-                        f'<td class="t3m-cal-cell t3m-c-noml">'
-                        f'<div class="t3m-c-txt">일정만({cnt})</div>'
+                        f'<td class="t3m-cal-cell t3m-c-noml" title="일정만 {cnt:,}교">'
+                        f'<div class="t3m-c-txt">{cnt:,}교</div>'
+                        f'<div class="t3m-c-sub">일정만</div>'
                         f'{_t3m_dots_html(False, False, False)}'
                         f'</td>'
                     )
@@ -3691,13 +3693,13 @@ def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "we
                 st = cell.get("status", "missing")
                 cnt = int(cell.get("school_cnt") or 0)
                 if st == "normal":
-                    badge = f'<div class="t3m-m-badge norm">{cnt}교 정상</div>{_t3m_dots_html(bool(cell.get("b")), bool(cell.get("l")), bool(cell.get("d")))}'
+                    badge = f'<div class="t3m-m-badge norm" title="{cnt:,}교 정상">{cnt:,}교</div>{_t3m_dots_html(bool(cell.get("b")), bool(cell.get("l")), bool(cell.get("d")))}'
                     c_cls = "t3m-m-cell t3m-c-norm"
                 elif st == "off":
                     badge = '<div class="t3m-m-badge off">휴업·준비</div>'
                     c_cls = "t3m-m-cell t3m-c-off"
                 elif st == "normal_no_meal":
-                    badge = f'<div class="t3m-m-badge miss">일정 {cnt}교</div>'
+                    badge = f'<div class="t3m-m-badge miss" title="일정 {cnt:,}교">일정 {cnt:,}</div>'
                     c_cls = "t3m-m-cell t3m-c-noml"
                 elif st == "weekend":
                     badge = '<div class="t3m-m-badge wk">주말</div>'
@@ -3745,7 +3747,7 @@ def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "we
           </div>
           {matrix_html}
           <div class="t3m-ev-box">
-            <div class="t3m-ev-title">주요 학사 일정 요약 <span class="t3m-ev-cnt">(DISTINCT {len(events)}건)</span></div>
+            <div class="t3m-ev-title">주요 학사 일정 요약 <span class="t3m-ev-cnt">(DISTINCT {len(events):,}건)</span></div>
             {ev_html}
           </div>
         </div>
