@@ -1,0 +1,80 @@
+name: NEIS Bulk Collect
+
+on:
+  workflow_dispatch:
+    inputs:
+      office:
+        description: "ATPT office code (e.g. B10=서울, J10=경기)"
+        required: true
+        default: "B10"
+        type: string
+      from_date:
+        description: "Start date YYYYMMDD"
+        required: true
+        default: "20251215"
+        type: string
+      to_date:
+        description: "End date YYYYMMDD"
+        required: true
+        default: "20251226"
+        type: string
+      dry_run:
+        description: "Dry-run check first (no API calls / no DB write)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neis-bulk-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal ETL dependencies
+        run: pip install --no-cache-dir requests python-dotenv
+
+      - name: Run NEIS bulk collector
+        env:
+          OFFICE: ${{ inputs.office }}
+          FROM_DATE: ${{ inputs.from_date }}
+          TO_DATE: ${{ inputs.to_date }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          NEIS_MEAL_KEY: ${{ secrets.NEIS_MEAL_KEY }}
+          NEIS_SCHEDULE_KEY: ${{ secrets.NEIS_SCHEDULE_KEY }}
+          NEIS_SCHOOL_INFO_KEY: ${{ secrets.NEIS_SCHOOL_INFO_KEY }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE" --dry-run
+          else
+            python etl/fetch_neis.py --office "$OFFICE" --from "$FROM_DATE" --to "$TO_DATE"
+          fi
+
+      - name: Commit updated SQLite DB (non-dry-run only)
+        if: ${{ inputs.dry_run == false }}
+        env:
+          OFFICE: ${{ inputs.office }}
+          FROM_DATE: ${{ inputs.from_date }}
+          TO_DATE: ${{ inputs.to_date }}
+        run: |
+          if [ -n "$(git status --porcelain data/scm_mvp.db)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/scm_mvp.db
+            git commit -m "data(neis): bulk collect ${OFFICE} ${FROM_DATE}..${TO_DATE}"
+            git push
+          else
+            echo "No changes to data/scm_mvp.db"
+          fi
