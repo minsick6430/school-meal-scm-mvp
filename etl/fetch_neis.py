@@ -57,6 +57,9 @@ DEFAULT_TO_YMD = "20261122"
 DEFAULT_PAUSE_SEC = 0.25
 DEFAULT_PAGE_SIZE = 1000
 MAX_PAGES_PER_QUERY = 20
+MAX_BULK_PAGES = 100
+MAX_HTTP_RETRIES = 3
+RETRY_BASE_SEC = 0.5
 
 VERIFIED6_SCHOOLS: list[dict[str, str]] = [
     {"atpt_code": "J10", "sd_schul_code": "7530112", "name": "이천고등학교"},
@@ -142,12 +145,28 @@ class NeisReadOnlyClient:
             "pSize": self.page_size,
             **params,
         }
-        try:
-            resp = requests.get(f"{NEIS_BASE_URL}/{endpoint}", params=query, timeout=self.timeout_sec)
-            resp.raise_for_status()
-            payload = resp.json()
-        except requests.RequestException as exc:
-            raise requests.RequestException(_redact_secrets(str(exc), self._secret_values())) from None
+        payload: dict[str, Any] | None = None
+        last_err: Exception | None = None
+        for attempt in range(1, MAX_HTTP_RETRIES + 1):
+            try:
+                resp = requests.get(f"{NEIS_BASE_URL}/{endpoint}", params=query, timeout=self.timeout_sec)
+                if resp.status_code >= 500 and attempt < MAX_HTTP_RETRIES:
+                    last_err = requests.HTTPError(f"HTTP {resp.status_code}", response=resp)
+                    time.sleep(RETRY_BASE_SEC * (2 ** (attempt - 1)))
+                    continue
+                resp.raise_for_status()
+                payload = resp.json()
+                break
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                last_err = exc
+                if attempt < MAX_HTTP_RETRIES:
+                    time.sleep(RETRY_BASE_SEC * (2 ** (attempt - 1)))
+                    continue
+            except requests.RequestException as exc:
+                last_err = exc
+                break
+        if payload is None:
+            raise requests.RequestException(_redact_secrets(str(last_err or "NEIS request failed"), self._secret_values())) from None
 
         # Case 1: Error / INFO-200 at top-level RESULT
         if "RESULT" in payload:
@@ -233,6 +252,42 @@ class NeisReadOnlyClient:
                 "MLSV_TO_YMD": to_ymd,
             },
         )
+
+    def fetch_schedule_by_office(
+        self, atpt_code: str, from_ymd: str, to_ymd: str
+    ) -> tuple[str, list[dict[str, Any]]]:
+        """Bulk fetch SchoolSchedule for an entire education office (pSize=1000, paginated)."""
+        orig_max = self.max_pages
+        self.max_pages = max(self.max_pages, MAX_BULK_PAGES)
+        try:
+            return self._get(
+                "SchoolSchedule",
+                {
+                    "ATPT_OFCDC_SC_CODE": atpt_code,
+                    "AA_FROM_YMD": from_ymd,
+                    "AA_TO_YMD": to_ymd,
+                },
+            )
+        finally:
+            self.max_pages = orig_max
+
+    def fetch_meals_by_office(
+        self, atpt_code: str, from_ymd: str, to_ymd: str
+    ) -> tuple[str, list[dict[str, Any]]]:
+        """Bulk fetch mealServiceDietInfo for an entire education office (pSize=1000, paginated)."""
+        orig_max = self.max_pages
+        self.max_pages = max(self.max_pages, MAX_BULK_PAGES)
+        try:
+            return self._get(
+                "mealServiceDietInfo",
+                {
+                    "ATPT_OFCDC_SC_CODE": atpt_code,
+                    "MLSV_FROM_YMD": from_ymd,
+                    "MLSV_TO_YMD": to_ymd,
+                },
+            )
+        finally:
+            self.max_pages = orig_max
 
 
 def aggregate_schedule_rows(
@@ -518,6 +573,187 @@ def run_batch(
     }
 
 
+
+def _load_office_bridge_sets(conn: sqlite3.Connection, atpt_code: str) -> tuple[set[str], int, int]:
+    """Return (matched_target_neis_codes, unmatched_count, code25_count) for an office."""
+    office = atpt_code.strip().upper()
+    rows = conn.execute(
+        """
+        SELECT sd_schul_code, school_level_code, is_meal_target
+        FROM dim_school_bridge
+        WHERE UPPER(TRIM(COALESCE(atpt_code, ''))) = ?
+        """,
+        (office,),
+    ).fetchall()
+    matched_targets: set[str] = set()
+    unmatched = 0
+    code25 = 0
+    for r in rows:
+        neis_code = str(r[0] or "").strip()
+        lvl = str(r[1] or "").strip()
+        is_tgt = int(r[2] or 0) == 1
+        if lvl == "25" or not is_tgt:
+            code25 += 1
+            continue
+        if neis_code:
+            matched_targets.add(neis_code)
+        else:
+            unmatched += 1
+    return matched_targets, unmatched, code25
+
+
+def sync_office_bulk(
+    atpt_code: str,
+    from_ymd: str = DEFAULT_FROM_YMD,
+    to_ymd: str = DEFAULT_TO_YMD,
+    db_path: Path | str = DEFAULT_DB_PATH,
+    pause_sec: float = DEFAULT_PAUSE_SEC,
+    dry_run: bool = False,
+    client: NeisReadOnlyClient | None = None,
+) -> dict[str, Any]:
+    """Bulk fetch NEIS schedule + meals for an entire education office (no schoolInfo calls).
+
+    Filters rows strictly against matched meal-target schools in dim_school_bridge
+    and writes exactly 1 summary row to etl_audit_log per run.
+    """
+    office = atpt_code.strip().upper()
+    dates = iter_yyyymmdd(from_ymd, to_ymd)
+
+    db_file = Path(db_path)
+    matched_targets: set[str] = set()
+    unmatched_cnt = 0
+    code25_cnt = 0
+    if db_file.exists():
+        conn_ro = get_connection(db_file)
+        try:
+            init_schema(conn_ro)
+            matched_targets, unmatched_cnt, code25_cnt = _load_office_bridge_sets(conn_ro, office)
+        finally:
+            conn_ro.close()
+
+    if dry_run:
+        est_meal_pages = max(1, (len(matched_targets) * max(1, len(dates)) // 1000) + 1)
+        est_sched_pages = max(1, (len(matched_targets) * 2 // 1000) + 1)
+        return {
+            "status": "DRY_RUN",
+            "mode": "office_bulk",
+            "office": office,
+            "env_keys": env_key_status(),
+            "date_range": {"from": from_ymd, "to": to_ymd},
+            "days_count": len(dates),
+            "pause_sec": pause_sec,
+            "page_size": DEFAULT_PAGE_SIZE,
+            "db_path": str(db_path),
+            "matched_target_schools": len(matched_targets),
+            "unmatched_skipped": unmatched_cnt,
+            "code25_or_non_target_skipped": code25_cnt,
+            "estimated_api_calls": est_meal_pages + est_sched_pages,
+        }
+
+    neis_client = client or NeisReadOnlyClient(pause_sec=pause_sec, max_pages=MAX_BULK_PAGES)
+    conn = get_connection(db_path)
+    init_schema(conn)
+    try:
+        matched_targets, unmatched_cnt, code25_cnt = _load_office_bridge_sets(conn, office)
+        if not matched_targets:
+            summary = {
+                "office": office,
+                "date_range": {"from": from_ymd, "to": to_ymd},
+                "matched_target_schools": 0,
+                "note": "No matched meal-target schools found in dim_school_bridge for this office.",
+            }
+            conn.execute(
+                """
+                INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
+                VALUES ('fetch_neis_bulk', 'NO_TARGETS', 0, 0, 1, ?)
+                """,
+                (json.dumps(summary, ensure_ascii=False),),
+            )
+            conn.commit()
+            return {"status": "NO_TARGETS", **summary}
+
+        # 1. Bulk SchoolSchedule (skipping schoolInfo entirely)
+        sched_code, sched_rows = neis_client.fetch_schedule_by_office(office, from_ymd, to_ymd)
+        if pause_sec > 0:
+            time.sleep(pause_sec)
+
+        grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        sched_skipped_unmatched = 0
+        for r in sched_rows:
+            nc = str(r.get("SD_SCHUL_CODE", "")).strip()
+            ymd = str(r.get("AA_YMD", "")).strip()
+            if not nc or not ymd:
+                continue
+            if nc not in matched_targets:
+                sched_skipped_unmatched += 1
+                continue
+            grouped[(nc, ymd)].append(r)
+
+        sched_written = 0
+        info200_expanded = 0
+        if sched_code == "INFO-200":
+            for nc in sorted(matched_targets):
+                for ymd in dates:
+                    agg = aggregate_schedule_rows(office, nc, ymd, "INFO-200", [])
+                    _upsert_schedule_agg(conn, agg)
+                    sched_written += 1
+                    info200_expanded += 1
+        else:
+            for (nc, ymd), grp_rows in sorted(grouped.items()):
+                agg = aggregate_schedule_rows(office, nc, ymd, sched_code, grp_rows)
+                _upsert_schedule_agg(conn, agg)
+                sched_written += 1
+
+        # 2. Bulk mealServiceDietInfo
+        meal_code, meal_rows = neis_client.fetch_meals_by_office(office, from_ymd, to_ymd)
+        filtered_meals: list[dict[str, Any]] = []
+        meal_skipped_unmatched = 0
+        for r in meal_rows:
+            nc = str(r.get("SD_SCHUL_CODE", "")).strip()
+            if nc in matched_targets:
+                filtered_meals.append(r)
+            else:
+                meal_skipped_unmatched += 1
+        meal_written = upsert_meal_rows(conn, filtered_meals) if meal_code == "INFO-000" else 0
+
+        details = {
+            "mode": "office_bulk",
+            "office": office,
+            "date_range": {"from": from_ymd, "to": to_ymd},
+            "matched_target_schools": len(matched_targets),
+            "unmatched_in_bridge": unmatched_cnt,
+            "code25_or_non_target_in_bridge": code25_cnt,
+            "schedule_rows_read": len(sched_rows),
+            "schedule_rows_written": sched_written,
+            "schedule_rows_skipped_non_target": sched_skipped_unmatched,
+            "info200_dates_expanded": info200_expanded,
+            "meal_rows_read": len(meal_rows),
+            "meal_rows_written": meal_written,
+            "meal_rows_skipped_non_target": meal_skipped_unmatched,
+        }
+        conn.execute(
+            """
+            INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
+            VALUES ('fetch_neis_bulk', 'SUCCESS', ?, ?, 0, ?)
+            """,
+            (len(sched_rows) + len(meal_rows), sched_written + meal_written, json.dumps(details, ensure_ascii=False)),
+        )
+        conn.commit()
+        return {"status": "SUCCESS", **details}
+    except NeisRateLimitError as exc:
+        conn.execute(
+            """
+            INSERT INTO etl_audit_log (pipeline_name, status, records_read, records_written, warnings_count, details_json)
+            VALUES ('fetch_neis_bulk', 'RATE_LIMITED', 0, 0, 1, ?)
+            """,
+            (json.dumps({"error": str(exc), "office": office}, ensure_ascii=False),),
+        )
+        conn.commit()
+        return {"status": "RATE_LIMITED", "office": office, "error": str(exc)}
+    finally:
+        conn.close()
+
+
 def _resolve_db_path(cli_db: str | None) -> Path:
     if cli_db:
         return Path(cli_db)
@@ -533,6 +769,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Read-only NEIS Open API CLI fetcher (v1.1.0)."
     )
     parser.add_argument("--preset", choices=["verified6"], help="Run empirically verified 6-school preset.")
+    parser.add_argument("--office", help="Bulk-collect entire education office by ATPT_OFCDC_SC_CODE (e.g., B10 for Seoul).")
     parser.add_argument("--atpt", help="Single school ATPT_OFCDC_SC_CODE (e.g., J10).")
     parser.add_argument("--code", help="Single school SD_SCHUL_CODE (e.g., 7530112).")
     parser.add_argument("--name", help="Optional display name for single-school mode.")
@@ -546,15 +783,27 @@ def main(argv: list[str] | None = None) -> int:
     # Validate date strings early
     iter_yyyymmdd(args.from_ymd, args.to_ymd)
 
+    db_path = _resolve_db_path(args.db)
+    if args.office:
+        summary = sync_office_bulk(
+            atpt_code=args.office,
+            from_ymd=args.from_ymd,
+            to_ymd=args.to_ymd,
+            db_path=db_path,
+            pause_sec=args.pause,
+            dry_run=args.dry_run,
+        )
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
     if args.preset == "verified6":
         schools = list(VERIFIED6_SCHOOLS)
     elif args.atpt and args.code:
         schools = [{"atpt_code": args.atpt.strip(), "sd_schul_code": args.code.strip(), "name": (args.name or args.code).strip()}]
     else:
-        parser.error("Provide either --preset verified6 or both --atpt and --code.")
+        parser.error("Provide --office <ATPT_CODE>, --preset verified6, or both --atpt and --code.")
         return 2
 
-    db_path = _resolve_db_path(args.db)
     summary = run_batch(
         schools=schools,
         from_ymd=args.from_ymd,

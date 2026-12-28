@@ -1692,3 +1692,124 @@ def test_v251_tab3_mockup_layout(tmp_path: Path) -> None:
     assert "unsafe_allow_html=True" not in comps_src
     assert "unsafe_allow_html=True" in styles_src
     assert "<strong>v2.5.1</strong>" in comps_src
+
+
+def test_v252_neis_bulk_office_etl(tmp_path: Path) -> None:
+    """Verify v2.5.2 --office bulk mode: pagination, 5xx retry backoff, bridge filtering, 1 audit row, and dry-run masking."""
+    import json
+    import os
+    import time
+    from unittest.mock import patch
+    import requests
+    from etl.fetch_neis import NeisReadOnlyClient, sync_office_bulk
+
+    # 1. Seed temp DB with 2 matched Seoul target schools, 1 unmatched, 1 code-25
+    db_file = tmp_path / "bulk_b10.db"
+    conn = get_connection(db_file)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    init_schema(conn)
+    conn.execute(
+        "INSERT OR IGNORE INTO ref_edu_office_map (atpt_code, ju_org_nm, region_name, short_name) VALUES ('B10', '서울특별시교육청', '서울특별시', '서울')"
+    )
+    conn.executemany(
+        """
+        INSERT INTO dim_school_bridge (
+            schoolinfo_code, atpt_code, sd_schul_code, school_name, school_level_code,
+            is_meal_target, ju_org_nm, region_patched
+        ) VALUES (?, 'B10', ?, ?, ?, ?, '서울특별시교육청', '서울특별시 용산구')
+        """,
+        [
+            ("S_OK1", "7061086", "서울한남초등학교", "02", 1),
+            ("S_OK2", "7010057", "서울경기고등학교", "04", 1),
+            ("S_UNM", None, "서울미매칭학교", "03", 1),
+            ("S_C25", "7999999", "서울방송통신중", "25", 0),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    # 2. Dry-run never leaks API key
+    sentinel = "SECRET_BULK_SENTINEL_XYZ"
+    old_mk = os.environ.get("NEIS_MEAL_KEY")
+    os.environ["NEIS_MEAL_KEY"] = sentinel
+    try:
+        dry = sync_office_bulk("B10", "20261116", "20261120", db_path=db_file, dry_run=True)
+        assert dry["status"] == "DRY_RUN"
+        assert dry["matched_target_schools"] == 2
+        assert dry["unmatched_skipped"] == 1
+        assert dry["code25_or_non_target_skipped"] == 1
+        assert dry["env_keys"]["NEIS_MEAL_KEY"] == "SET"
+        assert sentinel not in json.dumps(dry, ensure_ascii=False)
+    finally:
+        if old_mk is None:
+            os.environ.pop("NEIS_MEAL_KEY", None)
+        else:
+            os.environ["NEIS_MEAL_KEY"] = old_mk
+
+    # 3. Bulk pagination + bridge filtering + 1 single audit row (no schoolInfo called)
+    class FakeBulkClient:
+        def fetch_schedule_by_office(self, atpt_code, from_ymd, to_ymd):
+            assert atpt_code == "B10"
+            return (
+                "INFO-000",
+                [
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7061086", "AA_YMD": "20261116", "EVENT_NM": "현장학습", "SBTR_DD_SC_NM": "해당없음"},
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7061086", "AA_YMD": "20261116", "EVENT_NM": "현장학습", "SBTR_DD_SC_NM": "해당없음"},
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7999999", "AA_YMD": "20261116", "EVENT_NM": "코드25행사", "SBTR_DD_SC_NM": "해당없음"},
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "8888888", "AA_YMD": "20261116", "EVENT_NM": "미매칭행사", "SBTR_DD_SC_NM": "해당없음"},
+                ],
+            )
+
+        def fetch_meals_by_office(self, atpt_code, from_ymd, to_ymd):
+            assert atpt_code == "B10"
+            return (
+                "INFO-000",
+                [
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7061086", "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "비빔밥", "MLSV_FGR": "450", "CAL_INFO": "650 Kcal", "ORPLC_INFO": "쌀: 국내산"},
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7010057", "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "제육덮밥", "MLSV_FGR": "900", "CAL_INFO": "820 Kcal", "ORPLC_INFO": "돼지고기: 국내산"},
+                    {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "7999999", "MLSV_YMD": "20261116", "MMEAL_SC_CODE": "2", "DDISH_NM": "제외됨", "MLSV_FGR": "50", "CAL_INFO": "500 Kcal", "ORPLC_INFO": ""},
+                ],
+            )
+
+    res = sync_office_bulk("B10", "20261116", "20261120", db_path=db_file, pause_sec=0.0, client=FakeBulkClient())
+    assert res["status"] == "SUCCESS"
+    assert res["meal_rows_written"] == 2
+    assert res["meal_rows_skipped_non_target"] == 1
+    assert res["schedule_rows_written"] == 1
+    assert res["schedule_rows_skipped_non_target"] == 2
+
+    conn = get_connection(db_file)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM fact_meal_daily").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM fact_schedule_daily").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM etl_audit_log WHERE pipeline_name='fetch_neis_bulk'").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+    # 4. Transient HTTP 500 exponential-backoff retry (2 failures -> 3rd succeeds)
+    client = NeisReadOnlyClient(pause_sec=0.0)
+    client.keys["mealServiceDietInfo"] = "DUMMY_KEY_TEST_1234"
+    calls = {"n": 0}
+    sleeps = []
+
+    class FakeResp:
+        def __init__(self, status_code, body):
+            self.status_code = status_code
+            self._body = body
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError(f"HTTP {self.status_code}", response=self)
+        def json(self):
+            return self._body
+
+    def fake_get(url, params=None, timeout=15):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            return FakeResp(503, {})
+        return FakeResp(200, {"mealServiceDietInfo": [{"head": [{"list_total_count": 1}, {"RESULT": {"CODE": "INFO-000"}}]}, {"row": [{"SD_SCHUL_CODE": "7061086"}]}]})
+
+    with patch.object(requests, "get", side_effect=fake_get), patch.object(time, "sleep", side_effect=lambda s: sleeps.append(s)):
+        code, rows = client.fetch_meals_by_office("B10", "20261116", "20261120")
+        assert code == "INFO-000" and len(rows) == 1
+        assert calls["n"] == 3
+        assert sleeps == [0.5, 1.0]
