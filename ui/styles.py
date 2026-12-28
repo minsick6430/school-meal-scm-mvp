@@ -4675,7 +4675,7 @@ GLOBAL_CSS = f"""
   }}
 
   /* ======================================================================
-   * v2.9.0 Global Year × Month Period Selector (기준 기간)
+   * v2.9.3 Global Year × Month Period Selector (기준 기간) — Exact Midline
    * ====================================================================== */
   .st-key-t3_ym_bar,
   .st-key-t4_ym_bar,
@@ -4683,25 +4683,98 @@ GLOBAL_CSS = f"""
     background: #FFFFFF !important;
     border: 1px solid #E6DFD3 !important;
     border-radius: 12px !important;
-    padding: 0.42rem 0.9rem !important;
+    padding: 8px 16px !important;
     box-shadow: 0 1px 4px rgba(42, 38, 32, 0.04) !important;
-    margin-bottom: 10px !important;
+    margin: 0 0 10px 0 !important;
+    display: flex !important;
+    align-items: center !important;
   }}
   .st-key-t3_ym_bar [data-testid="stHorizontalBlock"],
   .st-key-t4_ym_bar [data-testid="stHorizontalBlock"],
   .st-key-t5_ym_bar [data-testid="stHorizontalBlock"] {{
+    display: flex !important;
     align-items: center !important;
-    gap: 0.45rem !important;
+    gap: 6px !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stHorizontalBlock"] > div,
+  .st-key-t4_ym_bar [data-testid="stHorizontalBlock"] > div,
+  .st-key-t5_ym_bar [data-testid="stHorizontalBlock"] > div,
+  .st-key-t3_ym_bar [data-testid="stColumn"],
+  .st-key-t4_ym_bar [data-testid="stColumn"],
+  .st-key-t5_ym_bar [data-testid="stColumn"] {{
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-self: center !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stVerticalBlock"],
+  .st-key-t4_ym_bar [data-testid="stVerticalBlock"],
+  .st-key-t5_ym_bar [data-testid="stVerticalBlock"],
+  .st-key-t3_ym_bar [data-testid="stElementContainer"],
+  .st-key-t4_ym_bar [data-testid="stElementContainer"],
+  .st-key-t5_ym_bar [data-testid="stElementContainer"],
+  .st-key-t3_ym_bar [data-testid="stMarkdown"],
+  .st-key-t4_ym_bar [data-testid="stMarkdown"],
+  .st-key-t5_ym_bar [data-testid="stMarkdown"],
+  .st-key-t3_ym_bar [data-testid="stMarkdownContainer"],
+  .st-key-t4_ym_bar [data-testid="stMarkdownContainer"],
+  .st-key-t5_ym_bar [data-testid="stMarkdownContainer"] {{
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: 36px !important;
+    gap: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    line-height: 1 !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stMarkdownContainer"] p,
+  .st-key-t4_ym_bar [data-testid="stMarkdownContainer"] p,
+  .st-key-t5_ym_bar [data-testid="stMarkdownContainer"] p {{
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+  }}
+  .st-key-t3_ym_bar [data-testid="stButton"],
+  .st-key-t4_ym_bar [data-testid="stButton"],
+  .st-key-t5_ym_bar [data-testid="stButton"],
+  .st-key-t3_ym_bar [data-testid="stSelectbox"],
+  .st-key-t4_ym_bar [data-testid="stSelectbox"],
+  .st-key-t5_ym_bar [data-testid="stSelectbox"] {{
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    display: flex !important;
+    align-items: center !important;
+    width: 100% !important;
   }}
   .ym-bar-lbl {{
     font-size: 13px !important;
     font-weight: 600 !important;
     color: #6D665B !important;
     white-space: nowrap !important;
-    line-height: 34px !important;
-    height: 34px !important;
+    height: 36px !important;
+    line-height: 1 !important;
     display: flex !important;
     align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
     letter-spacing: -0.01em !important;
   }}
   .st-key-t3_ym_bar [data-testid="stButton"] button,
@@ -4709,6 +4782,7 @@ GLOBAL_CSS = f"""
   .st-key-t5_ym_bar [data-testid="stButton"] button {{
     height: 34px !important;
     min-height: 34px !important;
+    margin: 0 !important;
     padding: 0 14px !important;
     border-radius: 999px !important;
     border: 1px solid #E3DDD2 !important;
@@ -4716,8 +4790,12 @@ GLOBAL_CSS = f"""
     color: #5C564C !important;
     font-size: 13px !important;
     font-weight: 600 !important;
+    line-height: 1 !important;
     white-space: nowrap !important;
     box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }}
   .st-key-t3_ym_bar [data-testid="stButton"] button:hover,
   .st-key-t4_ym_bar [data-testid="stButton"] button:hover,
@@ -4733,59 +4811,78 @@ GLOBAL_CSS = f"""
     color: #FFFFFF !important;
     font-weight: 700 !important;
   }}
+  .st-key-t3_ym_bar [data-testid="stSelectbox"] > div,
+  .st-key-t4_ym_bar [data-testid="stSelectbox"] > div,
+  .st-key-t5_ym_bar [data-testid="stSelectbox"] > div {{
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }}
   .st-key-t3_ym_bar [data-testid="stSelectbox"] > div > div,
   .st-key-t4_ym_bar [data-testid="stSelectbox"] > div > div,
   .st-key-t5_ym_bar [data-testid="stSelectbox"] > div > div {{
     min-height: 34px !important;
     height: 34px !important;
-    display: flex !important;
-    align-items: center !important;
+    margin: 0 !important;
     border-radius: 8px !important;
     border: 1px solid #E3DDD2 !important;
     background: #FAF8F4 !important;
     font-size: 13px !important;
     color: #2D2A26 !important;
+    display: flex !important;
+    align-items: center !important;
   }}
   .ym-status-wrap {{
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    min-height: 30px;
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
   }}
   .ym-status-pill {{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    height: 30px !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    border-radius: 999px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: -0.01em !important;
+    vertical-align: middle !important;
+    box-sizing: border-box !important;
   }}
   .ym-status-pill.complete {{
-    background: #EEF5EF;
-    color: #2C6E49;
-    border: 1px solid #CFE2D2;
+    background: #EEF5EF !important;
+    color: #2C6E49 !important;
+    border: 1px solid #CFE2D2 !important;
   }}
   .ym-status-pill.partial {{
-    background: #FBF4E6;
-    color: #9A6B20;
-    border: 1px solid #EAD6B0;
+    background: #FBF4E6 !important;
+    color: #9A6B20 !important;
+    border: 1px solid #EAD6B0 !important;
   }}
   .ym-status-dot {{
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    display: inline-block;
-    flex-shrink: 0;
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+    display: block !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
   }}
   .ym-status-pill.complete .ym-status-dot {{
-    background: #2C6E49;
+    background: #2C6E49 !important;
   }}
   .ym-status-pill.partial .ym-status-dot {{
-    background: #C7933E;
+    background: #C7933E !important;
   }}
   .ym-period-chip {{
     display: inline-flex;
@@ -4801,14 +4898,7 @@ GLOBAL_CSS = f"""
     vertical-align: middle;
     font-variant-numeric: tabular-nums;
   }}
-  @media (max-width: 900px) {{
-    .ym-status-wrap {{
-      justify-content: flex-start;
-      margin-top: 2px;
-    }}
-  }}
-
-  /* v2.9.2: Crisp non-clipped week prev/next arrows + cohesive 기준 기간 alignment */
+  /* v2.9.2: Crisp non-clipped week prev/next arrows */
   .st-key-t3m_prev button,
   .st-key-t3m_next button {{
     min-width: 32px !important;
@@ -4824,76 +4914,11 @@ GLOBAL_CSS = f"""
     justify-content: center !important;
     margin: 0 auto !important;
   }}
-  .st-key-t3_ym_bar [data-testid="stHorizontalBlock"] > div,
-  .st-key-t4_ym_bar [data-testid="stHorizontalBlock"] > div,
-  .st-key-t5_ym_bar [data-testid="stHorizontalBlock"] > div {{
-    display: flex !important;
-    align-items: center !important;
-  }}
-  .st-key-t3_ym_bar [data-testid="stHorizontalBlock"],
-  .st-key-t4_ym_bar [data-testid="stHorizontalBlock"],
-  .st-key-t5_ym_bar [data-testid="stHorizontalBlock"] {{
-    gap: 6px !important;
-  }}
-  .st-key-t3_ym_bar [data-testid="stElementContainer"],
-  .st-key-t4_ym_bar [data-testid="stElementContainer"],
-  .st-key-t5_ym_bar [data-testid="stElementContainer"],
-  .st-key-t3_ym_bar [data-testid="stMarkdownContainer"],
-  .st-key-t4_ym_bar [data-testid="stMarkdownContainer"],
-  .st-key-t5_ym_bar [data-testid="stMarkdownContainer"],
-  .st-key-t3_ym_bar [data-testid="stMarkdownContainer"] p,
-  .st-key-t4_ym_bar [data-testid="stMarkdownContainer"] p,
-  .st-key-t5_ym_bar [data-testid="stMarkdownContainer"] p,
-  .st-key-t3_ym_bar [data-testid="stButton"],
-  .st-key-t4_ym_bar [data-testid="stButton"],
-  .st-key-t5_ym_bar [data-testid="stButton"],
-  .st-key-t3_ym_bar [data-testid="stSelectbox"],
-  .st-key-t4_ym_bar [data-testid="stSelectbox"],
-  .st-key-t5_ym_bar [data-testid="stSelectbox"] {{
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    display: flex !important;
-    align-items: center !important;
-    line-height: 1 !important;
-  }}
-  .st-key-t3_ym_bar [data-testid="stHorizontalBlock"] > div,
-  .st-key-t4_ym_bar [data-testid="stHorizontalBlock"] > div,
-  .st-key-t5_ym_bar [data-testid="stHorizontalBlock"] > div {{
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: center !important;
-    align-self: center !important;
-    margin: 0 !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    min-height: 34px !important;
-  }}
-  .st-key-t3_ym_bar [data-testid="stVerticalBlock"],
-  .st-key-t4_ym_bar [data-testid="stVerticalBlock"],
-  .st-key-t5_ym_bar [data-testid="stVerticalBlock"] {{
-    gap: 0 !important;
-    justify-content: center !important;
-  }}
-  .ym-status-wrap {{
-    min-height: 34px !important;
-    height: 34px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    display: flex !important;
-    justify-content: flex-end !important;
-    align-items: center !important;
-    width: 100% !important;
-  }}
-  .ym-status-pill {{
-    height: 30px !important;
-    margin: 0 !important;
-    padding: 0 12px !important;
-    line-height: 30px !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    vertical-align: middle !important;
+  @media (max-width: 900px) {{
+    .ym-status-wrap {{
+      justify-content: flex-start !important;
+      margin-top: 2px !important;
+    }}
   }}
 
 </style>
