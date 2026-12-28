@@ -4173,5 +4173,45 @@ GLOBAL_CSS = f"""
     display: block;
   }}
 
+
+  /* =========================================================================
+     v2.6.7 Tab 4 Top Row — Single Native CSS Grid (100% Pixel-Equal Height)
+     ========================================================================= */
+  .t4m-top-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+    margin-bottom: 12px;
+  }}
+  @media (max-width: 1024px) {{
+    .t4m-top-grid {{
+      grid-template-columns: 1fr;
+    }}
+  }}
+  .t4m-top-grid > .t4m-card {{
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    margin-bottom: 0 !important;
+    box-sizing: border-box;
+  }}
+  .t4m-top-grid .t4m-legend-row {{
+    gap: 5px 10px;
+    margin-bottom: 8px;
+  }}
+  .t4m-top-grid .t4m-reg-chart {{
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-top: 18px;
+    padding-bottom: 2px;
+    min-height: 0;
+  }}
+  .t4m-top-grid .t4m-reg-row {{
+    margin-bottom: 0;
+  }}
+
 </style>
 """

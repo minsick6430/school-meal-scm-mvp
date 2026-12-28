@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.6</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.6.7</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -3853,8 +3853,8 @@ def _build_layera_mini_boxes_html(bundle: dict[str, Any]) -> str:
           </div>"""
 
 
-def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
-    """Tab 4 Top-Left card: Layer A · 학교급별 2025 정제 결산."""
+def _build_t4_settlement_card_html(bundle: dict[str, Any]) -> str:
+    """Build HTML for Tab 4 Top-Left card: Layer A · 학교급별 2025 정제 결산."""
     tot_schools = int(bundle.get("total_schools") or 0)
     tot_th = int(bundle.get("total_thousand") or 0)
     edu_th = int(bundle.get("edu_thousand") or 0)
@@ -3915,8 +3915,7 @@ def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
         """
     )
 
-    render_html(
-        f"""
+    return f"""
         <div class="t4m-card">
           <div class="t4m-card-head">
             <div>
@@ -3945,14 +3944,18 @@ def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
           {_build_layera_mini_boxes_html(bundle)}
         </div>
         """
-    )
 
 
-def render_t4_regional_budget_chart(
+def render_t4_settlement_card(bundle: dict[str, Any]) -> None:
+    """Tab 4 Top-Left card (backward-compatible standalone renderer)."""
+    render_html(_build_t4_settlement_card_html(bundle))
+
+
+def _build_t4_regional_budget_chart_html(
     reg_rows: list[dict[str, Any]],
     national_avg_krw: int,
-) -> None:
-    """Tab 4 Top-Right card: 17개 시도별 학생 1인당 연간 급식 예산 (stacked bar + dashed avg line)."""
+) -> str:
+    """Build HTML for Tab 4 Top-Right card: 17개 시도별 학생 1인당 연간 급식 예산."""
     rows = list(reg_rows or [])
     has_other = any(int(r.get("other_per_student_krw") or 0) > 0 for r in rows)
 
@@ -3965,8 +3968,7 @@ def render_t4_regional_budget_chart(
         legend_pills.append('<span class="t4m-leg-pill"><i class="t4m-leg-dot" style="background:#C8C2B6;"></i>기타</span>')
 
     if not rows:
-        render_html(
-            f"""
+        return """
             <div class="t4m-card">
               <div class="t4m-card-head">
                 <div>
@@ -3977,8 +3979,6 @@ def render_t4_regional_budget_chart(
               <div class="t3m-empty">시도별 예산 집계 데이터가 없습니다.</div>
             </div>
             """
-        )
-        return
 
     max_val = max(
         [int(r.get("total_per_student_krw") or 0) for r in rows] + [int(national_avg_krw or 0), 1]
@@ -4030,8 +4030,7 @@ def render_t4_regional_budget_chart(
             f'</div>'
         )
 
-    render_html(
-        f"""
+    return f"""
         <div class="t4m-card">
           <div class="t4m-card-head">
             <div>
@@ -4047,7 +4046,25 @@ def render_t4_regional_budget_chart(
           </div>
         </div>
         """
-    )
+
+
+def render_t4_regional_budget_chart(
+    reg_rows: list[dict[str, Any]],
+    national_avg_krw: int,
+) -> None:
+    """Tab 4 Top-Right card (backward-compatible standalone renderer)."""
+    render_html(_build_t4_regional_budget_chart_html(reg_rows, national_avg_krw))
+
+
+def render_t4_top_row_grid(
+    bundle: dict[str, Any],
+    reg_rows: list[dict[str, Any]],
+    national_avg_krw: int,
+) -> None:
+    """v2.6.7 Tab 4 Top Row: single native CSS Grid guarantees 100% pixel-equal card heights."""
+    left_html = _build_t4_settlement_card_html(bundle)
+    right_html = _build_t4_regional_budget_chart_html(reg_rows, national_avg_krw)
+    render_html(f'<div class="t4m-top-grid">{left_html}{right_html}</div>')
 
 
 def render_t4_origin_kpis_and_bar(summary: dict[str, Any]) -> None:
