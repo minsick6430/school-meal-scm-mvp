@@ -143,14 +143,15 @@ def _coerce_table(df: pd.DataFrame, schema: pa.Schema) -> pa.Table:
     for field in schema:
         s = df[field.name]
         if pa.types.is_int64(field.type):
-            num = pd.to_numeric(s, errors="coerce").astype("Int64")
-            arrays.append(pa.array(num.tolist(), type=pa.int64()))
+            num = pd.to_numeric(s, errors="coerce")
+            vals = [None if pd.isna(v) else int(v) for v in num]
+            arrays.append(pa.array(vals, type=pa.int64()))
         elif pa.types.is_float64(field.type):
             num = pd.to_numeric(s, errors="coerce")
-            vals = [None if pd.isna(v) else float(v) for v in num.tolist()]
+            vals = [None if pd.isna(v) else float(v) for v in num]
             arrays.append(pa.array(vals, type=pa.float64()))
         else:
-            vals = [None if (v is None or (isinstance(v, float) and pd.isna(v))) else str(v) for v in s.tolist()]
+            vals = [None if (v is None or pd.isna(v)) else str(v) for v in s]
             arrays.append(pa.array(vals, type=pa.string()))
     return pa.Table.from_arrays(arrays, schema=schema)
 

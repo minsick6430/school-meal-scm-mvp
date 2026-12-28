@@ -134,3 +134,55 @@ def test_export_db_to_parquet_nondestructive_and_list_months(tmp_path: Path):
     if res["months"]:
         m_from_manifest = list_available_months(db_path=str(tmp_db), data_dir=empty_data_dir)
         assert m_from_manifest == res["months"]
+
+
+def test_nullable_pd_na_coercion_regression(tmp_path: Path):
+    """Regression test for v2.8.1: pd.NA / None / NaN in Int64Dtype, float, and string columns."""
+    import pandas as pd
+
+    data_dir = tmp_path / "na_data"
+    sched_df = pd.DataFrame(
+        {
+            "neis_code": ["7530123", "7530124"],
+            "atpt_code": ["J10", pd.NA],
+            "aa_ymd": ["20251220", "20251221"],
+            "api_result_code": ["INFO-200", "INFO-000"],
+            "is_normal_school_day": pd.Series([0, 1], dtype="Int64"),
+            "raw_row_count": pd.Series([0, pd.NA], dtype="Int64"),
+            "event_names_json": ["[]", None],
+            "sbtr_types_json": ["[]", "[]"],
+            "grade_flags_json": ["{}", "{}"],
+            "meal_rule_summary": [None, pd.NA],
+            "breakfast_served": pd.Series([pd.NA, 0], dtype="Int64"),
+            "lunch_served": pd.Series([pd.NA, 1], dtype="Int64"),
+            "dinner_served": pd.Series([None, pd.NA], dtype="Int64"),
+            "load_dtm": ["2025-12-20 00:00:00", "2025-12-21 00:00:00"],
+        }
+    )
+    assert upsert_schedules_month("2025-12", sched_df, data_dir=data_dir) == 2
+    out_s = read_schedules_month("2025-12", data_dir=data_dir)
+    assert len(out_s) == 2
+    assert pd.isna(out_s.loc[out_s["neis_code"] == "7530123", "breakfast_served"].iloc[0])
+
+    meal_df = pd.DataFrame(
+        {
+            "neis_code": ["7530123"],
+            "atpt_code": ["J10"],
+            "meal_date": ["20251220"],
+            "meal_code": ["2"],
+            "mlsv_fgr": pd.Series([pd.NA], dtype="Int64"),
+            "menu_raw": ["밥"],
+            "menu_clean": ["밥"],
+            "potato_signal": ["none"],
+            "orplc_raw": [pd.NA],
+            "orplc_clean": [None],
+            "orplc_quality_flag": ["detailed"],
+            "cal_kcal": [float("nan")],
+            "load_dtm": ["2025-12-20 00:00:00"],
+        }
+    )
+    assert upsert_meals_month("2025-12", meal_df, data_dir=data_dir) == 1
+    out_m = read_meals_month("2025-12", data_dir=data_dir)
+    assert len(out_m) == 1
+    assert pd.isna(out_m.iloc[0]["mlsv_fgr"])
+    assert pd.isna(out_m.iloc[0]["cal_kcal"])
