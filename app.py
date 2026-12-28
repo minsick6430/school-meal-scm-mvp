@@ -824,7 +824,7 @@ with tab3:
 
             with fc_right:
                 rc_prev, rc_lbl, rc_next, rc_wk, rc_mo, rc_xl = st.columns(
-                    [0.42, 2.15, 0.42, 0.72, 0.72, 1.38], gap="small"
+                    [0.65, 2.05, 0.65, 0.75, 0.75, 1.30], gap="small"
                 )
                 with rc_prev:
                     st.button(
