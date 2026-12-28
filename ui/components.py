@@ -449,7 +449,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.9.0</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.9.2</strong></div></div>')
 
 def render_period_selector_bar(
     period_meta: dict[str, Any],
@@ -525,7 +525,10 @@ def render_period_selector_bar(
         # Compute dynamic column weights: label + year pills + month dropdown + flexible spacer + status pill
         n_yrs = max(1, len(years))
         col_weights = [0.68] + [0.64] * n_yrs + [0.85, 1.8, 2.5]
-        cols = st.columns(col_weights, gap="small")
+        try:
+            cols = st.columns(col_weights, gap="small", vertical_alignment="center")
+        except TypeError:
+            cols = st.columns(col_weights, gap="small")
         with cols[0]:
             render_html('<div class="ym-bar-lbl">기준 기간</div>')
         for idx, yr in enumerate(years):
@@ -3685,7 +3688,7 @@ def render_t3_v251_region_rows(
 
         if synced > 0:
             pill = '<span class="t3m-st-pill t3m-st-ok">● 수집 완료</span>'
-            sched_txt = f"정상 {nd} / 휴업 {od}"
+            sched_txt = f"정상 {nd:,} / 휴업 {od:,}"
         else:
             pill = '<span class="t3m-st-pill t3m-st-wait">● 수집 대기</span>'
             sched_txt = "-"
@@ -3774,7 +3777,7 @@ def render_t3_v251_calendar_panel(bundle: dict[str, Any], period_mode: str = "we
                 elif st == "weekend":
                     tds.append(
                         '<td class="t3m-cal-cell t3m-c-wk">'
-                        '<div class="t3m-c-txt t3m-c-muted">주말 미운영</div>'
+                        '<div class="t3m-c-txt t3m-c-muted">주말 휴무</div>'
                         '</td>'
                     )
                 else:

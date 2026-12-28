@@ -2182,7 +2182,7 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.0</strong>", "<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
 
 
@@ -2235,7 +2235,7 @@ def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
     assert ("tint-amber" in styles and "#FBF6EE" in styles) or ("border-left: 4px solid #D19A44" in styles)
     assert ("tint-sage" in styles and "#F2F7F3" in styles) or ("border-left: 4px solid #7FA185" in styles)
     assert "on_click=_t5_toggle_guardrail" in app_txt
-    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.1</strong>", "<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
 
 
 def test_v272_tab5_fixes():
@@ -2277,7 +2277,7 @@ def test_v272_tab5_fixes():
 
     # 5. Footer version bumped to v2.7.2
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.2</strong>", "<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
 
 
 def test_v273_tab5_drilldown_parity(tmp_path):
@@ -2314,7 +2314,7 @@ def test_v273_tab5_drilldown_parity(tmp_path):
     assert counts["region_patched_count"] >= 2
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.3</strong>", "<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
     assert "ETL 집계" in comps
 
 
@@ -2336,7 +2336,7 @@ def test_v274_tab5_visual():
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
     assert 'stroke="#ECE7DE"' in comps
-    assert any(v in comps for v in ("<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.4</strong>", "<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
 
 
 def test_v275_tab5_overlay_and_region_flag(tmp_path):
@@ -2364,7 +2364,7 @@ def test_v275_tab5_overlay_and_region_flag(tmp_path):
     assert "on_click=_t5_close_drilldown" in app_txt
 
     comps = Path("ui/components.py").read_text(encoding="utf-8")
-    assert any(v in comps for v in ("<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.5</strong>", "<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
 
     # Verify idempotent column addition + exact query parity when region_patched_flag = 1
     db = tmp_path / "rp_flag.db"
@@ -2397,7 +2397,7 @@ def test_v276_tab3_overflow_and_formatting():
     assert '<div class="t3m-c-sub">정상</div>' in comps
     assert "{cnt}교 정상" not in comps
     assert "(DISTINCT {len(events):,}건)" in comps
-    assert any(v in comps for v in ("<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>"))
+    assert any(v in comps for v in ("<strong>v2.7.6</strong>", "<strong>v2.8.0</strong>", "<strong>v2.9.0</strong>", "<strong>v2.9.1</strong>", "<strong>v2.9.2</strong>"))
 
     styles = Path("ui/styles.py").read_text(encoding="utf-8")
     assert "table-layout: fixed;" in styles
