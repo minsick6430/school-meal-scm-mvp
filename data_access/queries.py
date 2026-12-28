@@ -2670,16 +2670,44 @@ def _fmt_ymd_range_short(s: str, e: str) -> str:
     return f"{s_c}~{e_c}"
 
 
-def _summarize_audit_details(details_json: str | None) -> str:
-    """Extract a concise, readable real-data summary string from etl_audit_log.details_json."""
+def _summarize_audit_details(
+    details_json: str | None,
+    pipeline_name: str | None = None,
+    records_written: int | None = None,
+    status: str | None = None,
+) -> str:
+    """Extract a concise, readable real-data summary string from etl_audit_log.details_json.
+
+    Never returns raw JSON braces ({ or }) for display text; full raw JSON stays in title tooltip.
+    """
+    pipe = str(pipeline_name or "").strip().lower()
+    st = str(status or "").strip().upper()
     if not details_json:
+        if pipe == "build_school_bridge" and records_written is not None:
+            return f"학교알리미 브리지 생성 · {int(records_written):,}교 매칭"
         return "-"
     try:
         d = json.loads(details_json)
     except Exception:
-        return str(details_json)[:48]
+        cleaned = str(details_json).replace("{", "").replace("}", "").strip()
+        return cleaned[:48] if cleaned else "-"
     if not isinstance(d, dict):
-        return str(details_json)[:48]
+        cleaned = str(d).replace("{", "").replace("}", "").strip()
+        return cleaned[:48] if cleaned else "-"
+
+    # Dedicated clean formatter for build_school_bridge
+    if pipe == "build_school_bridge" or "db_schools_total" in d or "matched_total" in d:
+        if st == "RATE_LIMITED" or str(d.get("status") or "").upper() == "RATE_LIMITED":
+            return "학교알리미 브리지 중단 · API 한도 초과"
+        matched = d.get("matched_total")
+        if matched is None:
+            matched = records_written
+        if matched is not None:
+            return f"학교알리미 브리지 생성 · {int(matched):,}교 매칭"
+        if d.get("offices_fetched_count"):
+            return f"학교알리미 브리지 생성 · {int(d['offices_fetched_count'])}개 시도"
+        return "학교알리미 브리지 생성"
+
     parts: list[str] = []
     if d.get("office"):
         parts.append(str(d["office"]).strip())
@@ -2701,7 +2729,21 @@ def _summarize_audit_details(details_json: str | None) -> str:
         parts.append(f"코드 {d['sd_schul_code']}")
     elif d.get("mode"):
         parts.append(str(d["mode"]))
-    return " · ".join(parts) if parts else str(details_json)[:48]
+    if parts:
+        return " · ".join(parts).replace("{", "").replace("}", "")
+
+    # Safe non-JSON fallback for any other pipeline
+    d_st = str(d.get("status") or st or "").upper()
+    if d.get("error"):
+        err_txt = str(d["error"]).replace("{", "").replace("}", "").strip()
+        return f"오류 · {err_txt[:36]}" if err_txt else "오류 발생"
+    if records_written is not None and int(records_written) > 0:
+        return f"적재 완료 · {int(records_written):,}건"
+    if d_st == "SUCCESS":
+        return "정상 실행 완료"
+    if d_st:
+        return f"실행 상태 · {d_st}"
+    return "실행 완료"
 
 
 @_cache_by_db_mtime(ttl=300)
@@ -2790,7 +2832,12 @@ def get_t5_quality_bundle(db_path: str | None = None) -> dict[str, Any]:
                 "records_read": int(r["records_read"] or 0),
                 "records_written": int(r["records_written"] or 0),
                 "warnings_count": int(r["warnings_count"] or 0),
-                "summary": _summarize_audit_details(r["details_json"]),
+                "summary": _summarize_audit_details(
+                    r["details_json"],
+                    pipeline_name=r["pipeline_name"],
+                    records_written=r["records_written"],
+                    status=r["status"],
+                ),
                 "summary_full": str(r["details_json"] or "")[:300],
             }
             for r in audit_rows_raw

@@ -4370,7 +4370,9 @@ GLOBAL_CSS = f"""
   .t5m-guard-foot {{
     font-size: 13px !important;
     color: #6B655B;
-    margin: 4px 0 14px 2px;
+    margin: 14px 0 18px 2px !important;
+    padding: 2px 0 !important;
+    line-height: 1.5 !important;
   }}
 
   /* Drilldown card */
@@ -4407,7 +4409,7 @@ GLOBAL_CSS = f"""
   /* Bottom row — single native CSS Grid (pixel-equal card heights) */
   .t5m-bottom-grid {{
     display: grid;
-    grid-template-columns: 1.45fr 1fr;
+    grid-template-columns: 1.32fr 1fr;
     gap: 16px;
     align-items: stretch;
     margin-top: 4px;
@@ -4501,7 +4503,7 @@ GLOBAL_CSS = f"""
   .t5m-pill-ok {{ background: #2C6E49; color: #FFFFFF; }}
   .t5m-pill-warn {{ background: #C7933E; color: #FFFFFF; }}
   .t5m-pill-err {{ background: #C2594B; color: #FFFFFF; }}
-  .t5m-pill-grp {{ background: #F4EFE6; color: #4E4A42; border: 1px solid #E2DBD0; font-weight: 600; }}
+  .t5m-pill-grp {{ background: #F4EFE6; color: #4E4A42; border: 1px solid #E2DBD0; font-weight: 600; white-space: nowrap; padding: 2px 7px; }}
 
 
   /* =========================================================================
@@ -4536,60 +4538,66 @@ GLOBAL_CSS = f"""
     transform: translate(-50%, -50%);
     box-shadow: 0 1px 2px rgba(45, 42, 38, 0.2);
   }}
-  /* Flush card + footer trigger button (zero gap) */
+  /* v2.7.2 Normal-flow pastel guardrail card + clean detached button (zero overlap) */
   [class*="st-key-t5_gwrap_"] {{
-    gap: 0 !important;
-    margin-bottom: 10px !important;
-    border-radius: 12px !important;
-    overflow: hidden !important;
-    border: 1px solid #E5DFD3 !important;
-    background: #FFFFFF !important;
-    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04) !important;
+    gap: 5px !important;
+    margin-bottom: 12px !important;
+    background: transparent !important;
+    border: none !important;
+    overflow: visible !important;
   }}
-  [class*="st-key-t5_gwrap_"] > div,
-  [class*="st-key-t5_gwrap_"] [data-testid="stVerticalBlock"],
-  [class*="st-key-t5_gwrap_"] [data-testid="stElementContainer"] {{
-    gap: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
+  [class*="st-key-t5_gwrap_"] [data-testid="stVerticalBlock"] {{
+    gap: 5px !important;
   }}
   [class*="st-key-t5_gwrap_"] .t5m-guard-card {{
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    margin-bottom: 0 !important;
-    padding: 13px 15px 10px 15px !important;
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: 1px solid #E5DFD3 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(45, 42, 38, 0.04) !important;
+    margin: 0 !important;
+    padding: 14px 16px 14px 16px !important;
   }}
-  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-red {{ background: #FDF4F2 !important; }}
-  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-amber {{ background: #FBF6EE !important; }}
-  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-sage {{ background: #F2F7F3 !important; }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-red {{
+    background: #FDF4F2 !important;
+    border-color: #ECCBC3 !important;
+  }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-amber {{
+    background: #FBF6EE !important;
+    border-color: #E9D9BE !important;
+  }}
+  [class*="st-key-t5_gwrap_"] .t5m-guard-card.tint-sage {{
+    background: #F2F7F3 !important;
+    border-color: #CDE0D2 !important;
+  }}
   [class*="st-key-t5_gwrap_"] .t5m-guard-card.active {{
     box-shadow: 0 0 0 1.5px #2C6E49 inset !important;
+    border-color: #2C6E49 !important;
   }}
-  .st-key-t5_gwrap_G1, .st-key-t5_gwrap_UNMATCHED {{ border-color: #ECCBC3 !important; }}
-  .st-key-t5_gwrap_G2, .st-key-t5_gwrap_G4 {{ border-color: #E9D9BE !important; }}
-  .st-key-t5_gwrap_G3, .st-key-t5_gwrap_REGION_PATCHED {{ border-color: #CDE0D2 !important; }}
   [class*="st-key-t5_gwrap_"] button {{
-    border: none !important;
-    border-top: 1px solid #EAE4D8 !important;
-    border-radius: 0 !important;
+    margin: 0 !important;
+    border: 1px solid #DFD8CA !important;
+    border-radius: 10px !important;
     background: #FFFFFF !important;
     color: #5C564C !important;
     font-size: 13px !important;
     font-weight: 600 !important;
-    padding: 6px 12px !important;
-    min-height: 32px !important;
-    height: 32px !important;
-    box-shadow: none !important;
+    padding: 7px 12px !important;
+    min-height: 36px !important;
+    height: auto !important;
+    line-height: 1.3 !important;
+    box-shadow: 0 1px 1px rgba(45, 42, 38, 0.03) !important;
   }}
   [class*="st-key-t5_gwrap_"] button:hover {{
     background: #F4EFE6 !important;
     color: #2D2A26 !important;
+    border-color: #CFC6B6 !important;
   }}
   [class*="st-key-t5_gwrap_"] button[kind="primary"] {{
     background: #2C6E49 !important;
     color: #FFFFFF !important;
-    border-top-color: #2C6E49 !important;
+    border-color: #2C6E49 !important;
   }}
 
 </style>

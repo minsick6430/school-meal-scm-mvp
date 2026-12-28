@@ -444,7 +444,7 @@ def render_school_detail_card(detail: dict[str, Any]) -> None:
 
 def render_footer_strip(items: Sequence[str]) -> None:
     joined = " &nbsp;·&nbsp; ".join(items)
-    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.1</strong></div></div>')
+    render_html(f'<div class="scm-footer"><div>{joined}</div><div><strong>v2.7.2</strong></div></div>')
 
 def level_badge(level_code: Any) -> str:
     """Color-coded school level badge (초/중/고/코드 25)."""
@@ -4435,6 +4435,20 @@ def render_t5_drilldown_table(page_data: dict[str, Any], title_label: str) -> No
     )
 
 
+def _format_vendor_group_pill(raw_group: str | None) -> str:
+    """Format vendor group pill cleanly without dangling '(' or mid-word truncation."""
+    s = str(raw_group or "-").strip()
+    if not s:
+        return "-"
+    # Strip trailing unclosed opening parenthesis and stray separators from upstream 6-char truncation
+    while s.endswith("(") or s.endswith("/") or s.endswith("·") or s.endswith(","):
+        s = s[:-1].strip()
+    if len(s) > 10:
+        cut = s[:9].rstrip(" (/·,-")
+        s = f"{cut}…"
+    return s or "-"
+
+
 def render_t5_bottom_grid(bundle: dict[str, Any]) -> None:
     """Tab 5 Bottom Row: single native CSS Grid for pixel-equal bottom edges (real DB columns only)."""
     audits = bundle.get("audit_logs") or []
@@ -4476,14 +4490,16 @@ def render_t5_bottom_grid(bundle: dict[str, Any]) -> None:
     for v in vendors[:12]:
         raw_nm = html.escape(str(v.get("raw_name") or "-"))
         can_nm = html.escape(str(v.get("canonical_name") or "-"))
-        grp = html.escape(str(v.get("business_group") or "-"))
+        grp_raw = str(v.get("business_group") or "-")
+        grp_disp = html.escape(_format_vendor_group_pill(grp_raw))
+        grp_tip = html.escape(grp_raw)
         note = html.escape(str(v.get("notes") or "-"))
         vendor_trs.append(
             f"""
             <tr>
               <td class="t5m-ellipsis" title="{raw_nm}">{raw_nm}</td>
-              <td>→ <strong>{can_nm}</strong></td>
-              <td class="c"><span class="t5m-pill t5m-pill-grp">{grp}</span></td>
+              <td style="white-space:nowrap;">→ <strong>{can_nm}</strong></td>
+              <td class="c"><span class="t5m-pill t5m-pill-grp" title="{grp_tip}">{grp_disp}</span></td>
               <td class="t5m-ellipsis" title="{note}">{note}</td>
             </tr>
             """

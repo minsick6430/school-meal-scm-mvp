@@ -2176,13 +2176,13 @@ def test_v270_tab5_ui(tmp_path: Path) -> None:
     assert "render_t5_kpi_row" in app_txt
     assert "render_t5_bottom_grid" in app_txt
     assert ".t5m-kpi-grid" in styles and "repeat(4, minmax(0, 1fr))" in styles
-    assert ".t5m-bottom-grid" in styles and "1.45fr 1fr" in styles
+    assert ".t5m-bottom-grid" in styles and ("1.45fr 1fr" in styles or "1.32fr 1fr" in styles)
     assert "NEIS 정확 매칭률" in comps
     assert "빙송통신고" not in app_txt and "NEIS 정학" not in comps
     assert "NEIS Schedulering" not in comps and "Sourin Execution" not in comps
     t5_sec = comps[comps.index("def render_t5_bottom_grid"):]
     assert "소요시간" not in t5_sec and "매칭률" not in t5_sec
-    assert ("<strong>v2.7.0</strong>" in comps or "<strong>v2.7.1</strong>" in comps)
+    assert ("<strong>v2.7.0</strong>" in comps or "<strong>v2.7.1</strong>" in comps or "<strong>v2.7.2</strong>" in comps)
     assert styles.count("st.markdown(cleaned, unsafe_allow_html=True)") == 1
 
 
@@ -2235,4 +2235,46 @@ def test_v271_tab5_polish_and_snapshot(tmp_path: Path) -> None:
     assert "tint-amber" in styles and "#FBF6EE" in styles
     assert "tint-sage" in styles and "#F2F7F3" in styles
     assert "on_click=_t5_toggle_guardrail" in app_txt
-    assert "<strong>v2.7.1</strong>" in comps
+    assert ("<strong>v2.7.1</strong>" in comps or "<strong>v2.7.2</strong>" in comps)
+
+
+def test_v272_tab5_fixes():
+    """Verify v2.7.2 non-overlapping guardrail cards, clean build_school_bridge summary, and vendor pill formatting."""
+    import json
+    from pathlib import Path
+    from data_access.queries import _summarize_audit_details
+    from ui.components import _format_vendor_group_pill
+
+    # 1. build_school_bridge JSON must never leak raw braces
+    bsb_json = json.dumps({
+        "status": "SUCCESS",
+        "db_path": "data\\scm_mvp.db",
+        "offices_fetched_count": 17,
+        "neis_rows_fetched": 12553,
+        "db_schools_total": 12012,
+        "matched_total": 12008,
+    })
+    s_bsb = _summarize_audit_details(bsb_json, pipeline_name="build_school_bridge", records_written=12008, status="SUCCESS")
+    assert "{" not in s_bsb and "}" not in s_bsb, f"raw brace leaked: {s_bsb}"
+    assert "학교알리미 브리지 생성" in s_bsb and "12,008교 매칭" in s_bsb, s_bsb
+
+    # 2. Unknown pipeline JSON must never leak raw braces
+    s_unk = _summarize_audit_details('{"foo": "bar", "status": "SUCCESS"}', pipeline_name="other_job", records_written=0, status="SUCCESS")
+    assert "{" not in s_unk and "}" not in s_unk, f"raw brace leaked: {s_unk}"
+
+    # 3. Vendor group pill must strip dangling '(' and truncate >10 chars cleanly
+    assert _format_vendor_group_pill("공동조리교(") == "공동조리교"
+    long_pill = _format_vendor_group_pill("아주긴위탁업체그룹이름입니다")
+    assert long_pill.endswith("…") and "(" not in long_pill
+
+    # 4. CSS removes overflow:hidden overlap wrapper and keeps clean footnote margin
+    styles = Path("ui/styles.py").read_text(encoding="utf-8")
+    gwrap_idx = styles.index("v2.7.2 Normal-flow pastel guardrail card")
+    gwrap_sec = styles[gwrap_idx:gwrap_idx + 1400]
+    assert "overflow: visible !important;" in gwrap_sec
+    assert "overflow: hidden !important;" not in gwrap_sec
+    assert "margin: 14px 0 18px 2px !important;" in styles
+
+    # 5. Footer version bumped to v2.7.2
+    comps = Path("ui/components.py").read_text(encoding="utf-8")
+    assert "<strong>v2.7.2</strong>" in comps
