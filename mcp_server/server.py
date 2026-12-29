@@ -1,4 +1,4 @@
-"""FastMCP entrypoint for school-meal-scm-mvp Group A + B (strictly 5 read-only tools).
+"""FastMCP entrypoint for school-meal-scm-mvp Group A + B + C (strictly 7 read-only tools).
 
 Supports dual transport via ``MCP_TRANSPORT``:
   - ``stdio`` (default): preserves 100% existing local stdio behavior.
@@ -18,6 +18,11 @@ from typing import Any, Callable
 from urllib.parse import parse_qs
 
 from .clients.data_go_kr import DataGoKrClient, mask_secret
+from .group_c import (
+    GROUP_C_DEFAULT_MAX_ITEMS,
+    get_daily_scm_risk as _get_daily_scm_risk,
+    get_ingredient_price_alerts as _get_ingredient_price_alerts,
+)
 from .loader import DataStoreLoader
 from .tools import (
     DEFAULT_BID_DAYS,
@@ -31,7 +36,7 @@ from .tools import (
 )
 
 SERVER_NAME = "school-meal-scm-mcp"
-SERVER_VERSION = "3.3.0"
+SERVER_VERSION = "3.4.0"
 SUPPORTED_TRANSPORTS: tuple[str, ...] = ("stdio", "streamable-http")
 
 REGISTERED_TOOL_NAMES: tuple[str, ...] = (
@@ -40,6 +45,8 @@ REGISTERED_TOOL_NAMES: tuple[str, ...] = (
     "get_collection_and_quality_status",
     "check_business_status",
     "search_meal_bids",
+    "get_daily_scm_risk",
+    "get_ingredient_price_alerts",
 )
 
 
@@ -138,6 +145,29 @@ def search_meal_bids(
         region=region,
         max_rows=max_rows,
         client=DataGoKrClient(),
+    )
+
+
+@_register_readonly
+def get_daily_scm_risk(
+    office_code: str = "B10",
+    date: str | None = None,
+) -> dict[str, Any]:
+    """교육청 권역별 일일 기상 배송 지연 + 식자재 도매가 급등 종합 리스크 요약 조회 (공공데이터포털 data.go.kr, 읽기 전용)."""
+    return _get_daily_scm_risk(office_code=office_code, date=date)
+
+
+@_register_readonly
+def get_ingredient_price_alerts(
+    office_code: str = "B10",
+    date: str | None = None,
+    max_items: int = GROUP_C_DEFAULT_MAX_ITEMS,
+) -> dict[str, Any]:
+    """대표 품종 고정 단가(KRW/kg), 1주·1개월 등락률, 경보 등급 기반 주요 식자재 도매가 급등 경보 조회 (공공데이터포털 data.go.kr 15156057, 읽기 전용)."""
+    return _get_ingredient_price_alerts(
+        office_code=office_code,
+        date=date,
+        max_items=max_items,
     )
 
 

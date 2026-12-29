@@ -1,0 +1,8 @@
+{
+  "upstream_repo": "minsick6430/SCM-RISK-RADAR",
+  "pinned_commit": "6328a60",
+  "source_path": "src/scm_risk_radar",
+  "vendored_path": "mcp_server/vendor/scm_risk_radar",
+  "vendored_at": "2026-12-29",
+  "notes": "Verified live_api ok (pytest 70/70) against KMA 15084084 and aT 15156057 (B552845/perDay/price)."
+}

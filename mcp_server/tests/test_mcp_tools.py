@@ -319,10 +319,11 @@ def test_get_collection_and_quality_status(tmp_path: Path) -> None:
     assert len(res["etl_audit_log_recent"]) == 1
 
 
-def test_server_registers_strictly_five_readonly_tools() -> None:
+def test_server_registers_strictly_seven_readonly_tools() -> None:
     registered = list_registered_tool_names()
     assert sorted(REGISTERED_TOOL_NAMES) == registered
-    assert len(registered) == 5
+    assert len(registered) == 7
+    assert {"get_daily_scm_risk", "get_ingredient_price_alerts"}.issubset(set(registered))
     forbidden = ("write", "delete", "remove", "drop", "exec", "run_sql", "update", "insert")
     for name in registered:
         assert not any(tok in name.lower() for tok in forbidden), f"Unexpected mutable tool: {name}"
