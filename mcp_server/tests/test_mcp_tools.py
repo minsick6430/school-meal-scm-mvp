@@ -598,3 +598,156 @@ def test_search_meal_bids_nkoneps_response_error_http_200() -> None:
     assert "basis_year" in res
     assert "data_caveats" in res
     assert res["truncated"] is False
+
+
+def _run_asgi_request(
+    app,
+    *,
+    method: str = "GET",
+    path: str = "/health",
+    headers: list[tuple[bytes, bytes]] | None = None,
+    query_string: bytes = b"",
+) -> tuple[int, dict]:
+    import asyncio
+
+    messages: list[dict] = []
+
+    async def _receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def _send(msg: dict):
+        messages.append(msg)
+
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": method,
+        "path": path,
+        "raw_path": path.encode("ascii"),
+        "query_string": query_string,
+        "headers": headers or [],
+    }
+    asyncio.run(app(scope, _receive, _send))
+    start = next(m for m in messages if m["type"] == "http.response.start")
+    body = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
+    return int(start["status"]), json.loads(body.decode("utf-8"))
+
+
+def test_http_health_unauthenticated_and_auth_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp_server.server import (
+        SERVER_VERSION,
+        build_http_app,
+        ensure_http_auth_config,
+        resolve_transport,
+    )
+
+    monkeypatch.delenv("MCP_TRANSPORT", raising=False)
+    assert resolve_transport() == "stdio"
+    assert resolve_transport("streamable-http") == "streamable-http"
+
+    with pytest.raises(ValueError):
+        resolve_transport("invalid-mode")
+
+    # Fail-closed when MCP_AUTH_TOKEN is missing
+    monkeypatch.delenv("MCP_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("MCP_ALLOW_UNAUTHENTICATED", raising=False)
+    with pytest.raises(RuntimeError):
+        ensure_http_auth_config(None, allow_unauthenticated=False)
+    with pytest.raises(RuntimeError):
+        build_http_app(mcp_app=lambda *a, **kw: None)
+
+    async def dummy_mcp(scope, receive, send):
+        body = json.dumps({"ok": True}).encode("utf-8")
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode("ascii"))],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+    # Explicit local unauthenticated override works for local testing
+    open_app = build_http_app(mcp_app=dummy_mcp, auth_token=None, allow_unauthenticated=True)
+    status, payload = _run_asgi_request(open_app, method="GET", path="/health")
+    assert status == 200
+    assert payload == {"status": "ok", "version": SERVER_VERSION, "transport": "streamable-http"}
+
+
+def test_http_mcp_auth_bearer_query_and_secret_masking(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp_server.server import SERVER_VERSION, build_http_app, is_token_valid
+
+    auth_secret = "super-secret-mcp-token-xyz"
+    api_secret = "super-secret-datagokr-key"
+    monkeypatch.setenv("DATA_GO_KR_API_KEY", api_secret)
+
+    assert is_token_valid(auth_secret, auth_secret) is True
+    assert is_token_valid("wrong-token", auth_secret) is False
+    assert is_token_valid(None, auth_secret) is False
+
+    async def dummy_mcp(scope, receive, send):
+        if scope.get("path") == "/mcp/boom":
+            raise RuntimeError(f"boom {auth_secret} {api_secret}")
+        body = json.dumps({"mcp": "ok"}).encode("utf-8")
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode("ascii"))],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+    app = build_http_app(mcp_app=dummy_mcp, auth_token=auth_secret)
+
+    # /health stays unauthenticated
+    status, payload = _run_asgi_request(app, method="GET", path="/health")
+    assert status == 200
+    assert payload["version"] == SERVER_VERSION
+
+    # Missing token -> 401
+    status, payload = _run_asgi_request(app, method="POST", path="/mcp")
+    assert status == 401
+    assert payload["status"] == "unauthorized"
+    assert auth_secret not in json.dumps(payload)
+
+    # Wrong token -> 401
+    status, payload = _run_asgi_request(
+        app,
+        method="POST",
+        path="/mcp",
+        headers=[(b"authorization", b"Bearer wrong-token")],
+    )
+    assert status == 401
+    assert auth_secret not in json.dumps(payload)
+
+    # Valid Bearer header -> 200
+    status, payload = _run_asgi_request(
+        app,
+        method="POST",
+        path="/mcp",
+        headers=[(b"authorization", f"Bearer {auth_secret}".encode("ascii"))],
+    )
+    assert status == 200
+    assert payload == {"mcp": "ok"}
+
+    # Valid ?token= query param -> 200
+    status, payload = _run_asgi_request(
+        app,
+        method="POST",
+        path="/mcp",
+        query_string=f"token={auth_secret}".encode("ascii"),
+    )
+    assert status == 200
+    assert payload == {"mcp": "ok"}
+
+    # Secret masking on unexpected 500 errors
+    status, payload = _run_asgi_request(
+        app,
+        method="GET",
+        path="/mcp/boom",
+        headers=[(b"authorization", f"Bearer {auth_secret}".encode("ascii"))],
+    )
+    assert status == 500
+    assert auth_secret not in payload["message"]
+    assert api_secret not in payload["message"]
