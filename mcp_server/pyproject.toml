@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "school-meal-scm-mcp"
+version = "3.1.0"
+description = "Isolated read-only MCP server (Group A) for school-meal-scm-mvp"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.0",
+    "pydantic>=2",
+    "pyarrow>=15",
+    "pandas>=2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[project.scripts]
+school-meal-scm-mcp = "mcp_server.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+only-include = [
+    "__init__.py",
+    "loader.py",
+    "tools.py",
+    "server.py",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
