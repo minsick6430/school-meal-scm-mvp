@@ -156,6 +156,17 @@ def _inspect_data_go_kr_error(payload: Any, raw_key: str | None) -> tuple[str | 
                 if rc and rc not in ("00", "0", "INFO-000", "NORMAL_CODE"):
                     code = rc
                     msg = rm or _DATA_GO_KR_ERROR_MESSAGES.get(rc)
+        # Narajangteo nkoneps.com.response.ResponseError envelope (returned with HTTP 200)
+        if not code:
+            nko_err = payload.get("nkoneps.com.response.ResponseError")
+            if isinstance(nko_err, dict):
+                header = nko_err.get("header")
+                if isinstance(header, dict):
+                    rc = str(header.get("resultCode") or "").strip()
+                    rm = str(header.get("resultMsg") or "").strip()
+                    if rc or rm:
+                        code = rc or "nkoneps_error"
+                        msg = rm or _DATA_GO_KR_ERROR_MESSAGES.get(code)
         # OpenAPI_ServiceResponse XML-converted or flat error payload
         if not code:
             for k in ("resultCode", "returnReasonCode", "code"):
@@ -334,7 +345,7 @@ class DataGoKrClient:
         """Query Narajangteo goods bid notices within a clamped 1..7 day window."""
         clamped_days = max(1, min(int(days), 7))
         ref_now = (now or datetime.now(KST)).astimezone(KST)
-        start_dt = ref_now - timedelta(days=clamped_days)
+        start_dt = ref_now - timedelta(days=clamped_days - 1)
 
         params: dict[str, Any] = {
             "inqryDiv": "1",

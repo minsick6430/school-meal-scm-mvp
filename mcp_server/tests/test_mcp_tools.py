@@ -491,7 +491,7 @@ def test_search_meal_bids_clamping_and_normalization() -> None:
     assert res["status"] == "ok"
     assert res["days_applied"] == 7
     assert res["max_rows_applied"] == MAX_ROWS_HARD_CAP
-    assert captured_params["inqryBgnDt"] == "202612220000"
+    assert captured_params["inqryBgnDt"] == "202612230000"
     assert captured_params["inqryEndDt"] == "202612292359"
     assert res["total_matched"] == 1
     assert res["closing_soon_count"] == 1
@@ -550,3 +550,51 @@ def test_backoff_retries_and_secret_masking() -> None:
 
     assert "***" in mask_secret(f"leak={secret}", secret)
     assert secret not in mask_secret(f"leak={secret}", secret)
+
+
+def test_search_meal_bids_seven_day_inclusive_range() -> None:
+    captured_params: dict[str, str] = {}
+    fixed_now = datetime(2026, 12, 29, 14, 0, tzinfo=timezone(timedelta(hours=9)))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal captured_params
+        captured_params = dict(request.url.params)
+        return httpx.Response(
+            200,
+            json={"response": {"header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."}, "body": {"totalCount": 0, "items": []}}},
+        )
+
+    client = DataGoKrClient(api_key="test-key", transport=httpx.MockTransport(handler))
+    res = search_meal_bids(days=7, now=fixed_now, client=client)
+    assert res["status"] == "ok"
+    assert res["days_applied"] == 7
+    assert captured_params["inqryBgnDt"] == "202612230000"
+    assert captured_params["inqryEndDt"] == "202612292359"
+
+
+def test_search_meal_bids_nkoneps_response_error_http_200() -> None:
+    secret = "NKONEPS%2BSECRET%3D%3D"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "nkoneps.com.response.ResponseError": {
+                    "header": {
+                        "resultCode": "07",
+                        "resultMsg": f"입력범위값 초과 에러 ({secret})",
+                    }
+                }
+            },
+        )
+
+    client = DataGoKrClient(api_key=secret, transport=httpx.MockTransport(handler), sleep_fn=lambda _: None)
+    res = search_meal_bids(days=7, client=client)
+    assert res["status"] == "error"
+    assert res["error_code"] == "07"
+    assert "입력범위값 초과 에러" in res["error_message"]
+    assert secret not in res["error_message"]
+    assert res["source_backend"] == "data_go_kr"
+    assert "basis_year" in res
+    assert "data_caveats" in res
+    assert res["truncated"] is False

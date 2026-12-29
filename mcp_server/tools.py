@@ -915,8 +915,9 @@ def check_business_status(
         )
         return {
             **env,
-            "status": "api_error",
+            "status": "error",
             "error_code": exc.code,
+            "error_message": str(exc),
             "message": str(exc),
             "requested_count": len(business_numbers or []),
             "valid_count": len(valid_numbers),
@@ -1048,8 +1049,9 @@ def search_meal_bids(
         )
         return {
             **env,
-            "status": "api_error",
+            "status": "error",
             "error_code": exc.code,
+            "error_message": str(exc),
             "message": str(exc),
             "keyword": kw,
             "days_applied": clamped_days,
