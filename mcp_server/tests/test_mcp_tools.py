@@ -1,14 +1,15 @@
-"""Self-contained unit tests for isolated mcp_server (Group A · v3.1.0)."""
+"""Self-contained unit tests for isolated mcp_server (Group A + B · v3.2.0)."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import gzip
 import json
-import os
 from pathlib import Path
 import shutil
 import sqlite3
 import sys
 
+import httpx
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -19,13 +20,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from mcp_server.clients.data_go_kr import (
+    CANONICAL_API_KEY_ENV,
+    DataGoKrAPIError,
+    DataGoKrClient,
+    DataGoKrQuotaError,
+    mask_secret,
+    normalize_service_key,
+)
 from mcp_server.loader import DataStoreConfigError, DataStoreLoader
 from mcp_server.server import REGISTERED_TOOL_NAMES, list_registered_tool_names
 from mcp_server.tools import (
     MAX_ROWS_HARD_CAP,
+    check_business_status,
     get_collection_and_quality_status,
     get_monthly_meal_summary,
     get_school_profile,
+    search_meal_bids,
 )
 
 
@@ -187,6 +198,11 @@ def _create_synthetic_data(data_dir: Path, *, gzip_only: bool = False) -> Path:
     return data_dir
 
 
+# ---------------------------------------------------------------------------
+# Group A tests (6 preserved)
+# ---------------------------------------------------------------------------
+
+
 def test_loader_local_readonly_and_gzip_cache(tmp_path: Path) -> None:
     data_dir = _create_synthetic_data(tmp_path / "data", gzip_only=True)
     cache_dir = tmp_path / "cache"
@@ -197,12 +213,10 @@ def test_loader_local_readonly_and_gzip_cache(tmp_path: Path) -> None:
     assert cache_dir in p1.parents
     mtime_1 = p1.stat().st_mtime_ns
 
-    # Second call reuses cached extraction without rewriting
     p2 = loader.resolve_sqlite_path()
     assert p2 == p1
     assert p2.stat().st_mtime_ns == mtime_1
 
-    # Strict read-only enforcement
     conn = loader.open_sqlite_readonly()
     try:
         with pytest.raises(sqlite3.OperationalError):
@@ -211,7 +225,7 @@ def test_loader_local_readonly_and_gzip_cache(tmp_path: Path) -> None:
         conn.close()
 
     assert loader.list_available_months() == ["2025-12", "2026-12"]
-    assert not (data_dir / "scm_mvp.db").exists()  # Never writes into repo data/
+    assert not (data_dir / "scm_mvp.db").exists()
 
 
 def test_loader_backend_validation_and_remote_hooks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -305,10 +319,234 @@ def test_get_collection_and_quality_status(tmp_path: Path) -> None:
     assert len(res["etl_audit_log_recent"]) == 1
 
 
-def test_server_registers_strictly_three_readonly_tools() -> None:
+def test_server_registers_strictly_five_readonly_tools() -> None:
     registered = list_registered_tool_names()
     assert sorted(REGISTERED_TOOL_NAMES) == registered
-    assert len(registered) == 3
+    assert len(registered) == 5
     forbidden = ("write", "delete", "remove", "drop", "exec", "run_sql", "update", "insert")
     for name in registered:
         assert not any(tok in name.lower() for tok in forbidden), f"Unexpected mutable tool: {name}"
+
+
+# ---------------------------------------------------------------------------
+# Group B tests & distinct_event_names bugfix tests
+# ---------------------------------------------------------------------------
+
+
+def test_distinct_event_names_across_aliases_and_types(tmp_path: Path) -> None:
+    data_dir = _create_synthetic_data(tmp_path / "data")
+    # Write a 2026-12 schedule Parquet using alternative live column names & types
+    sched_df = pd.DataFrame(
+        [
+            {"neis_code": "7530001", "atpt_code": "J10", "aa_ymd": "20261201", "is_normal_school_day": 1, "EVENT_NM": "기말고사, 학부모상담", "event_names": ["겨울방학식", "해당없음"]},
+            {"neis_code": "7530001", "atpt_code": "J10", "aa_ymd": "20261202", "is_normal_school_day": 0, "EVENT_NM": "해당없음", "event_names": ["토요휴업일"]},
+            {"neis_code": "7530002", "atpt_code": "J10", "aa_ymd": "20261203", "is_normal_school_day": 1, "EVENT_NM": "기말고사", "event_names": []},
+        ]
+    )
+    pq.write_table(
+        pa.Table.from_pandas(sched_df, preserve_index=False),
+        data_dir / "schedules" / "2026-12.parquet",
+        compression="zstd",
+    )
+    loader = DataStoreLoader(backend="local", data_dir=data_dir)
+    res = get_monthly_meal_summary("2026-12", loader=loader)
+    assert res["available"] is True
+    assert res["schedule_summary"]["distinct_event_count"] == 4
+    assert res["schedule_summary"]["distinct_event_names"] == ["겨울방학식", "기말고사", "토요휴업일", "학부모상담"]
+
+    # Also verify aa_evnt_nm single-string column
+    sched_alias = pd.DataFrame(
+        [{"neis_code": "7530001", "atpt_code": "J10", "aa_ymd": "20261101", "is_normal_school_day": 1, "aa_evnt_nm": "현장체험학습; 안전교육"}]
+    )
+    pq.write_table(
+        pa.Table.from_pandas(sched_alias, preserve_index=False),
+        data_dir / "schedules" / "2026-11.parquet",
+        compression="zstd",
+    )
+    res_alias = get_monthly_meal_summary("2026-11", loader=loader)
+    assert res_alias["schedule_summary"]["distinct_event_count"] == 2
+    assert res_alias["schedule_summary"]["distinct_event_names"] == ["안전교육", "현장체험학습"]
+
+
+def test_service_key_single_unquote_no_double_encoding() -> None:
+    decoded_key = "abc+def/123=="
+    encoded_key = "abc%2Bdef%2F123%3D%3D"
+    assert normalize_service_key(decoded_key) == decoded_key
+    assert normalize_service_key(encoded_key) == decoded_key
+
+    captured_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_urls.append(str(request.url))
+        return httpx.Response(200, json={"data": []})
+
+    client = DataGoKrClient(api_key=encoded_key, transport=httpx.MockTransport(handler))
+    client.check_business_status(["1234567890"])
+    assert len(captured_urls) == 1
+    assert "%252B" not in captured_urls[0]
+    assert "%2B" in captured_urls[0] or "abc+def" in captured_urls[0]
+
+
+def test_missing_api_key_graceful_and_group_a_still_works(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(CANONICAL_API_KEY_ENV, raising=False)
+    empty_client = DataGoKrClient(api_key="")
+
+    biz = check_business_status(["123-45-67890"], client=empty_client)
+    assert biz["status"] == "missing_api_key"
+    assert biz["source_backend"] == "data_go_kr"
+    assert "DATA_GO_KR_API_KEY" in biz["message"]
+
+    bids = search_meal_bids(keyword="학교급식", client=empty_client)
+    assert bids["status"] == "missing_api_key"
+    assert bids["source_backend"] == "data_go_kr"
+    assert "DATA_GO_KR_API_KEY" in bids["message"]
+
+    # Group A continues working 100% offline
+    data_dir = _create_synthetic_data(tmp_path / "data")
+    loader = DataStoreLoader(backend="local", data_dir=data_dir)
+    profile = get_school_profile("테스트초등학교", loader=loader)
+    assert profile["total_matched"] == 1
+    assert profile["source_backend"] == "local"
+
+
+def test_check_business_status_normalization_and_summary() -> None:
+    captured_bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        captured_bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"b_no": "1234567890", "b_stt": "계속사업자", "b_stt_cd": "01", "tax_type": "부가가치세 일반과세자", "tax_type_cd": "01"},
+                    {"b_no": "2223344444", "b_stt": "휴업자", "b_stt_cd": "02", "tax_type": "간이과세자", "tax_type_cd": "02"},
+                    {"b_no": "3334455555", "b_stt": "폐업자", "b_stt_cd": "03", "end_dt": "20250131"},
+                    {"b_no": "4445566666", "b_stt": "", "b_stt_cd": "", "tax_type": "국세청에 등록되지 않은 사업자등록번호입니다."},
+                ]
+            },
+        )
+
+    client = DataGoKrClient(api_key="test-key", transport=httpx.MockTransport(handler))
+    res = check_business_status(
+        ["123-45-67890", " 222 33 44444 ", "1234567890", "333-44-55555", "4445566666", "invalid-no"],
+        client=client,
+    )
+    assert captured_bodies == [{"b_no": ["1234567890", "2223344444", "3334455555", "4445566666"]}]
+    assert res["status"] == "ok"
+    assert res["valid_count"] == 4
+    assert len(res["invalid_numbers"]) == 1
+    assert res["summary_counts"] == {"계속사업자": 1, "휴업자": 1, "폐업자": 1, "미등록/기타": 1}
+    assert res["source_backend"] == "data_go_kr"
+    assert res["truncated"] is False
+
+
+def test_search_meal_bids_clamping_and_normalization() -> None:
+    captured_params: dict[str, str] = {}
+    fixed_now = datetime(2026, 12, 29, 10, 0, tzinfo=timezone(timedelta(hours=9)))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal captured_params
+        captured_params = dict(request.url.params)
+        return httpx.Response(
+            200,
+            json={
+                "response": {
+                    "header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."},
+                    "body": {
+                        "totalCount": 3,
+                        "items": [
+                            {
+                                "bidNtceNo": "R26BK00001",
+                                "bidNtceOrd": "000",
+                                "bidNtceNm": "2027학년도 경기도 양평 학교급식 식재료 구매",
+                                "ntceInsttNm": "양평초등학교",
+                                "dminsttNm": "경기도양평교육지원청",
+                                "bidNtceDt": "2026-12-28 09:00:00",
+                                "bidClseDt": "2026-12-30 15:00:00",
+                                "asignBdgtAmt": "120000000",
+                                "presmptPrce": "109090909",
+                                "cntrctCnclsMthdNm": "제한경쟁",
+                                "bidNtceDtlUrl": "https://www.g2b.go.kr/example/1",
+                            },
+                            {
+                                "bidNtceNo": "R26BK00002",
+                                "bidNtceOrd": "000",
+                                "bidNtceNm": "서울 초등학교 학교급식 우유 구매",
+                                "ntceInsttNm": "서울초등학교",
+                                "dminsttNm": "서울특별시교육청",
+                                "bidNtceDt": "2026-12-25 09:00:00",
+                                "bidClseDt": "2027-01-05 15:00:00",
+                                "asignBdgtAmt": "50000000",
+                                "presmptPrce": "45454545",
+                            },
+                        ],
+                    },
+                }
+            },
+        )
+
+    client = DataGoKrClient(api_key="test-key", transport=httpx.MockTransport(handler))
+    res = search_meal_bids(keyword="학교급식", days=30, region="경기도", max_rows=999, client=client, now=fixed_now)
+    assert res["status"] == "ok"
+    assert res["days_applied"] == 7
+    assert res["max_rows_applied"] == MAX_ROWS_HARD_CAP
+    assert captured_params["inqryBgnDt"] == "202612220000"
+    assert captured_params["inqryEndDt"] == "202612292359"
+    assert res["total_matched"] == 1
+    assert res["closing_soon_count"] == 1
+    assert res["budget_summary"] == {"priced_count": 1, "min_krw": 120000000, "max_krw": 120000000, "total_krw": 120000000}
+    assert res["rows"][0]["bid_notice_no"] == "R26BK00001"
+    assert res["rows"][0]["closing_soon"] is True
+    assert any("최대 7일" in c for c in res["data_caveats"])
+
+
+def test_backoff_retries_and_secret_masking() -> None:
+    secret = "MY%2BSUPER%2BSECRET%3D%3D"
+    sleeps: list[float] = []
+    attempts = {"count": 0}
+
+    def flaky_handler(request: httpx.Request) -> httpx.Response:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            return httpx.Response(429, text=f"rate limit key={secret}")
+        if attempts["count"] == 2:
+            return httpx.Response(503, text="service unavailable")
+        if attempts["count"] == 3:
+            return httpx.Response(500, text="internal error")
+        return httpx.Response(200, json={"data": [{"b_no": "1234567890", "b_stt_cd": "01", "b_stt": "계속사업자"}]})
+
+    client = DataGoKrClient(
+        api_key=secret,
+        transport=httpx.MockTransport(flaky_handler),
+        sleep_fn=sleeps.append,
+    )
+    rows = client.check_business_status(["1234567890"])
+    assert len(rows) == 1
+    assert attempts["count"] == 4
+    assert sleeps == [2.0, 4.0, 8.0]
+
+    # Verify error masking and data.go.kr error codes
+    def err_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"response": {"header": {"resultCode": "22", "resultMsg": f"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR {secret}"}}},
+        )
+
+    err_client = DataGoKrClient(api_key=secret, transport=httpx.MockTransport(err_handler), sleep_fn=lambda _: None)
+    with pytest.raises(DataGoKrQuotaError) as exc_info:
+        err_client.search_meal_bids(keyword="학교급식", days=7, max_rows=5)
+    assert secret not in str(exc_info.value)
+    assert "resultCode=22" in str(exc_info.value)
+
+    def unregistered_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=f"<err>SERVICE_KEY_IS_NOT_REGISTERED_ERROR key={secret}</err>")
+
+    unreg_client = DataGoKrClient(api_key=secret, transport=httpx.MockTransport(unregistered_handler), sleep_fn=lambda _: None)
+    with pytest.raises(DataGoKrAPIError) as unreg_exc:
+        unreg_client.search_meal_bids(keyword="학교급식")
+    assert secret not in str(unreg_exc.value)
+    assert "SERVICE_KEY_IS_NOT_REGISTERED_ERROR" in str(unreg_exc.value)
+
+    assert "***" in mask_secret(f"leak={secret}", secret)
+    assert secret not in mask_secret(f"leak={secret}", secret)

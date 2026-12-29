@@ -1,4 +1,4 @@
-"""FastMCP entrypoint for school-meal-scm-mvp Group A (strictly 3 read-only tools).
+"""FastMCP entrypoint for school-meal-scm-mvp Group A + B (strictly 5 read-only tools).
 
 Compatible with FastMCP v2–v4 when installed, and exposes a clean pure-Python
 fallback registry so headless unit tests can verify registered tools without
@@ -8,12 +8,17 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from .clients.data_go_kr import DataGoKrClient
 from .loader import DataStoreLoader
 from .tools import (
+    DEFAULT_BID_DAYS,
     DEFAULT_MAX_ROWS,
+    MAX_ROWS_HARD_CAP,
+    check_business_status as _check_business_status,
     get_collection_and_quality_status as _get_collection_and_quality_status,
     get_monthly_meal_summary as _get_monthly_meal_summary,
     get_school_profile as _get_school_profile,
+    search_meal_bids as _search_meal_bids,
 )
 
 SERVER_NAME = "school-meal-scm-mcp"
@@ -21,6 +26,8 @@ REGISTERED_TOOL_NAMES: tuple[str, ...] = (
     "get_school_profile",
     "get_monthly_meal_summary",
     "get_collection_and_quality_status",
+    "check_business_status",
+    "search_meal_bids",
 )
 
 
@@ -90,6 +97,36 @@ def get_monthly_meal_summary(
 def get_collection_and_quality_status(ym: str | None = None) -> dict[str, Any]:
     """manifest.json 수집 현황과 SQLite G1~G5 가드레일·unmatched·region_patched·감사로그 조회 (읽기 전용)."""
     return _get_collection_and_quality_status(ym=ym, loader=DataStoreLoader())
+
+
+@_register_readonly
+def check_business_status(
+    business_numbers: list[str],
+    max_rows: int = MAX_ROWS_HARD_CAP,
+) -> dict[str, Any]:
+    """국세청 사업자등록 상태조회(계속/휴업/폐업/미등록 요약) (공공데이터포털 data.go.kr, 읽기 전용)."""
+    return _check_business_status(
+        business_numbers=business_numbers,
+        max_rows=max_rows,
+        client=DataGoKrClient(),
+    )
+
+
+@_register_readonly
+def search_meal_bids(
+    keyword: str = "학교급식",
+    days: int = DEFAULT_BID_DAYS,
+    region: str | None = None,
+    max_rows: int = DEFAULT_MAX_ROWS,
+) -> dict[str, Any]:
+    """조달청 나라장터 물품 입찰공고 검색(최근 1~7일, 마감임박·예산 요약) (공공데이터포털 data.go.kr, 읽기 전용)."""
+    return _search_meal_bids(
+        keyword=keyword,
+        days=days,
+        region=region,
+        max_rows=max_rows,
+        client=DataGoKrClient(),
+    )
 
 
 def list_registered_tool_names() -> list[str]:

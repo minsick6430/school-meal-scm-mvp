@@ -1,4 +1,4 @@
-"""Deterministic read-only Group A MCP tools for school-meal-scm-mvp v3.1.0.
+"""Deterministic read-only MCP tools (Group A 3종 + Group B 2종) for school-meal-scm-mvp v3.2.0.
 
 All numeric aggregations and guardrail checks run in pure SQL / Pandas / PyArrow.
 Every tool returns the mandatory common envelope:
@@ -9,17 +9,28 @@ Every tool returns the mandatory common envelope:
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
+import re
 import sqlite3
 from typing import Any
 
 import pandas as pd
 
+from .clients.data_go_kr import (
+    DataGoKrAPIError,
+    DataGoKrClient,
+    missing_api_key_payload,
+)
 from .loader import DataStoreLoader, normalize_year_month
 
 MAX_ROWS_HARD_CAP = 50
 DEFAULT_MAX_ROWS = 20
+DEFAULT_BID_DAYS = 7
+MIN_BID_DAYS = 1
+MAX_BID_DAYS = 7
 G1_HARD_LIMIT_THOUSAND_KRW = 10_000_000
+KST = timezone(timedelta(hours=9))
 
 MEAL_CODE_LABELS: dict[str, str] = {
     "1": "조식",
@@ -40,6 +51,25 @@ COMMON_CAVEATS: tuple[str, ...] = (
     "학교알리미 급식비 결산액(단위: 천원)은 2025년 확정 결산 기준이며 G1 단위 오기재(>100억 원) 행은 순수 합계에서 분리됩니다.",
     "G2(방송통신중 코드 25, 비급식), G3(급식비율>100%), G4(인력 0명 직영), G5(제외여부=Y NULL 유지) 플래그를 삭제 없이 보존합니다.",
 )
+
+GROUP_B_CAVEATS: tuple[str, ...] = (
+    "외부 공공데이터포털(data.go.kr) 실시간 읽기 전용 조회 결과이며 로컬 DB/Parquet에는 저장되지 않습니다.",
+    "DATA_GO_KR_API_KEY 원문은 로그·오류·응답 어디에도 노출되지 않습니다.",
+)
+
+_SCHEDULE_EVENT_COL_CANDIDATES: tuple[str, ...] = (
+    "event_names_json",
+    "event_names",
+    "event_name",
+    "event_nm",
+    "EVENT_NM",
+    "aa_evnt_nm",
+    "AA_EVNT_NM",
+    "evnt_nm",
+    "event_title",
+)
+
+_IGNORED_EVENT_TOKENS = frozenset({"", "[]", "해당없음", "없음", "-", "None", "none", "null", "NULL"})
 
 _IMPORT_ORIGIN_KEYWORDS = (
     "수입",
@@ -77,6 +107,12 @@ def _clamp_max_rows(max_rows: int | None) -> int:
     if max_rows is None:
         return DEFAULT_MAX_ROWS
     return max(1, min(int(max_rows), MAX_ROWS_HARD_CAP))
+
+
+def _clamp_bid_days(days: int | None) -> int:
+    if days is None:
+        return DEFAULT_BID_DAYS
+    return max(MIN_BID_DAYS, min(int(days), MAX_BID_DAYS))
 
 
 def _get_table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
@@ -132,6 +168,25 @@ def _build_envelope(
     return {
         "basis_year": basis_year,
         "source_backend": loader.backend,
+        "data_caveats": caveats,
+        "truncated": bool(truncated),
+    }
+
+
+def _build_external_envelope(
+    *,
+    basis_year: str,
+    truncated: bool,
+    extra_caveats: list[str] | None = None,
+) -> dict[str, Any]:
+    caveats = list(GROUP_B_CAVEATS)
+    if extra_caveats:
+        for c in extra_caveats:
+            if c and c not in caveats:
+                caveats.append(c)
+    return {
+        "basis_year": basis_year,
+        "source_backend": "data_go_kr",
         "data_caveats": caveats,
         "truncated": bool(truncated),
     }
@@ -372,6 +427,61 @@ def get_school_profile(
         conn.close()
 
 
+def _extract_event_tokens(raw: Any) -> list[str]:
+    """Safely extract event name strings from list/array, JSON string, or delimited text."""
+    if raw is None:
+        return []
+    if isinstance(raw, (list, tuple, set)):
+        tokens: list[str] = []
+        for item in raw:
+            tokens.extend(_extract_event_tokens(item))
+        return tokens
+    # Handle numpy / PyArrow array-like values (avoid scalar pd.isna crash on arrays)
+    if hasattr(raw, "tolist") and not isinstance(raw, (str, bytes)):
+        return _extract_event_tokens(raw.tolist())
+    try:
+        if pd.isna(raw):
+            return []
+    except (TypeError, ValueError):
+        pass
+
+    s = str(raw).strip()
+    if s in _IGNORED_EVENT_TOKENS:
+        return []
+
+    if (s.startswith("[") and s.endswith("]")) or (s.startswith('"') and s.endswith('"')):
+        try:
+            parsed = json.loads(s)
+            return _extract_event_tokens(parsed)
+        except json.JSONDecodeError:
+            pass
+
+    if "," in s or ";" in s:
+        parts = re.split(r"[,;]+", s)
+        out: list[str] = []
+        for p in parts:
+            tok = p.strip()
+            if tok and tok not in _IGNORED_EVENT_TOKENS:
+                out.append(tok)
+        return out
+
+    return [s]
+
+
+def _find_event_columns(df: pd.DataFrame) -> list[str]:
+    """Locate schedule event columns supporting NEIS Parquet schema variants."""
+    found: list[str] = []
+    lower_map = {str(c).lower(): str(c) for c in df.columns}
+    for cand in _SCHEDULE_EVENT_COL_CANDIDATES:
+        if cand in df.columns and cand not in found:
+            found.append(cand)
+        else:
+            actual = lower_map.get(cand.lower())
+            if actual and actual not in found:
+                found.append(actual)
+    return found
+
+
 def _summarize_schedule_events(sched_df: pd.DataFrame) -> dict[str, Any]:
     if sched_df.empty:
         return {
@@ -395,22 +505,11 @@ def _summarize_schedule_events(sched_df: pd.DataFrame) -> dict[str, Any]:
     non_normal_days = max(0, len(sched_df) - normal_days)
 
     events: set[str] = set()
-    if "event_names_json" in sched_df.columns:
-        for raw in sched_df["event_names_json"].dropna():
-            s = str(raw).strip()
-            if not s or s == "[]":
-                continue
-            try:
-                parsed = json.loads(s)
-                if isinstance(parsed, list):
-                    for item in parsed:
-                        txt = str(item or "").strip()
-                        if txt and txt != "해당없음":
-                            events.add(txt)
-                elif isinstance(parsed, str) and parsed.strip():
-                    events.add(parsed.strip())
-            except json.JSONDecodeError:
-                events.add(s)
+    event_cols = _find_event_columns(sched_df)
+    for col in event_cols:
+        for raw in sched_df[col]:
+            for tok in _extract_event_tokens(raw):
+                events.add(tok)
 
     sorted_events = sorted(events)
     return {
@@ -722,4 +821,318 @@ def get_collection_and_quality_status(
         "manifest": manifest_summary,
         "guardrails": guardrails,
         "etl_audit_log_recent": audit_logs,
+    }
+
+
+def _classify_business_status(row: dict[str, Any]) -> str:
+    code = str(row.get("b_stt_cd") or "").strip()
+    label = str(row.get("b_stt") or "").strip()
+    if code == "01" or "계속사업자" in label:
+        return "계속사업자"
+    if code == "02" or "휴업자" in label:
+        return "휴업자"
+    if code == "03" or "폐업자" in label:
+        return "폐업자"
+    return "미등록/기타"
+
+
+def check_business_status(
+    business_numbers: list[str],
+    max_rows: int = MAX_ROWS_HARD_CAP,
+    client: DataGoKrClient | None = None,
+) -> dict[str, Any]:
+    """Check NTS business registration status via data.go.kr (strictly read-only)."""
+    api_client = client or DataGoKrClient()
+    limit = _clamp_max_rows(max_rows)
+    basis_year = str(datetime.now(KST).year)
+
+    valid_numbers: list[str] = []
+    seen: set[str] = set()
+    invalid_numbers: list[dict[str, str]] = []
+    for raw in business_numbers or []:
+        cleaned = re.sub(r"[\s\-]+", "", str(raw or ""))
+        if len(cleaned) == 10 and cleaned.isdigit():
+            if cleaned not in seen:
+                seen.add(cleaned)
+                valid_numbers.append(cleaned)
+        else:
+            invalid_numbers.append(
+                {
+                    "input": str(raw or ""),
+                    "reason": "사업자등록번호는 하이픈/공백 제거 후 10자리 숫자여야 합니다.",
+                }
+            )
+
+    summary_counts = {
+        "계속사업자": 0,
+        "휴업자": 0,
+        "폐업자": 0,
+        "미등록/기타": 0,
+    }
+
+    if not api_client.has_api_key:
+        missing = missing_api_key_payload()
+        env = _build_external_envelope(
+            basis_year=basis_year,
+            truncated=False,
+            extra_caveats=[missing["message"]],
+        )
+        return {
+            **env,
+            **missing,
+            "requested_count": len(business_numbers or []),
+            "valid_count": len(valid_numbers),
+            "invalid_numbers": invalid_numbers,
+            "max_rows_applied": limit,
+            "summary_counts": summary_counts,
+            "rows": [],
+        }
+
+    if not valid_numbers:
+        env = _build_external_envelope(
+            basis_year=basis_year,
+            truncated=False,
+            extra_caveats=["조회 가능한 유효한 10자리 사업자등록번호가 없습니다."],
+        )
+        return {
+            **env,
+            "status": "no_valid_numbers",
+            "requested_count": len(business_numbers or []),
+            "valid_count": 0,
+            "invalid_numbers": invalid_numbers,
+            "max_rows_applied": limit,
+            "summary_counts": summary_counts,
+            "rows": [],
+        }
+
+    try:
+        raw_rows = api_client.check_business_status(valid_numbers)
+    except DataGoKrAPIError as exc:
+        env = _build_external_envelope(
+            basis_year=basis_year,
+            truncated=False,
+            extra_caveats=[str(exc)],
+        )
+        return {
+            **env,
+            "status": "api_error",
+            "error_code": exc.code,
+            "message": str(exc),
+            "requested_count": len(business_numbers or []),
+            "valid_count": len(valid_numbers),
+            "invalid_numbers": invalid_numbers,
+            "max_rows_applied": limit,
+            "summary_counts": summary_counts,
+            "rows": [],
+        }
+
+    normalized_rows: list[dict[str, Any]] = []
+    for item in raw_rows:
+        bucket = _classify_business_status(item)
+        summary_counts[bucket] += 1
+        normalized_rows.append(
+            {
+                "b_no": str(item.get("b_no") or "").strip(),
+                "status_category": bucket,
+                "b_stt": str(item.get("b_stt") or "").strip() or None,
+                "b_stt_cd": str(item.get("b_stt_cd") or "").strip() or None,
+                "tax_type": str(item.get("tax_type") or "").strip() or None,
+                "tax_type_cd": str(item.get("tax_type_cd") or "").strip() or None,
+                "end_dt": str(item.get("end_dt") or "").strip() or None,
+                "utcc_yn": str(item.get("utcc_yn") or "").strip() or None,
+                "tax_type_change_dt": str(item.get("tax_type_change_dt") or "").strip() or None,
+            }
+        )
+
+    truncated = len(normalized_rows) > limit
+    env = _build_external_envelope(
+        basis_year=basis_year,
+        truncated=truncated,
+        extra_caveats=(
+            ["형식이 잘못된 사업자등록번호가 제외되었습니다."] if invalid_numbers else None
+        ),
+    )
+    return {
+        **env,
+        "status": "ok",
+        "requested_count": len(business_numbers or []),
+        "valid_count": len(valid_numbers),
+        "invalid_numbers": invalid_numbers,
+        "max_rows_applied": limit,
+        "total_returned": len(normalized_rows),
+        "summary_counts": summary_counts,
+        "rows": normalized_rows[:limit],
+    }
+
+
+def _parse_bid_datetime(raw: Any) -> datetime | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y%m%d%H%M%S", "%Y%m%d%H%M"):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=KST)
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_bid_amount(raw: Any) -> int | None:
+    if raw is None:
+        return None
+    s = re.sub(r"[^\d.]", "", str(raw).strip())
+    if not s:
+        return None
+    try:
+        return int(float(s))
+    except ValueError:
+        return None
+
+
+def search_meal_bids(
+    keyword: str = "학교급식",
+    days: int = DEFAULT_BID_DAYS,
+    region: str | None = None,
+    max_rows: int = DEFAULT_MAX_ROWS,
+    client: DataGoKrClient | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Search JoDalCheong Narajangteo goods bid notices (read-only, 1..7 day window)."""
+    api_client = client or DataGoKrClient()
+    ref_now = (now or datetime.now(KST)).astimezone(KST)
+    basis_year = str(ref_now.year)
+    clamped_days = _clamp_bid_days(days)
+    limit = _clamp_max_rows(max_rows)
+    kw = str(keyword or "학교급식").strip() or "학교급식"
+    reg = str(region or "").strip() or None
+
+    extra_caveats: list[str] = []
+    if days is not None and int(days) != clamped_days:
+        extra_caveats.append(f"조달청 API 조회 기간 제한(최대 7일)에 따라 days={days}를 {clamped_days}일로 보정했습니다.")
+
+    if not api_client.has_api_key:
+        missing = missing_api_key_payload()
+        env = _build_external_envelope(
+            basis_year=basis_year,
+            truncated=False,
+            extra_caveats=[*extra_caveats, missing["message"]],
+        )
+        return {
+            **env,
+            **missing,
+            "keyword": kw,
+            "days_applied": clamped_days,
+            "region": reg,
+            "max_rows_applied": limit,
+            "total_matched": 0,
+            "returned_rows": 0,
+            "closing_soon_count": 0,
+            "budget_summary": {"priced_count": 0, "min_krw": None, "max_krw": None, "total_krw": 0},
+            "rows": [],
+        }
+
+    # Fetch slightly more rows only when region filtering client-side
+    fetch_rows = min(100, limit * 2) if reg else limit
+    try:
+        items, total_count = api_client.search_meal_bids(
+            keyword=kw,
+            days=clamped_days,
+            max_rows=fetch_rows,
+            now=ref_now,
+        )
+    except DataGoKrAPIError as exc:
+        env = _build_external_envelope(
+            basis_year=basis_year,
+            truncated=False,
+            extra_caveats=[*extra_caveats, str(exc)],
+        )
+        return {
+            **env,
+            "status": "api_error",
+            "error_code": exc.code,
+            "message": str(exc),
+            "keyword": kw,
+            "days_applied": clamped_days,
+            "region": reg,
+            "max_rows_applied": limit,
+            "total_matched": 0,
+            "returned_rows": 0,
+            "closing_soon_count": 0,
+            "budget_summary": {"priced_count": 0, "min_krw": None, "max_krw": None, "total_krw": 0},
+            "rows": [],
+        }
+
+    filtered: list[dict[str, Any]] = []
+    closing_soon_count = 0
+    amounts: list[int] = []
+    for item in items:
+        ntce_nm = str(item.get("bidNtceNm") or "").strip()
+        ntce_instt = str(item.get("ntceInsttNm") or "").strip()
+        dminstt = str(item.get("dminsttNm") or "").strip()
+        rgn_nm = str(item.get("prtcptPsblRgnNm") or "").strip()
+
+        if reg:
+            haystack = " ".join((ntce_nm, ntce_instt, dminstt, rgn_nm))
+            if reg not in haystack:
+                continue
+
+        close_dt = _parse_bid_datetime(item.get("bidClseDt"))
+        closing_soon = bool(
+            close_dt is not None
+            and timedelta(0) <= (close_dt - ref_now) <= timedelta(hours=48)
+        )
+        if closing_soon:
+            closing_soon_count += 1
+
+        budget_amt = _parse_bid_amount(item.get("asignBdgtAmt"))
+        presmpt_amt = _parse_bid_amount(item.get("presmptPrce"))
+        effective_amt = budget_amt if budget_amt is not None else presmpt_amt
+        if effective_amt is not None and effective_amt > 0:
+            amounts.append(effective_amt)
+
+        filtered.append(
+            {
+                "bid_notice_no": str(item.get("bidNtceNo") or "").strip() or None,
+                "bid_notice_ord": str(item.get("bidNtceOrd") or "").strip() or None,
+                "title": ntce_nm or None,
+                "notice_institution": ntce_instt or None,
+                "demand_institution": dminstt or None,
+                "notice_dt": str(item.get("bidNtceDt") or "").strip() or None,
+                "close_dt": str(item.get("bidClseDt") or "").strip() or None,
+                "closing_soon": closing_soon,
+                "assigned_budget_krw": budget_amt,
+                "estimated_price_krw": presmpt_amt,
+                "contract_method": str(item.get("cntrctCnclsMthdNm") or "").strip() or None,
+                "detail_url": str(item.get("bidNtceDtlUrl") or "").strip() or None,
+            }
+        )
+
+    truncated = len(filtered) > limit or (total_count > len(items) and len(filtered) >= limit)
+    capped_rows = filtered[:limit]
+
+    budget_summary = {
+        "priced_count": len(amounts),
+        "min_krw": min(amounts) if amounts else None,
+        "max_krw": max(amounts) if amounts else None,
+        "total_krw": sum(amounts),
+    }
+
+    env = _build_external_envelope(
+        basis_year=basis_year,
+        truncated=truncated,
+        extra_caveats=extra_caveats or None,
+    )
+    return {
+        **env,
+        "status": "ok",
+        "keyword": kw,
+        "days_applied": clamped_days,
+        "region": reg,
+        "max_rows_applied": limit,
+        "total_api_count": total_count,
+        "total_matched": len(filtered),
+        "returned_rows": len(capped_rows),
+        "closing_soon_count": closing_soon_count,
+        "budget_summary": budget_summary,
+        "rows": capped_rows,
     }
