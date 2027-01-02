@@ -145,10 +145,10 @@
       "updated_at": "2026-12-28T11:01:56Z"
     },
     "2026-12": {
-      "meal_rows": 185093,
-      "meal_schools": 8090,
-      "sched_rows": 261268,
-      "sched_schools": 8428,
+      "meal_rows": 278226,
+      "meal_schools": 11527,
+      "sched_rows": 371504,
+      "sched_schools": 11984,
       "offices": {
         "B10": {
           "meal_rows": 26876,
@@ -256,15 +256,68 @@
           "calls_used": 960,
           "rows_added": 25841
         },
+        "N10": {
+          "meal_rows": 20341,
+          "meal_schools": 712,
+          "sched_rows": 22382,
+          "sched_schools": 722,
+          "status": "complete",
+          "collection_mode": "bulk_office",
+          "last_attempt_at": "2027-01-02T05:35:36Z",
+          "calls_used": 1444,
+          "rows_added": 42723,
+          "bulk_sched_done": false,
+          "bulk_meal_done": false
+        },
+        "P10": {
+          "meal_rows": 18813,
+          "meal_schools": 712,
+          "sched_rows": 22971,
+          "sched_schools": 741,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T05:39:34Z",
+          "calls_used": 1482,
+          "rows_added": 41784
+        },
         "Q10": {
           "meal_rows": 23021,
           "meal_schools": 800,
           "sched_rows": 26071,
           "sched_schools": 841
+        },
+        "R10": {
+          "meal_rows": 24891,
+          "meal_schools": 847,
+          "sched_rows": 28365,
+          "sched_schools": 915,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T05:44:41Z",
+          "calls_used": 1830,
+          "rows_added": 53256
+        },
+        "S10": {
+          "meal_rows": 24581,
+          "meal_schools": 975,
+          "sched_rows": 30535,
+          "sched_schools": 985,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T05:50:27Z",
+          "calls_used": 1970,
+          "rows_added": 55116
+        },
+        "T10": {
+          "meal_rows": 4507,
+          "meal_schools": 191,
+          "sched_rows": 5983,
+          "sched_schools": 193,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T05:51:33Z",
+          "calls_used": 386,
+          "rows_added": 10490
         }
       },
-      "updated_at": "2026-12-30T23:05:27Z"
+      "updated_at": "2027-01-02T05:51:34Z"
     }
   },
-  "updated_at": "2026-12-30T23:05:27Z"
+  "updated_at": "2027-01-02T05:51:34Z"
 }
