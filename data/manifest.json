@@ -2,6 +2,7 @@
   "schema_version": 1,
   "months": [
     "2025-12",
+    "2026-07",
     "2026-08",
     "2026-09",
     "2026-10",
@@ -119,6 +120,185 @@
         }
       },
       "updated_at": "2026-12-28T11:01:56Z"
+    },
+    "2026-07": {
+      "meal_rows": 205263,
+      "meal_schools": 11649,
+      "sched_rows": 371504,
+      "sched_schools": 11984,
+      "offices": {
+        "B10": {
+          "meal_rows": 19432,
+          "meal_schools": 1303,
+          "sched_rows": 40703,
+          "sched_schools": 1313,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T13:55:31Z",
+          "calls_used": 1426,
+          "rows_added": 32410
+        },
+        "C10": {
+          "meal_rows": 9467,
+          "meal_schools": 597,
+          "sched_rows": 19003,
+          "sched_schools": 613,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T13:58:35Z",
+          "calls_used": 1226,
+          "rows_added": 28470
+        },
+        "D10": {
+          "meal_rows": 6996,
+          "meal_schools": 443,
+          "sched_rows": 14105,
+          "sched_schools": 455,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:00:36Z",
+          "calls_used": 910,
+          "rows_added": 21101
+        },
+        "E10": {
+          "meal_rows": 8361,
+          "meal_schools": 543,
+          "sched_rows": 17050,
+          "sched_schools": 550,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:03:04Z",
+          "calls_used": 1100,
+          "rows_added": 25411
+        },
+        "F10": {
+          "meal_rows": 6114,
+          "meal_schools": 313,
+          "sched_rows": 9765,
+          "sched_schools": 315,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:04:31Z",
+          "calls_used": 630,
+          "rows_added": 15879
+        },
+        "G10": {
+          "meal_rows": 4994,
+          "meal_schools": 304,
+          "sched_rows": 9517,
+          "sched_schools": 307,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:05:57Z",
+          "calls_used": 614,
+          "rows_added": 14511
+        },
+        "H10": {
+          "meal_rows": 3889,
+          "meal_schools": 242,
+          "sched_rows": 7595,
+          "sched_schools": 245,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:07:04Z",
+          "calls_used": 490,
+          "rows_added": 11484
+        },
+        "I10": {
+          "meal_rows": 1819,
+          "meal_schools": 105,
+          "sched_rows": 3255,
+          "sched_schools": 105,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:07:35Z",
+          "calls_used": 210,
+          "rows_added": 5074
+        },
+        "J10": {
+          "meal_rows": 39052,
+          "meal_schools": 2495,
+          "sched_rows": 79763,
+          "sched_schools": 2573,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:19:43Z",
+          "calls_used": 5146,
+          "rows_added": 118815
+        },
+        "K10": {
+          "meal_rows": 9736,
+          "meal_schools": 562,
+          "sched_rows": 19561,
+          "sched_schools": 631,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:23:08Z",
+          "calls_used": 1262,
+          "rows_added": 29297
+        },
+        "M10": {
+          "meal_rows": 7759,
+          "meal_schools": 463,
+          "sched_rows": 14880,
+          "sched_schools": 480,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:25:58Z",
+          "calls_used": 960,
+          "rows_added": 22639
+        },
+        "N10": {
+          "meal_rows": 14596,
+          "meal_schools": 720,
+          "sched_rows": 22382,
+          "sched_schools": 722,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:30:00Z",
+          "calls_used": 1444,
+          "rows_added": 36978
+        },
+        "P10": {
+          "meal_rows": 14929,
+          "meal_schools": 723,
+          "sched_rows": 22971,
+          "sched_schools": 741,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:34:02Z",
+          "calls_used": 1482,
+          "rows_added": 37900
+        },
+        "Q10": {
+          "meal_rows": 16649,
+          "meal_schools": 807,
+          "sched_rows": 26071,
+          "sched_schools": 841,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:38:42Z",
+          "calls_used": 1682,
+          "rows_added": 42720
+        },
+        "R10": {
+          "meal_rows": 18790,
+          "meal_schools": 860,
+          "sched_rows": 28365,
+          "sched_schools": 915,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:43:35Z",
+          "calls_used": 1830,
+          "rows_added": 47155
+        },
+        "S10": {
+          "meal_rows": 19336,
+          "meal_schools": 978,
+          "sched_rows": 30535,
+          "sched_schools": 985,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:48:51Z",
+          "calls_used": 1970,
+          "rows_added": 49871
+        },
+        "T10": {
+          "meal_rows": 3344,
+          "meal_schools": 191,
+          "sched_rows": 5983,
+          "sched_schools": 193,
+          "status": "complete",
+          "last_attempt_at": "2027-01-02T14:49:53Z",
+          "calls_used": 386,
+          "rows_added": 9327
+        }
+      },
+      "updated_at": "2027-01-02T14:49:53Z"
     },
     "2026-08": {
       "meal_rows": 129346,
@@ -1011,5 +1191,5 @@
       "updated_at": "2027-01-02T05:51:34Z"
     }
   },
-  "updated_at": "2027-01-02T13:20:41Z"
+  "updated_at": "2027-01-02T14:49:53Z"
 }
